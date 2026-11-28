@@ -575,7 +575,7 @@ function Get-SalesforceConnections {
     Lists the orgs this computer is logged in to.
 
     .DESCRIPTION
-    Runs sf org list and returns one object per org (orgId, instanceUrl, username, connectedStatus, isDevHub, lastUsed, alias). Scratch orgs are not included here; use Get-SalesforceScratchOrgs for those.
+    Runs sf org list and returns one object per org. Every object has orgId, instanceUrl, username, connectedStatus, isDevHub, lastUsed and alias (empty when the CLI leaves one out), plus any of these the CLI reports: aliases, orgName, namespacePrefix, instanceApiVersion, isDefaultUsername, isDefaultDevHubUsername, defaultMarker, isSandbox, isScratch, loginUrl, oauthMethod, tracksSource and similar non-secret details. Only these named properties are copied, so the access token and other credentials in the CLI result are never returned. Scratch orgs are not included here; use Get-SalesforceScratchOrgs for those.
 
     SALESFORCE CLI
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
@@ -627,8 +627,8 @@ function Get-SalesforceConnections {
             }
         }
     }
-    # Only these fields are returned, so tokens and auth URLs are never passed on.
-    return $orgs | Select-Object orgId, instanceUrl, username, connectedStatus, isDevHub, lastUsed, alias
+    # Only named non-secret fields are copied (an allowlist in psfdx-shared), so tokens and auth URLs are never passed on.
+    return @($orgs | Select-SalesforceOrgListProperty)
 }
 
 function Repair-SalesforceConnections {

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- psfdx-metadata: `Describe-SalesforceFields` returns every property of each field (custom, nillable, referenceTo, relationshipName, calculated, picklistValues and more) instead of only name, label, type and byteLength. The default table looks the same, but `Export-Csv` now writes every column, so select the columns you want first.
+- psfdx-metadata: `Describe-SalesforceMetadataTypes -Detailed` returns each type's directory, suffix, folder and child types. A CLI failure now throws instead of returning an empty list.
+- psfdx, psfdx-org: `Get-SalesforceConnections` and `Get-SalesforceScratchOrgs` also return the non-secret details the CLI reports, such as a scratch org's expiry date, Dev Hub and edition, or an org's API version and whether it is a sandbox. Access tokens are still never returned. `Get-SalesforceScratchOrgs` now throws on a CLI failure instead of returning nothing.
+
 ## 0.8.63 - 2026-11-28
 
 - psfdx: Salesforce commands check for Salesforce CLI v2 or newer on first use. Set `PSFDX_CLI_INSTALL` to `Prompt` or `Install` to opt in to installing a missing CLI with npm.

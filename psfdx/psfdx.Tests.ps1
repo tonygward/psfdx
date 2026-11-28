@@ -152,6 +152,22 @@ Describe 'psfdx module' {
                 Assert-MockCalled Invoke-Salesforce -Times 1 -ModuleName $module.Name -ParameterFilter { ($Arguments -join '|') -eq 'org|list|--json' }
             }
 
+            It 'Get-SalesforceConnections keeps reported non-secret details and never a credential or unknown field' {
+                Mock Invoke-Salesforce { '{"status":0,"result":{"nonScratchOrgs":[{"orgId":"00D1","instanceUrl":"https://a","username":"a@x.com","alias":"a","accessToken":"00Dtok","refreshToken":"5Aep","clientId":"PlatformCLI","sfdxAuthUrl":"force://x","someFutureSecret":"s","instanceApiVersion":"64.0","isDefaultUsername":false,"isSandbox":true,"loginUrl":"https://test.salesforce.com"}]}}' } -ModuleName $module.Name
+                $row = @(Get-SalesforceConnections)[0]
+                $row.instanceApiVersion | Should -Be '64.0'
+                $row.isDefaultUsername | Should -BeFalse
+                $row.PSObject.Properties.Match('isDefaultUsername').Count | Should -Be 1 -Because 'false values are kept'
+                $row.isSandbox | Should -BeTrue
+                $row.loginUrl | Should -Be 'https://test.salesforce.com'
+                foreach ($secret in 'accessToken', 'refreshToken', 'clientId', 'sfdxAuthUrl', 'someFutureSecret') {
+                    $row.PSObject.Properties.Match($secret).Count | Should -Be 0 -Because "$secret is not on the allowlist"
+                }
+                ($row | ConvertTo-Json -Compress) | Should -Not -Match '00Dtok|5Aep|force://'
+                $row.PSObject.Properties.Match('connectedStatus').Count | Should -Be 1 -Because 'the original seven properties are always present'
+                $row.PSObject.Properties.Match('expirationDate').Count | Should -Be 0 -Because 'extra properties appear only when the CLI reports them'
+            }
+
             It 'Get-SalesforceConnections falls back to grouped orgs when nonScratchOrgs is absent' {
                 Mock Invoke-Salesforce { '{"status":0,"result":{"devHubs":[{"orgId":"00D1","username":"hub@x.com"}],"sandboxes":[{"orgId":"00D2","username":"sb@x.com"}],"other":[],"scratchOrgs":[{"orgId":"00D3","username":"s@x.com"}]}}' } -ModuleName $module.Name
                 $rows = @(Get-SalesforceConnections)
