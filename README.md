@@ -328,6 +328,9 @@ The three interactive cmdlets refuse to run in a session without a terminal, suc
 | `Describe-SalesforceFields` | List the fields of an object with their complete describe (custom, nillable, referenceTo, calculated and more); the default table shows name, label, type and byteLength. |
 | `Get-SalesforceFieldInventory` | A flat field inventory for one or more objects: API name, type, custom, nillable, lookup targets, formula and namespace. `-CustomOnly` keeps custom fields. |
 | `Get-SalesforceFlows` | Flows with their active version, its API version, the latest version's status and whether a newer draft exists. `-ActiveOnly` keeps active flows. |
+| `Compare-SalesforceFields` | Compare the fields of objects in two orgs: missing fields and changed type, length, requiredness, lookups, formulas and picklist values. Read-only. |
+| `Compare-SalesforcePermissions` | Compare the object and field permissions that named permission sets and profiles grant in two orgs. Read-only; not a user's effective access. |
+| `Compare-SalesforceMetadata` | Compare the components of chosen metadata types in two orgs; `-IncludeContent` also compares their normalised content. Read-only. |
 | `Describe-SalesforceMetadataTypes` | List available metadata types. `-Detailed` returns each type's directory, suffix, folder and child types. `-OutputFile` also writes the CLI's full result to a file. |
 | `Get-SalesforceMetadataComponents` | List the components of one metadata type in an org, with `-Folder` for folder types (`sf org list metadata`). |
 

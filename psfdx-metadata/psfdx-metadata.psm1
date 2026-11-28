@@ -2901,7 +2901,7 @@ function Get-SalesforceFieldInventory {
     Lists the fields of one or more objects as a flat inventory: API name, type, custom, nillable, lookup target, formula and namespace.
 
     .DESCRIPTION
-    Describes each object with Describe-SalesforceObject and returns one flat object per field, sorted by object and field name, with ObjectName, Name, Label, Type, Length, Precision, Scale, Custom, Nillable, ReferenceTo, RelationshipName, Calculated, Formula, NamespacePrefix, Unique, ExternalId, Createable, Updateable and DefaultedOnCreate.
+    Describes each object with Describe-SalesforceObject and returns one flat object per field, sorted by object and field name, with ObjectName, Name, Label, Type, Length, Precision, Scale, Custom, Nillable, ReferenceTo, RelationshipName, Calculated, Formula, NamespacePrefix, Unique, ExternalId, Createable, Updateable, DefaultedOnCreate and PicklistValues (the active values of a picklist, empty for other fields).
     Every value is copied from the field describe. A property the describe does not include is $null, never a guess. ReferenceTo is always an array (empty for a field that is not a lookup). NamespacePrefix is read from the API name: a name such as acme__Score__c has the prefix acme, because a field's own name cannot contain a double underscore; standard fields and local custom fields have none.
     -CustomOnly keeps only custom fields. Use Describe-SalesforceFields when you need every property of the describe.
 
@@ -2963,10 +2963,19 @@ function Get-SalesforceFieldInventory {
                 Createable        = Get-SalesforceDescribeValue -InputObject $field -Name 'createable'
                 Updateable        = Get-SalesforceDescribeValue -InputObject $field -Name 'updateable'
                 DefaultedOnCreate = Get-SalesforceDescribeValue -InputObject $field -Name 'defaultedOnCreate'
+                PicklistValues    = @(Get-SalesforcePicklistValue -Field $field)
             })
         }
     }
     return @($rows | Sort-Object -Property @{ Expression = { $_.ObjectName } }, @{ Expression = { $_.Name } })
+}
+
+# The active picklist values of a field (their API values), in the order the describe lists them; empty for other fields.
+function Get-SalesforcePicklistValue {
+    [CmdletBinding()]
+    Param([Parameter(Mandatory = $true)] $Field)
+    if ($null -eq $Field.PSObject.Properties['picklistValues']) { return @() }
+    return @(@($Field.picklistValues) | Where-Object { ($null -ne $_) -and ($_.active -ne $false) } | ForEach-Object { $_.value })
 }
 
 # The value of one describe property, or $null when the describe does not include it.
@@ -3098,6 +3107,467 @@ function Get-SalesforceFlows {
         })
     }
     return @($rows | Sort-Object -Property @{ Expression = { [string]$_.NamespacePrefix } }, @{ Expression = { [string]$_.Name } })
+}
+
+#endregion
+
+#region Org comparison
+
+# True when an error says the thing asked for does not exist or is not supported in that org (absence), rather than
+# that the org could not be reached or read (an access failure, which must never be reported as a difference).
+function Test-SalesforceAbsenceError {
+    [CmdletBinding()]
+    Param([Parameter(Mandatory = $false)][AllowEmptyString()][string] $Message)
+    if ([string]::IsNullOrWhiteSpace($Message)) { return $false }
+    if ($Message -match '(?i)no authorization|NamedOrgNotFound|NoOrgFound|INVALID_SESSION|expired|access token|not authorized|insufficient access|INSUFFICIENT_ACCESS|ECONN|ETIMEDOUT|ENOTFOUND|network') { return $false }
+    return ($Message -match '(?i)NOT_FOUND|INVALID_TYPE|does not exist|not supported|is not a valid|Unknown type|could not be found|cannot be found|UNKNOWN_EXCEPTION.*type')
+}
+
+# A value in a form that compares reliably: arrays become a sorted comma-separated string, everything else a string; $null stays $null.
+function ConvertTo-SalesforceComparableValue {
+    [CmdletBinding()]
+    Param([Parameter(Mandatory = $false)][AllowNull()] $Value)
+    if ($null -eq $Value) { return $null }
+    if (($Value -is [System.Collections.IEnumerable]) -and -not ($Value -is [string])) {
+        return ((@($Value | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_ }) | Sort-Object) -join ', ')
+    }
+    if ($Value -is [bool]) { return $Value.ToString().ToLowerInvariant() }
+    return [string]::Format([System.Globalization.CultureInfo]::InvariantCulture, '{0}', $Value)
+}
+
+function New-SalesforceDifference {
+    [CmdletBinding()]
+    Param([Parameter(Mandatory = $true)][System.Collections.IDictionary] $Values)
+    return [pscustomobject]$Values
+}
+
+function Compare-SalesforceFields {
+    <#
+    .SYNOPSIS
+    Compares the fields of objects in two orgs: fields missing from either org, and changed type, length, requiredness, lookups, formulas and picklist values.
+
+    .DESCRIPTION
+    Reads the field inventory of each object in the source and the target org with Get-SalesforceFieldInventory and returns one object per difference, with ObjectName, FieldName, NamespacePrefix, Difference, Property, SourceValue, TargetValue, SourceOrg and TargetOrg. Nothing is deployed or changed in either org.
+    Difference is MissingInTarget or MissingInSource for a field that exists in one org only (Property is Type and the values are its type), Changed for a property that differs (one row per property), or ObjectMissingInTarget, ObjectMissingInSource or ObjectMissingInBoth when the object itself is absent.
+    The properties compared are Type, Length, Precision, Scale, Nillable (whether the field can be empty), Custom, ReferenceTo, RelationshipName, Calculated, Formula, Unique, ExternalId and PicklistValues (the active values). Lists are compared as sorted sets, so only a different set of values is a difference, not a different order. Field names are matched ignoring case, as Salesforce does.
+    An object that does not exist in an org is reported as a difference. Any other failure, such as a missing authorization or no access to the object, throws with the org's name, so an access problem is never reported as an absent object. Identical orgs return nothing. The rows are sorted by object, field and property, so two runs give the same output.
+
+    SALESFORCE CLI
+        This cmdlet does not run an sf command.
+        It is built on other psfdx cmdlets: Get-SalesforceFieldInventory. They run the sf commands; this cmdlet adds PowerShell logic on top.
+
+    .PARAMETER SourceOrg
+    Username or alias of the org to compare from. Required.
+
+    .PARAMETER TargetOrg
+    Username or alias of the org to compare with. Required.
+
+    .PARAMETER ObjectName
+    API names of the objects to compare. Required.
+
+    .PARAMETER CustomOnly
+    Optional switch. Compare custom fields only.
+
+    .EXAMPLE
+    Compare-SalesforceFields -SourceOrg uat -TargetOrg prod -ObjectName Account, Opportunity | Format-Table ObjectName, FieldName, Difference, Property, SourceValue, TargetValue
+    The field differences between UAT and production on two objects.
+
+    .EXAMPLE
+    Compare-SalesforceFields -SourceOrg dev1 -TargetOrg uat -ObjectName Invoice__c -CustomOnly | Where-Object Difference -eq 'MissingInTarget'
+    Custom fields that exist in dev1 but not yet in UAT.
+
+    .LINK
+    https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md
+
+    .LINK
+    https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters
+    #>
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $SourceOrg,
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $TargetOrg,
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string[]] $ObjectName,
+        [Parameter(Mandatory = $false)][switch] $CustomOnly
+    )
+    $properties = @('Type', 'Length', 'Precision', 'Scale', 'Nillable', 'Custom', 'ReferenceTo', 'RelationshipName', 'Calculated', 'Formula', 'Unique', 'ExternalId', 'PicklistValues')
+    $rows = New-Object System.Collections.Generic.List[object]
+    foreach ($object in @($ObjectName | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Sort-Object -Unique)) {
+        $sides = @{}
+        foreach ($side in @(@('Source', $SourceOrg), @('Target', $TargetOrg))) {
+            try {
+                $sides[$side[0]] = @(Get-SalesforceFieldInventory -ObjectName $object -CustomOnly:$CustomOnly -TargetOrg $side[1])
+            } catch {
+                $message = $_.Exception.Message
+                if (-not (Test-SalesforceAbsenceError -Message $message)) { throw "Could not read the fields of $object in the $($side[0].ToLowerInvariant()) org $($side[1]): $message" }
+                $sides[$side[0]] = $null
+            }
+        }
+        $base = [ordered]@{ ObjectName = $object; FieldName = $null; NamespacePrefix = $null; Difference = $null; Property = $null; SourceValue = $null; TargetValue = $null; SourceOrg = $SourceOrg; TargetOrg = $TargetOrg }
+        if (($null -eq $sides['Source']) -or ($null -eq $sides['Target'])) {
+            $row = [ordered]@{} + $base
+            if (($null -eq $sides['Source']) -and ($null -eq $sides['Target'])) { $row.Difference = 'ObjectMissingInBoth' }
+            elseif ($null -eq $sides['Source']) { $row.Difference = 'ObjectMissingInSource' }
+            else { $row.Difference = 'ObjectMissingInTarget' }
+            $rows.Add((New-SalesforceDifference -Values $row))
+            continue
+        }
+        $source = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::OrdinalIgnoreCase)
+        $target = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::OrdinalIgnoreCase)
+        foreach ($field in $sides['Source']) { $source[[string]$field.Name] = $field }
+        foreach ($field in $sides['Target']) { $target[[string]$field.Name] = $field }
+        $names = @(@($source.Keys) + @($target.Keys) | Sort-Object -Unique)
+        foreach ($name in $names) {
+            $inSource = $source.ContainsKey($name)
+            $inTarget = $target.ContainsKey($name)
+            $field = $null
+            if ($inSource) { $field = $source[$name] } else { $field = $target[$name] }
+            if (-not ($inSource -and $inTarget)) {
+                $row = [ordered]@{} + $base
+                $row.FieldName = $field.Name; $row.NamespacePrefix = $field.NamespacePrefix; $row.Property = 'Type'
+                if ($inSource) { $row.Difference = 'MissingInTarget'; $row.SourceValue = $field.Type } else { $row.Difference = 'MissingInSource'; $row.TargetValue = $field.Type }
+                $rows.Add((New-SalesforceDifference -Values $row))
+                continue
+            }
+            foreach ($property in $properties) {
+                $sourceValue = ConvertTo-SalesforceComparableValue -Value $source[$name].$property
+                $targetValue = ConvertTo-SalesforceComparableValue -Value $target[$name].$property
+                if ([string]::Equals($sourceValue, $targetValue, [System.StringComparison]::Ordinal)) { continue }
+                $row = [ordered]@{} + $base
+                $row.FieldName = $source[$name].Name; $row.NamespacePrefix = $source[$name].NamespacePrefix
+                $row.Difference = 'Changed'; $row.Property = $property; $row.SourceValue = $sourceValue; $row.TargetValue = $targetValue
+                $rows.Add((New-SalesforceDifference -Values $row))
+            }
+        }
+    }
+    return $rows.ToArray()
+}
+
+function Compare-SalesforcePermissions {
+    <#
+    .SYNOPSIS
+    Compares the object and field permissions that named permission sets and profiles grant in two orgs.
+
+    .DESCRIPTION
+    Reads the named permission sets and profiles and their ObjectPermissions and FieldPermissions in the source and the target org with SOQL, and returns one object per difference, with Scope (PermissionSet or Profile), Name, Kind (Container, Object or Field), ObjectName, FieldName, Permission, Difference, SourceValue, TargetValue, SourceOrg and TargetOrg. Nothing is deployed or changed in either org.
+    Only the permission sets and profiles you name are compared: give -PermissionSet, -Profile or both. A permission set or profile that exists in one org only is reported once, with Kind Container and Difference MissingInTarget, MissingInSource or MissingInBoth, and its permissions are not compared. For one that exists in both, each object permission (Read, Create, Edit, Delete, ViewAllRecords, ModifyAllRecords) and field permission (Read, Edit) that differs is one row with Difference Changed and the two true or false values. An object or field with no permission record in an org has no access there, as in Salesforce, so it compares as false.
+    This compares what the named permission sets and profiles grant. It is not a user's effective access, which also depends on their other permission sets and groups, muting permission sets, sharing and the user's licence. -ObjectName limits the comparison to some objects and their fields.
+    A query that fails for any reason, such as a missing authorization, throws with the org's name. Identical orgs return nothing. The rows are sorted, so two runs give the same output.
+
+    SALESFORCE CLI
+        Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
+        Command run: sf data query (plugin @salesforce/plugin-data)
+        Parameter to flag: -SourceOrg = --target-org; -TargetOrg = --target-org.
+        It runs three queries in each org (PermissionSet, ObjectPermissions and FieldPermissions) with --result-format json. Names are passed as quoted SOQL literals.
+
+    .PARAMETER SourceOrg
+    Username or alias of the org to compare from. Required. Passed to sf as --target-org for the source queries.
+
+    .PARAMETER TargetOrg
+    Username or alias of the org to compare with. Required. Passed to sf as --target-org for the target queries.
+
+    .PARAMETER PermissionSet
+    API names of the permission sets to compare. Give this, -Profile or both.
+
+    .PARAMETER Profile
+    Names of the profiles to compare, for example 'System Administrator'. Give this, -PermissionSet or both.
+
+    .PARAMETER ObjectName
+    Optional. Compare only the permissions on these objects and their fields.
+
+    .EXAMPLE
+    Compare-SalesforcePermissions -SourceOrg uat -TargetOrg prod -PermissionSet Sales_Ops -ObjectName Opportunity | Format-Table Kind, ObjectName, FieldName, Permission, SourceValue, TargetValue
+    How the Sales_Ops permission set differs on Opportunity between UAT and production.
+
+    .EXAMPLE
+    Compare-SalesforcePermissions -SourceOrg dev1 -TargetOrg uat -Profile 'Standard User' | Where-Object Kind -eq 'Object'
+    The object permissions of the Standard User profile that differ.
+
+    .LINK
+    https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md
+
+    .LINK
+    https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters
+    #>
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $SourceOrg,
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $TargetOrg,
+        [Parameter(Mandatory = $false)][string[]] $PermissionSet,
+        [Parameter(Mandatory = $false)][string[]] $Profile,
+        [Parameter(Mandatory = $false)][string[]] $ObjectName
+    )
+    $permissionSets = @($PermissionSet | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Sort-Object -Unique)
+    $profiles = @($Profile | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Sort-Object -Unique)
+    if (($permissionSets.Count + $profiles.Count) -eq 0) { throw 'Give -PermissionSet, -Profile or both: only the permission sets and profiles you name are compared.' }
+    $objects = @($ObjectName | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Sort-Object -Unique)
+
+    $containerFilters = @()
+    if ($permissionSets.Count -gt 0) { $containerFilters += '(IsOwnedByProfile = false AND Name IN (' + ((@($permissionSets | ForEach-Object { ConvertTo-SalesforceSoqlLiteral -Value $_ })) -join ', ') + '))' }
+    if ($profiles.Count -gt 0) { $containerFilters += '(IsOwnedByProfile = true AND Profile.Name IN (' + ((@($profiles | ForEach-Object { ConvertTo-SalesforceSoqlLiteral -Value $_ })) -join ', ') + '))' }
+    $containerQuery = 'SELECT Id, Name, IsOwnedByProfile, Profile.Name FROM PermissionSet WHERE ' + ($containerFilters -join ' OR ')
+    $objectFilter = ''
+    if ($objects.Count -gt 0) { $objectFilter = ' AND SobjectType IN (' + ((@($objects | ForEach-Object { ConvertTo-SalesforceSoqlLiteral -Value $_ })) -join ', ') + ')' }
+
+    $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+    $grants = @{}
+    foreach ($side in @(@('Source', $SourceOrg), @('Target', $TargetOrg))) {
+        # Names are matched ignoring case, as Salesforce does; the keys keep the case the org returned.
+        $state = @{
+            Containers = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::OrdinalIgnoreCase)
+            Object     = New-Object 'System.Collections.Generic.Dictionary[string,bool]' ([System.StringComparer]::OrdinalIgnoreCase)
+            Field      = New-Object 'System.Collections.Generic.Dictionary[string,bool]' ([System.StringComparer]::OrdinalIgnoreCase)
+        }
+        $idToKey = @{}
+        foreach ($step in 'Containers', 'Object', 'Field') {
+            $query = $containerQuery
+            if ($step -ne 'Containers') {
+                if ($idToKey.Count -eq 0) { break }
+                $parentFilter = 'ParentId IN (' + ((@($idToKey.Keys | Sort-Object | ForEach-Object { ConvertTo-SalesforceSoqlLiteral -Value $_ })) -join ', ') + ')'
+                if ($step -eq 'Object') { $query = 'SELECT ParentId, SobjectType, PermissionsRead, PermissionsCreate, PermissionsEdit, PermissionsDelete, PermissionsViewAllRecords, PermissionsModifyAllRecords FROM ObjectPermissions WHERE ' + $parentFilter + $objectFilter }
+                else { $query = 'SELECT ParentId, SobjectType, Field, PermissionsRead, PermissionsEdit FROM FieldPermissions WHERE ' + $parentFilter + $objectFilter }
+            }
+            $arguments = @('data', 'query', '--query', $query, '--target-org', $side[1], '--result-format', 'json')
+            $raw = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
+            try {
+                $records = @(Show-SalesforceResult -Result $raw -ReturnRecords | Where-Object { $null -ne $_ })
+            } catch {
+                throw "Could not read permissions in the $($side[0].ToLowerInvariant()) org $($side[1]): $($_.Exception.Message)"
+            }
+            foreach ($record in $records) {
+                if ($step -eq 'Containers') {
+                    $key = $null
+                    if ($record.IsOwnedByProfile -eq $true) {
+                        $profileName = $null
+                        if ($record.Profile) { $profileName = $record.Profile.Name }
+                        if ($profileName) { $key = 'Profile|' + $profileName }
+                    } else { $key = 'PermissionSet|' + $record.Name }
+                    if ($key) { $state.Containers[$key] = [string]$record.Id; $idToKey[[string]$record.Id] = $key }
+                } elseif ($step -eq 'Object') {
+                    $key = $idToKey[[string]$record.ParentId]
+                    if (-not $key) { continue }
+                    foreach ($permission in 'Read', 'Create', 'Edit', 'Delete', 'ViewAllRecords', 'ModifyAllRecords') {
+                        $state.Object[($key + '|' + [string]$record.SobjectType + '||' + $permission)] = ($record.('Permissions' + $permission) -eq $true)
+                    }
+                } else {
+                    $key = $idToKey[[string]$record.ParentId]
+                    if (-not $key) { continue }
+                    foreach ($permission in 'Read', 'Edit') {
+                        $state.Field[($key + '|' + [string]$record.SobjectType + '|' + [string]$record.Field + '|' + $permission)] = ($record.('Permissions' + $permission) -eq $true)
+                    }
+                }
+            }
+        }
+        $grants[$side[0]] = $state
+    }
+
+    $rows = New-Object System.Collections.Generic.List[object]
+    $requested = @(@($permissionSets | ForEach-Object { 'PermissionSet|' + $_ }) + @($profiles | ForEach-Object { 'Profile|' + $_ }))
+    $compared = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($key in $requested) {
+        $scope, $name = $key -split '\|', 2
+        $inSource = $grants['Source'].Containers.ContainsKey($key)
+        $inTarget = $grants['Target'].Containers.ContainsKey($key)
+        if ($inSource -and $inTarget) { $compared[$key] = @{ Scope = $scope; Name = $name }; continue }
+        $difference = 'MissingInBoth'
+        if ($inSource) { $difference = 'MissingInTarget' } elseif ($inTarget) { $difference = 'MissingInSource' }
+        $rows.Add([pscustomobject][ordered]@{ Scope = $scope; Name = $name; Kind = 'Container'; ObjectName = $null; FieldName = $null; Permission = $null; Difference = $difference; SourceValue = $inSource; TargetValue = $inTarget; SourceOrg = $SourceOrg; TargetOrg = $TargetOrg })
+    }
+    foreach ($kind in 'Object', 'Field') {
+        $source = $grants['Source'].$kind
+        $target = $grants['Target'].$kind
+        $keys = New-Object 'System.Collections.Generic.List[string]'
+        $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+        foreach ($candidate in @(@($source.Keys) + @($target.Keys))) { if ($seen.Add($candidate)) { $keys.Add($candidate) } }
+        foreach ($permissionKey in $keys) {
+            $parts = $permissionKey -split '\|'
+            $containerKey = ($parts[0] + '|' + $parts[1])
+            if (-not $compared.ContainsKey($containerKey)) { continue }
+            $sourceValue = $false
+            if ($source.ContainsKey($permissionKey)) { $sourceValue = $source[$permissionKey] }
+            $targetValue = $false
+            if ($target.ContainsKey($permissionKey)) { $targetValue = $target[$permissionKey] }
+            if ($sourceValue -eq $targetValue) { continue }
+            $container = $compared[$containerKey]
+            $fieldName = $null
+            if ($kind -eq 'Field') { $fieldName = $parts[3] }
+            $rows.Add([pscustomobject][ordered]@{
+                Scope = $container.Scope; Name = $container.Name; Kind = $kind; ObjectName = $parts[2]; FieldName = $fieldName; Permission = $parts[4]
+                Difference = 'Changed'; SourceValue = $sourceValue; TargetValue = $targetValue; SourceOrg = $SourceOrg; TargetOrg = $TargetOrg
+            })
+        }
+    }
+    return @($rows | Sort-Object -Property Scope, Name, @{ Expression = { @{ Container = 0; Object = 1; Field = 2 }[$_.Kind] } }, ObjectName, FieldName, Permission)
+}
+
+function Compare-SalesforceMetadata {
+    <#
+    .SYNOPSIS
+    Compares the metadata components of chosen types in two orgs: components missing from either org and, with -IncludeContent, components whose content differs.
+
+    .DESCRIPTION
+    Lists the components of each metadata type in the source and the target org with Get-SalesforceMetadataComponents and returns one object per difference, with MetadataType, FullName, NamespacePrefix, Difference, Detail, SourceValue, TargetValue, SourceOrg and TargetOrg. Nothing is deployed or changed in either org.
+    Difference is MissingInTarget or MissingInSource for a component that exists in one org only. With -IncludeContent each type is also retrieved from both orgs into temporary folders (Metadata API format) and the files of components in both orgs are compared after normalising line endings, trailing spaces and blank lines; a file that still differs is one ContentChanged row, with Detail set to its path and SourceValue and TargetValue set to the SHA-256 hash of each normalised file. FullName is then read from the file name. The temporary folders are deleted afterwards.
+    A type that an org cannot list or retrieve (an unsupported type, or one that needs a folder, such as Report) is reported as Unsupported or RetrieveFailed, with the CLI message in Detail and the org it applies to in SourceValue or TargetValue, instead of being skipped silently. A missing authorization or other access failure throws with the org's name, so it is never reported as missing components. Identical orgs return nothing. Rows are sorted by type and name.
+
+    SALESFORCE CLI
+        Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
+        Command run: sf project retrieve start (plugin @salesforce/plugin-deploy-retrieve)
+        Parameter to flag: -SourceOrg = --target-org; -TargetOrg = --target-org; -MetadataType = --metadata.
+        With -IncludeContent it runs sf project retrieve start --metadata <type> --target-metadata-dir <temporary folder> --unzip --json once per type and org; it needs no Salesforce DX project.
+        It is also built on other psfdx cmdlets: Get-SalesforceMetadataComponents, which runs sf org list metadata.
+
+    .PARAMETER SourceOrg
+    Username or alias of the org to compare from. Required. Passed to sf as --target-org.
+
+    .PARAMETER TargetOrg
+    Username or alias of the org to compare with. Required. Passed to sf as --target-org.
+
+    .PARAMETER MetadataType
+    Metadata types to compare, for example ApexClass, Flow or CustomObject. Required. With -IncludeContent each is passed to sf as --metadata.
+
+    .PARAMETER IncludeContent
+    Optional switch. Also retrieve the components and compare their content. Slower, and it downloads the metadata of these types from both orgs.
+
+    .EXAMPLE
+    Compare-SalesforceMetadata -SourceOrg uat -TargetOrg prod -MetadataType ApexClass, Flow | Format-Table MetadataType, FullName, Difference
+    Classes and flows that exist in only one of the two orgs.
+
+    .EXAMPLE
+    Compare-SalesforceMetadata -SourceOrg uat -TargetOrg prod -MetadataType ApexClass -IncludeContent | Where-Object Difference -eq 'ContentChanged'
+    Classes whose code differs between UAT and production.
+
+    .LINK
+    https://github.com/salesforcecli/plugin-deploy-retrieve
+
+    .LINK
+    https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md
+
+    .LINK
+    https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters
+    #>
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $SourceOrg,
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string] $TargetOrg,
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string[]] $MetadataType,
+        [Parameter(Mandatory = $false)][switch] $IncludeContent
+    )
+    $rows = New-Object System.Collections.Generic.List[object]
+    $sides = @(@('Source', $SourceOrg), @('Target', $TargetOrg))
+    $newRow = {
+        param($type, $fullName, $namespace, $difference, $detail, $sourceValue, $targetValue)
+        [pscustomobject][ordered]@{ MetadataType = $type; FullName = $fullName; NamespacePrefix = $namespace; Difference = $difference; Detail = $detail; SourceValue = $sourceValue; TargetValue = $targetValue; SourceOrg = $SourceOrg; TargetOrg = $TargetOrg }
+    }
+    foreach ($type in @($MetadataType | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Sort-Object -Unique)) {
+        $listing = @{}
+        $unsupported = $false
+        foreach ($side in $sides) {
+            try {
+                $components = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::OrdinalIgnoreCase)
+                foreach ($component in @(Get-SalesforceMetadataComponents -MetadataType $type -TargetOrg $side[1] | Where-Object { $null -ne $_ })) {
+                    if ($component.fullName) { $components[[string]$component.fullName] = $component }
+                }
+                $listing[$side[0]] = $components
+            } catch {
+                $message = $_.Exception.Message
+                if ($message -like 'Unknown metadata type*') { throw }
+                if (-not (Test-SalesforceAbsenceError -Message $message)) { throw "Could not list $type in the $($side[0].ToLowerInvariant()) org $($side[1]): $message" }
+                $sourceValue = $null; $targetValue = $null
+                if ($side[0] -eq 'Source') { $sourceValue = $side[1] } else { $targetValue = $side[1] }
+                $rows.Add((& $newRow $type $null $null 'Unsupported' $message $sourceValue $targetValue))
+                $unsupported = $true
+            }
+        }
+        if ($unsupported) { continue }
+        $names = @(@($listing['Source'].Keys) + @($listing['Target'].Keys) | Sort-Object -Unique)
+        $common = New-Object System.Collections.Generic.List[string]
+        foreach ($name in $names) {
+            $inSource = $listing['Source'].ContainsKey($name)
+            $inTarget = $listing['Target'].ContainsKey($name)
+            if ($inSource -and $inTarget) { $common.Add($name); continue }
+            $component = $null
+            if ($inSource) { $component = $listing['Source'][$name] } else { $component = $listing['Target'][$name] }
+            $namespace = $null
+            if ($null -ne $component.PSObject.Properties['namespacePrefix']) { $namespace = $component.namespacePrefix }
+            if ($inSource) { $rows.Add((& $newRow $type $component.fullName $namespace 'MissingInTarget' $null $component.fullName $null)) }
+            else { $rows.Add((& $newRow $type $component.fullName $namespace 'MissingInSource' $null $null $component.fullName)) }
+        }
+        if (-not $IncludeContent -or $common.Count -eq 0) { continue }
+
+        $work = Join-Path ([System.IO.Path]::GetTempPath()) ('psfdx-compare-' + [guid]::NewGuid().ToString('N'))
+        try {
+            $files = @{}
+            $failed = $false
+            foreach ($side in $sides) {
+                $folder = Join-Path $work $side[0].ToLowerInvariant()
+                New-Item -ItemType Directory -Path $folder -Force | Out-Null
+                $arguments = @('project', 'retrieve', 'start', '--metadata', $type, '--target-metadata-dir', $folder, '--unzip', '--target-org', $side[1], '--json')
+                $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+                try {
+                    $raw = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
+                    $null = Show-SalesforceResult -Result $raw
+                } catch {
+                    $message = $_.Exception.Message
+                    # An access failure throws; anything else (an unretrievable type) is reported for that org.
+                    if ($message -match '(?i)no authorization|NamedOrgNotFound|NoOrgFound|INVALID_SESSION|expired|access token|ECONN|ETIMEDOUT|ENOTFOUND') { throw "Could not retrieve $type from the $($side[0].ToLowerInvariant()) org $($side[1]): $message" }
+                    $sourceValue = $null; $targetValue = $null
+                    if ($side[0] -eq 'Source') { $sourceValue = $side[1] } else { $targetValue = $side[1] }
+                    $rows.Add((& $newRow $type $null $null 'RetrieveFailed' $message $sourceValue $targetValue))
+                    $failed = $true
+                    break
+                }
+                $files[$side[0]] = Get-SalesforceRetrievedFileHash -Folder $folder
+            }
+            if ($failed) { continue }
+            $commonNames = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+            foreach ($name in $common) { [void]$commonNames.Add($name) }
+            foreach ($path in @(@($files['Source'].Keys) | Where-Object { $files['Target'].ContainsKey($_) } | Sort-Object)) {
+                if ($files['Source'][$path] -eq $files['Target'][$path]) { continue }
+                $fullName = Get-SalesforceComponentNameFromFile -Path $path
+                if (-not $commonNames.Contains($fullName)) { continue }
+                $rows.Add((& $newRow $type $fullName $null 'ContentChanged' $path $files['Source'][$path] $files['Target'][$path]))
+            }
+        } finally {
+            if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
+        }
+    }
+    return @($rows | Sort-Object -Property MetadataType, @{ Expression = { [string]$_.FullName } }, Difference, @{ Expression = { [string]$_.Detail } })
+}
+
+# SHA-256 of each retrieved file after normalising line endings, trailing spaces and blank lines, keyed by its path relative to the
+# folder that holds package.xml (package.xml itself is left out).
+function Get-SalesforceRetrievedFileHash {
+    [CmdletBinding()]
+    Param([Parameter(Mandatory = $true)][string] $Folder)
+    $hashes = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    $manifest = Get-ChildItem -LiteralPath $Folder -Recurse -File -Filter 'package.xml' | Select-Object -First 1
+    $root = $Folder
+    if ($manifest) { $root = $manifest.DirectoryName }
+    $rootFull = (Resolve-Path -LiteralPath $root).ProviderPath.TrimEnd('\', '/')
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $manifestPath = ''
+        if ($manifest) { $manifestPath = $manifest.FullName }
+        foreach ($file in @(Get-ChildItem -LiteralPath $rootFull -Recurse -File | Where-Object { $_.FullName -ne $manifestPath })) {
+            $relative = $file.FullName.Substring($rootFull.Length).TrimStart('\', '/').Replace('\', '/')
+            $text = [System.IO.File]::ReadAllText($file.FullName)
+            $lines = @($text.Replace("`r`n", "`n").Replace("`r", "`n").Split("`n") | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
+            $bytes = [System.Text.Encoding]::UTF8.GetBytes(($lines -join "`n"))
+            $hashes[$relative] = 'sha256:' + (([System.BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '').ToLowerInvariant())
+        }
+    } finally { $sha.Dispose() }
+    return $hashes
+}
+
+# The component name in a Metadata API file path: classes/AccountService.cls-meta.xml and classes/AccountService.cls give AccountService.
+function Get-SalesforceComponentNameFromFile {
+    [CmdletBinding()]
+    Param([Parameter(Mandatory = $true)][string] $Path)
+    $leaf = ($Path -split '/')[-1]
+    if ($leaf.EndsWith('-meta.xml', [System.StringComparison]::OrdinalIgnoreCase)) { $leaf = $leaf.Substring(0, $leaf.Length - '-meta.xml'.Length) }
+    $dot = $leaf.LastIndexOf('.')
+    if ($dot -gt 0) { $leaf = $leaf.Substring(0, $dot) }
+    return $leaf
 }
 
 #endregion
