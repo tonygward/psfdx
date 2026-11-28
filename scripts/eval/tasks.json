@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "notes": "The six original prompts from the evaluation feedback were not available, so tasks 1-6 are a reconstructed fixed suite of common read-only Salesforce questions (see docs/ai-evaluation.md). Tasks 7-10 are chosen to exercise PSFDX features. Never edit a task between runs that are compared; add a new task ID instead.",
+  "tasks": [
+    {
+      "id": "T01-org-identity",
+      "group": "reconstructed",
+      "prompt": "Which Salesforce org does the alias {org} point to? Give its 18-character org ID and the username.",
+      "answer": "{\"orgId\": \"00D...\", \"username\": \"...\"}",
+      "truth": { "kind": "orgIdentity" }
+    },
+    {
+      "id": "T02-accounts-by-industry",
+      "group": "reconstructed",
+      "prompt": "In the org {org}, how many Account records are there for each Industry? Leave out accounts with no industry.",
+      "answer": "{\"counts\": {\"<Industry>\": <number>, ...}}",
+      "truth": { "kind": "soqlGroupCount", "query": "SELECT Industry key, COUNT(Id) n FROM Account WHERE Industry != null GROUP BY Industry" }
+    },
+    {
+      "id": "T03-custom-fields",
+      "group": "reconstructed",
+      "prompt": "List every custom field on the Account object in the org {org}, with its field type.",
+      "answer": "{\"fields\": {\"<API name>\": \"<type>\", ...}}",
+      "truth": { "kind": "customFields", "object": "Account" }
+    },
+    {
+      "id": "T04-active-users",
+      "group": "reconstructed",
+      "prompt": "How many active users does the org {org} have?",
+      "answer": "{\"activeUsers\": <number>}",
+      "truth": { "kind": "soqlCount", "key": "activeUsers", "query": "SELECT COUNT() FROM User WHERE IsActive = true" }
+    },
+    {
+      "id": "T05-apex-api-versions",
+      "group": "reconstructed",
+      "prompt": "List the Apex classes in the org {org} that are not part of a managed package, with the API version of each.",
+      "answer": "{\"classes\": {\"<class name>\": <api version number>, ...}}",
+      "truth": { "kind": "toolingMap", "key": "classes", "query": "SELECT Name, ApiVersion FROM ApexClass WHERE NamespacePrefix = null", "name": "Name", "value": "ApiVersion" }
+    },
+    {
+      "id": "T06-recent-deployment",
+      "group": "reconstructed",
+      "prompt": "What was the status of the deployment with job ID {jobId} in the org {org}, and how many components failed?",
+      "answer": "{\"status\": \"...\", \"componentErrors\": <number>}",
+      "truth": { "kind": "deployStatus" }
+    },
+    {
+      "id": "T07-org-field-diff",
+      "group": "psfdx-favourable",
+      "prompt": "Compare the fields of the Account object in the org {org} with the org {compareOrg}. Which fields exist only in {org}, and which exist only in {compareOrg}?",
+      "answer": "{\"onlyInSource\": [\"<field>\", ...], \"onlyInTarget\": [\"<field>\", ...]}",
+      "truth": { "kind": "fieldDiff", "object": "Account" }
+    },
+    {
+      "id": "T08-coverage-below-75",
+      "group": "psfdx-favourable",
+      "prompt": "Which Apex classes and triggers in the org {org} have less than 75% aggregate code coverage? Use the org's combined coverage from all tests, not per-test-method coverage.",
+      "answer": "{\"below\": [\"<class or trigger name>\", ...]}",
+      "truth": { "kind": "coverageBelow", "threshold": 75 }
+    },
+    {
+      "id": "T09-limits-over-50",
+      "group": "psfdx-favourable",
+      "prompt": "Which org limits in the org {org} are at least 50% used?",
+      "answer": "{\"limits\": [\"<limit name>\", ...]}",
+      "truth": { "kind": "limitsAtLeast", "threshold": 50 }
+    },
+    {
+      "id": "T10-deploy-summary",
+      "group": "psfdx-favourable",
+      "prompt": "Summarise the deployment with job ID {jobId} in the org {org}: its status, the components that failed, and the Apex tests that failed.",
+      "answer": "{\"status\": \"...\", \"failedComponents\": [\"<component full name>\", ...], \"failedTests\": [\"<Class.method>\", ...]}",
+      "truth": { "kind": "deploySummary" }
+    }
+  ]
+}
