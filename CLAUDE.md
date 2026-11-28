@@ -31,7 +31,7 @@ psfdx is a set of cross-platform PowerShell modules that wrap the Salesforce CLI
 | `tools/matrix/` | Matrix, the Node orchestrator that runs board work |
 | `tools/matrix-linux/` | The container, proxy and launcher Matrix runs in |
 | `tests/` | Repository-wide rules only (`Repository.Tests.ps1`). Other infrastructure tests sit beside the code they test |
-| `docs/`, `prompts/` | Policy, pipelines, release rules; backlog prompts. `docs/CODE-REVIEW.md` is an old review; `docs/security-findings.md` is the security findings register |
+| `docs/`, `prompts/` | Policy, pipelines, release rules; backlog prompts. `docs/CODE-REVIEW.md` is an archived review; `docs/security-findings.md` is the security findings register |
 
 Rules that keep them apart:
 - Only a change to the product releases. Workflows, scripts, tools, tests and docs never bump the version, with one exception: `scripts/release/Build-GalleryPackage.ps1` builds the package users install, so a change to it releases. The rule is `scripts/release/changes.mjs`; don't copy it into a workflow.
@@ -81,7 +81,7 @@ function Verb-SalesforceNoun {
 - `Invoke-Salesforce` deliberately has **no** `SupportsShouldProcess` (see the comment in `psfdx-shared/Invoke-Salesforce.ps1`). Put `ShouldProcess` on the public cmdlet instead.
 - **`Invoke-Salesforce` runs the executable directly with your argument array** (`-Arguments`; the legacy `-Command` string is split by `ConvertTo-PsfdxArgumentList`). It never goes through `Invoke-Expression` or a shell, so `;`, `|`, `&` and `$(...)` in a value are plain text, and no value needs quoting or escaping. Put every value that goes into generated SOQL through `ConvertTo-SalesforceSoqlLiteral` (it returns the quoted literal; SOQL escapes with a backslash, so doubling the quote is wrong) and every object or field name through `ConvertTo-SalesforceSoqlIdentifier`. Never add an `Invoke-Expression` call. On Windows, an argument containing a double quote or a line break is rejected for the `.cmd` shims (`sf`, `npm`, `yarn`); `%` is passed literally.
 - The `Retrieve-`, `Describe-` and `Promote-` verbs are intentional, even though PowerShell doesn't approve them. Keep using them for consistency.
-- Each `.psm1` starts with an identical copy of `Import-PsfdxSharedModule` (seven modules). If you change it, change every copy; `tests/Repository.Tests.ps1` fails if they differ. The resolution rules and the version contract are in the comment at the top of the function.
+- Each `.psm1` starts with an identical copy of `Import-PsfdxSharedModule` (ten modules). If you change it, change every copy; `tests/Repository.Tests.ps1` fails if they differ. The resolution rules and the version contract are in the comment at the top of the function.
 - Use `#region` / `#endregion` blocks to group cmdlets, as the existing files do.
 
 ## Compatibility
@@ -143,4 +143,4 @@ If a step does not happen, for example CI fails or a ticket is blocked, comment 
 
 - **Merging is the AI's job (standing rule from the owner, 2026-11-18).** Every pull request is merged by the AI, not by the owner, and the AI does not ask first. Open the PR, wait for every check to pass on the exact head commit, address review findings, then squash-merge it (`gh pr merge <n> --squash --delete-branch`), whatever it changes: product, infrastructure, workflows, docs or policy. Where the merge gate's lanes allow it (`docs/pipelines.md`), the gate merges it automatically. Otherwise the AI merges it after CI. Never merge with a failing, cancelled or still-running check, never bypass branch protection or use admin overrides, and never merge a PR the AI did not open or review. After a product merge, confirm the release and Gallery publish; Gallery versions are permanent, so a product change needs the same care it always did.
 - PRs target `main`. `master` is stale (many commits behind); don't use it. CI (`.github/workflows/ci.yml`) runs Pester on `ubuntu-latest` for pull requests only.
-- `docs/CODE-REVIEW.md` is a review from 2026-09-09. Many of its findings have since been fixed (see `CHANGELOG.md`), so check the current code before acting on it. The `Invoke-Expression` finding (#3) is fixed.
+- `docs/CODE-REVIEW.md` is archived (2026-11-28): its findings are fixed or superseded and its follow-up issues are closed. Don't take work from it; check the current code and `docs/security-findings.md` instead.

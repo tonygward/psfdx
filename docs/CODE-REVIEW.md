@@ -1,5 +1,7 @@
 # psfdx — Code Review
 
+> **Archived 2026-11-28.** This is a historical record, not a current list of work. Its follow-up issues ([#169](https://github.com/tonygward/psfdx/issues/169) to [#172](https://github.com/tonygward/psfdx/issues/172)) are closed and the older findings are fixed or superseded (see `CHANGELOG.md`). File and line references describe the code at the time. Check the current source before acting on anything here; current security findings are in [security-findings.md](security-findings.md).
+
 ## Follow-up review — 2026-11-17 (current main)
 
 **Scope:** follow-up static inspection of CLI compatibility policy, generated SOQL string filters and SOQL datetime handling. This is an addendum to the **historical 2026-10-21 review below**; do not interpret older findings as current without checking the newer source. No live Salesforce org queries or Pester executions were performed in this follow-up.

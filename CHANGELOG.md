@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- psfdx-logs: `Enable-SalesforceDebugLogging` supports `-WhatIf` and `-Confirm`, so you can see the trace flag it would create in the org without creating it.
+- psfdx-development: `Set-SalesforceTargetOrg`, `Remove-SalesforceTargetOrg`, `Set-SalesforceTargetDevHub`, `Remove-SalesforceTargetDevHub`, `Install-SalesforceJest` and `Install-SalesforceLwcDevServer` support `-WhatIf` and `-Confirm`. Nothing changes when you run them without these switches.
+
 ## 0.8.69 - 2026-11-28
 
 - psfdx-metadata: New `Compare-SalesforceFields`, `Compare-SalesforcePermissions` and `Compare-SalesforceMetadata` compare two orgs without changing either. They return one structured row per difference (missing in one org, or a changed property with both values), report unsupported types and absent objects as differences, and stop with the org's name on an access failure instead of reporting it as missing. `Get-SalesforceFieldInventory` also returns each picklist's active values.
