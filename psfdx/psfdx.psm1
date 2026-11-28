@@ -1052,21 +1052,32 @@ function Get-SalesforceLimits {
     Shows the org's limits and how much of each is left.
 
     .DESCRIPTION
-    Runs sf org list limits and returns one object per limit with its name, max and remaining values.
+    Runs sf org list limits and returns one object per limit with the name, max and remaining values the CLI reports, plus two calculated properties:
+    Used is max minus remaining, in the limit's own unit (requests, MB, emails and so on).
+    UsedPercent is Used as a percentage of max (0 to 100, a number rounded to two decimal places, not a string).
+    When max is 0, missing or not a number (an unlimited, disabled or unknown limit), Used and UsedPercent are $null rather than a guess.
+    Use -Threshold to return only the limits whose UsedPercent is at or above a value; limits with no UsedPercent are left out.
 
     SALESFORCE CLI
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf org list limits (plugin @salesforce/plugin-limits)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -TargetOrg = --target-org.
+        Parameter to flag: -TargetOrg = --target-org. -Threshold is applied by psfdx to the result; it is not a CLI flag.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER TargetOrg
     Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 
+    .PARAMETER Threshold
+    Optional. A percentage from 0 to 100. Returns only the limits whose UsedPercent is greater than or equal to this value (the boundary is inclusive). Limits with an unknown UsedPercent are not returned. Applied by psfdx; no CLI flag.
+
+    .EXAMPLE
+    Get-SalesforceLimits -TargetOrg prod -Threshold 80 | Sort-Object UsedPercent -Descending | Select-Object name, Used, max, UsedPercent
+    Limits that are 80% or more used, highest first.
+
     .EXAMPLE
     Get-SalesforceLimits -TargetOrg prod | Where-Object remaining -lt 1000
-    Limits that are nearly used up.
+    Limits that have fewer than 1,000 left.
 
     .LINK
     https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html
@@ -1081,13 +1092,47 @@ function Get-SalesforceLimits {
     https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters
     #>
     [CmdletBinding()]
-    Param([Parameter(Mandatory = $false)][string] $TargetOrg)
+    Param(
+        [Parameter(Mandatory = $false)][string] $TargetOrg,
+        [Parameter(Mandatory = $false)][ValidateRange(0, 100)][double] $Threshold
+    )
     $arguments = @('org', 'list', 'limits')
     if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
     $arguments += '--json'
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
     $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
-    return Show-SalesforceResult -Result $result
+    $limits = @(Show-SalesforceResult -Result $result | Where-Object { $null -ne $_ } | ForEach-Object { Add-SalesforceLimitUsage -Limit $_ })
+    if ($PSBoundParameters.ContainsKey('Threshold')) {
+        $limits = @($limits | Where-Object { ($null -ne $_.UsedPercent) -and ($_.UsedPercent -ge $Threshold) })
+    }
+    return $limits
+}
+
+# Adds Used (max - remaining) and UsedPercent (0-100, two decimals) to one limit, or $null for both when max is 0, missing or not a number.
+function Add-SalesforceLimitUsage {
+    [CmdletBinding()]
+    Param([Parameter(Mandatory = $true)][psobject] $Limit)
+    $used = $null
+    $usedPercent = $null
+    $max = ConvertTo-SalesforceLimitNumber -Value $Limit.max
+    $remaining = ConvertTo-SalesforceLimitNumber -Value $Limit.remaining
+    if (($null -ne $max) -and ($null -ne $remaining) -and ($max -gt 0)) {
+        $used = $max - $remaining
+        $usedPercent = [math]::Round(($used * 100) / $max, 2)
+    }
+    $Limit | Add-Member -NotePropertyName Used -NotePropertyValue $used -Force
+    $Limit | Add-Member -NotePropertyName UsedPercent -NotePropertyValue $usedPercent -Force
+    return $Limit
+}
+
+function ConvertTo-SalesforceLimitNumber {
+    [CmdletBinding()]
+    Param([Parameter(Mandatory = $false)][AllowNull()] $Value)
+    if ($null -eq $Value) { return $null }
+    if (($Value -is [int]) -or ($Value -is [long]) -or ($Value -is [double]) -or ($Value -is [decimal])) { return [decimal]$Value }
+    $parsed = [decimal]0
+    if ([decimal]::TryParse([string]$Value, [System.Globalization.NumberStyles]::Number, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$parsed)) { return $parsed }
+    return $null
 }
 
 function Get-SalesforceDataStorage {
