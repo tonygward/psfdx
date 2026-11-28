@@ -2078,7 +2078,7 @@ function Start-SalesforceDevOpsPromotion {
     Skip the check before the promotion that each work item has a pull request. Adds --skip-validation.
 
     .PARAMETER TestLevel
-    Apex test level of the deployment. Valid values: NoTestRun, RunSpecifiedTests, RunLocalTests, RunAllTestsInOrg. NoTestRun is only for development orgs. Passed to sf as --test-level.
+    Optional. Apex test level of the deployment. Valid values: NoTestRun, RunSpecifiedTests, RunLocalTests, RunAllTestsInOrg. NoTestRun is only for development orgs. Passed to sf as --test-level. The CLI default applies when omitted.
 
     .PARAMETER Tests
     Apex tests to run with -TestLevel RunSpecifiedTests. Each is passed to sf as its own --tests. Passed to sf as --tests.
@@ -2170,7 +2170,7 @@ function Complete-SalesforceDevOpsPromotion {
     Deploy all the metadata in the branch, not only the changes that are not yet in the stage. Adds --deploy-all.
 
     .PARAMETER TestLevel
-    Apex test level of the deployment. Valid values: NoTestRun, RunSpecifiedTests, RunLocalTests, RunAllTestsInOrg. NoTestRun is only for development orgs. Passed to sf as --test-level.
+    Optional. Apex test level of the deployment. Valid values: NoTestRun, RunSpecifiedTests, RunLocalTests, RunAllTestsInOrg. NoTestRun is only for development orgs. Passed to sf as --test-level. The CLI default applies when omitted.
 
     .PARAMETER Tests
     Apex tests to run with -TestLevel RunSpecifiedTests. Each is passed to sf as its own --tests. Passed to sf as --tests.

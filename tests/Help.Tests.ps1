@@ -126,3 +126,49 @@ Describe 'Help for helpers that do not run sf' {
         }
     }
 }
+
+# Issue 323: -TestLevel help must match the code. Agents pick a level from the help, so a value it lists must be accepted, a value
+# the parameter accepts must be listed, a stated default must be the real default, and an omitted level must say what then applies.
+Describe '-TestLevel help matches the parameter' {
+    BeforeDiscovery {
+        $root = Split-Path -Parent $PSScriptRoot
+        $script:testLevelCases = New-Object System.Collections.Generic.List[object]
+        foreach ($module in 'psfdx', 'psfdx-metadata', 'psfdx-devops', 'psfdx-data', 'psfdx-plugins', 'psfdx-development', 'psfdx-logs', 'psfdx-org', 'psfdx-packages', 'psfdx-agentforce') {
+            $exported = @((Import-PowerShellDataFile -Path (Join-Path $root (Join-Path $module "$module.psd1"))).FunctionsToExport)
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root (Join-Path $module "$module.psm1")), [ref]$null, [ref]$null)
+            foreach ($fn in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
+                if ($exported -notcontains $fn.Name) { continue }
+                $param = $fn.Body.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'TestLevel' }
+                if (-not $param) { continue }
+                $set = @($param.Attributes | Where-Object { $_.TypeName.Name -eq 'ValidateSet' } | ForEach-Object { $_.PositionalArguments.Value })
+                $default = $null
+                if ($param.DefaultValue) { $default = $param.DefaultValue.SafeGetValue() }
+                $help = $fn.GetHelpContent()
+                $text = ''
+                if ($help -and $help.Parameters.ContainsKey('TESTLEVEL')) { $text = ($help.Parameters['TESTLEVEL'] -replace '\s+', ' ') }
+                $script:testLevelCases.Add(@{ Name = $fn.Name; Set = $set; Default = $default; Text = $text })
+            }
+        }
+    }
+
+    It '<Name> lists exactly the accepted values, maps only those, and states what applies when omitted' -ForEach $script:testLevelCases {
+        $Text | Should -Not -BeNullOrEmpty
+        $Text | Should -Match '--test-level' -Because 'the help names the CLI flag'
+        $Set.Count | Should -BeGreaterThan 0 -Because 'a public -TestLevel validates its values'
+        $Text | Should -Match 'Valid values: ([^.]+)\.'
+        $listed = @(([regex]::Match($Text, 'Valid values: ([^.]+)\.').Groups[1].Value -split ',\s*') | ForEach-Object { $_.Trim() })
+        ($listed | Sort-Object) -join ',' | Should -BeExactly (($Set | Sort-Object) -join ',')
+        $mapping = [regex]::Match($Text, 'Value mapping to the CLI: ([^.]+)\.')
+        if ($mapping.Success) {
+            foreach ($pair in ($mapping.Groups[1].Value -split ',\s*')) {
+                $Set | Should -Contain (($pair -split '=')[0].Trim()) -Because "the value mapping of $Name names only accepted values"
+            }
+        }
+        if ($null -ne $Default) {
+            $Text | Should -Match ('Default: ' + [regex]::Escape([string]$Default) + '\b') -Because "$Name defaults to $Default"
+        } else {
+            $Text | Should -Match 'CLI default applies' -Because "$Name passes no --test-level when it is omitted"
+            $Text | Should -Not -Match 'Default: ' -Because "$Name has no default of its own"
+        }
+    }
+}

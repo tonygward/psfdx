@@ -2459,7 +2459,7 @@ function Start-SalesforceApexTest {
     Apex test suites to run. Passed as --suite-names, one flag per suite. Cannot be combined with -ClassName or -TestName.
 
     .PARAMETER TestLevel
-    Level of tests to run; default is RunLocalTests. Passed to sf as --test-level. Valid values: RunLocalTests, RunAllTestsInOrg, RunSpecifiedTests.
+    Optional. Which tests run. Passed to sf as --test-level. Valid values: RunLocalTests, RunAllTestsInOrg, RunSpecifiedTests. When omitted psfdx passes no --test-level and the CLI default applies: the named classes, tests or suites if you give any, otherwise RunLocalTests. Naming classes, tests or suites needs RunSpecifiedTests or no -TestLevel.
 
     .PARAMETER CodeCoverage
     Retrieve code coverage results. Adds --code-coverage.
@@ -2746,7 +2746,7 @@ function Test-SalesforceFlow {
     Test suites to run (--suite-names).
 
     .PARAMETER TestLevel
-    RunLocalTests (the CLI default), RunAllTestsInOrg or RunSpecifiedTests. Naming flows or tests needs RunSpecifiedTests, which is the default then.
+    Optional. Which flow tests run. Passed to sf as --test-level. Valid values: RunLocalTests, RunAllTestsInOrg, RunSpecifiedTests. When omitted psfdx passes no --test-level and the CLI default applies: the named flows, tests or suites if you give any, otherwise RunLocalTests. Naming flows, tests or suites needs RunSpecifiedTests or no -TestLevel.
 
     .PARAMETER Synchronous
     Run flow tests for one flow synchronously; if not specified, tests are run asynchronously. Adds --synchronous.
@@ -2950,7 +2950,7 @@ function Test-SalesforceLogic {
     Run Apex tests, Flow tests or both, with -TestLevel. Passed as --test-category, one flag per category. Use only one of -ClassName, -TestName, -SuiteName and -TestCategory. Valid values: Apex, Flow.
 
     .PARAMETER TestLevel
-    Level of tests to run; default is RunLocalTests. Passed to sf as --test-level. Valid values: RunLocalTests, RunAllTestsInOrg, RunSpecifiedTests.
+    Optional. Which tests run. Passed to sf as --test-level. Valid values: RunLocalTests, RunAllTestsInOrg, RunSpecifiedTests. When omitted psfdx passes no --test-level and the CLI default applies: the named classes, tests or suites if you give any, otherwise RunLocalTests. Naming classes, tests or suites needs RunSpecifiedTests or no -TestLevel, and -TestCategory needs a -TestLevel.
 
     .PARAMETER Synchronous
     Runs test methods from a single Apex class synchronously; if not specified, tests are run asynchronously. Adds --synchronous.
