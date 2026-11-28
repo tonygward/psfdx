@@ -1368,3 +1368,197 @@ Describe 'Assert-SalesforceInteractiveSession (issue 252)' {
         }
     }
 }
+
+Describe 'Get-SalesforceFieldInventory' {
+    InModuleScope 'psfdx-metadata' {
+        BeforeEach {
+            Mock Describe-SalesforceObject {
+                if ($Name -eq 'Account') {
+                    [pscustomobject]@{ fields = @(
+                        [pscustomobject]@{ name = 'Name'; label = 'Account Name'; type = 'string'; length = 255; custom = $false; nillable = $false; referenceTo = @(); calculated = $false; unique = $false; externalId = $false; createable = $true; updateable = $true; defaultedOnCreate = $false },
+                        [pscustomobject]@{ name = 'acme__Score__c'; label = 'Score'; type = 'double'; precision = 18; scale = 2; custom = $true; nillable = $true; referenceTo = @(); calculated = $true; calculatedFormula = 'Amount__c * 2' },
+                        [pscustomobject]@{ name = 'Partner__c'; label = 'Partner'; type = 'reference'; custom = $true; nillable = $true; referenceTo = @('Account', 'Contact'); relationshipName = 'Partner__r'; calculated = $false }
+                    ) }
+                } else {
+                    [pscustomobject]@{ fields = @([pscustomobject]@{ name = 'LastName'; type = 'string'; custom = $false; nillable = $false }) }
+                }
+            }
+        }
+
+        It 'returns flat rows with the describe values, sorted by object and field' {
+            $rows = @(Get-SalesforceFieldInventory -ObjectName 'Contact', 'Account' -TargetOrg 'me')
+            (($rows | ForEach-Object { $_.ObjectName + '.' + $_.Name }) -join ',') | Should -Be 'Account.acme__Score__c,Account.Name,Account.Partner__c,Contact.LastName'
+            $score = $rows[0]
+            $score.Custom | Should -BeTrue
+            $score.Calculated | Should -BeTrue
+            $score.Formula | Should -Be 'Amount__c * 2'
+            $score.NamespacePrefix | Should -Be 'acme'
+            $score.Precision | Should -Be 18
+            $partner = $rows | Where-Object Name -eq 'Partner__c'
+            $partner.ReferenceTo | Should -Be @('Account', 'Contact')
+            $partner.RelationshipName | Should -Be 'Partner__r'
+            $partner.NamespacePrefix | Should -BeNullOrEmpty -Because 'a local custom field has no namespace'
+            ($rows | Where-Object Name -eq 'Name').Nillable | Should -BeFalse
+            Assert-MockCalled Describe-SalesforceObject -Times 1 -ParameterFilter { $Name -eq 'Account' -and $TargetOrg -eq 'me' }
+        }
+
+        It 'leaves values the describe does not include empty instead of guessing, and ReferenceTo is always an array' {
+            $last = Get-SalesforceFieldInventory -ObjectName 'Contact'
+            $last.Length | Should -BeNullOrEmpty
+            $last.Calculated | Should -BeNullOrEmpty
+            $last.Createable | Should -BeNullOrEmpty
+            ($last.ReferenceTo -is [array]) | Should -BeTrue
+            @($last.ReferenceTo).Count | Should -Be 0
+        }
+
+        It 'keeps only custom fields with -CustomOnly' {
+            (@(Get-SalesforceFieldInventory -ObjectName 'Account' -CustomOnly).Name -join ',') | Should -Be 'acme__Score__c,Partner__c'
+        }
+
+        It 'reads the namespace only from prefix__name__suffix API names' {
+            Get-SalesforceNamespacePrefix -ApiName 'acme__Score__c' | Should -Be 'acme'
+            Get-SalesforceNamespacePrefix -ApiName 'My_Field__c' | Should -BeNullOrEmpty
+            Get-SalesforceNamespacePrefix -ApiName 'Name' | Should -BeNullOrEmpty
+            Get-SalesforceNamespacePrefix -ApiName 'ns__Thing__pc' | Should -Be 'ns'
+        }
+    }
+}
+
+Describe 'Get-SalesforceFlows' {
+    InModuleScope 'psfdx-metadata' {
+        BeforeEach {
+            $script:FlowDefinitions = '{"status":0,"result":{"records":[' +
+                '{"attributes":{"type":"FlowDefinition"},"Id":"300000000000001AAA","DeveloperName":"Lead_Router","MasterLabel":"Lead Router","NamespacePrefix":null,"ActiveVersionId":"301000000000011AAA","LatestVersionId":"301000000000012AAA"},' +
+                '{"attributes":{"type":"FlowDefinition"},"Id":"300000000000002AAA","DeveloperName":"Old_Process","MasterLabel":"Old Process","NamespacePrefix":null,"ActiveVersionId":null,"LatestVersionId":"301000000000021AAA"},' +
+                '{"attributes":{"type":"FlowDefinition"},"Id":"300000000000003AAA","DeveloperName":"Pkg_Flow","MasterLabel":"Pkg Flow","NamespacePrefix":"acme","ActiveVersionId":"301000000000031AAA","LatestVersionId":"301000000000031AAA"},' +
+                '{"attributes":{"type":"FlowDefinition"},"Id":"300000000000004AAA","DeveloperName":"Ghost","MasterLabel":"Ghost","NamespacePrefix":null,"ActiveVersionId":"301000000000041AAA","LatestVersionId":"301000000000041AAA"}' +
+                '],"totalSize":4,"done":true}}'
+            $script:FlowVersions = '{"status":0,"result":{"records":[' +
+                '{"attributes":{"type":"Flow"},"Id":"301000000000011AAA","DefinitionId":"300000000000001AAA","VersionNumber":3,"Status":"Active","ApiVersion":62.0,"ProcessType":"AutoLaunchedFlow"},' +
+                '{"attributes":{"type":"Flow"},"Id":"301000000000012AAA","DefinitionId":"300000000000001AAA","VersionNumber":4,"Status":"Draft","ApiVersion":64.0,"ProcessType":"AutoLaunchedFlow"},' +
+                '{"attributes":{"type":"Flow"},"Id":"301000000000021AAA","DefinitionId":"300000000000002AAA","VersionNumber":2,"Status":"Obsolete","ApiVersion":49.0,"ProcessType":"Workflow"},' +
+                '{"attributes":{"type":"Flow"},"Id":"301000000000031AAA","DefinitionId":"300000000000003AAA","VersionNumber":1,"Status":"Active","ApiVersion":60.0,"ProcessType":"Flow"}' +
+                '],"totalSize":4,"done":true}}'
+            Mock Invoke-Salesforce {
+                if ($Arguments[3] -like '*FROM FlowDefinition') { return $script:FlowDefinitions }
+                if ($Arguments[3] -like '*FROM Flow') { return $script:FlowVersions }
+                throw ('unexpected query ' + $Arguments[3])
+            }
+        }
+
+        It 'runs one Tooling API query on FlowDefinition and one on Flow' {
+            Get-SalesforceFlows -TargetOrg 'me' | Out-Null
+            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'data|query|--query|SELECT Id, DeveloperName, MasterLabel, NamespacePrefix, ActiveVersionId, LatestVersionId FROM FlowDefinition|--use-tooling-api|--target-org|me|--result-format|json' }
+            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'data|query|--query|SELECT Id, DefinitionId, VersionNumber, Status, ApiVersion, ProcessType FROM Flow|--use-tooling-api|--target-org|me|--result-format|json' }
+        }
+
+        It 'reports the active version, its API version and a newer draft' {
+            $router = Get-SalesforceFlows -Name 'lead_router'
+            $router.IsActive | Should -BeTrue
+            $router.ActiveVersionNumber | Should -Be 3
+            $router.ActiveVersionApiVersion | Should -Be 62
+            $router.LatestVersionNumber | Should -Be 4
+            $router.LatestVersionStatus | Should -Be 'Draft'
+            $router.HasNewerDraft | Should -BeTrue
+            $router.ProcessType | Should -Be 'AutoLaunchedFlow'
+            $router.VersionDataComplete | Should -BeTrue
+        }
+
+        It 'gives an inactive flow no active version numbers rather than zero, and keeps the namespace' {
+            $rows = @(Get-SalesforceFlows)
+            $old = $rows | Where-Object Name -eq 'Old_Process'
+            $old.IsActive | Should -BeFalse
+            $old.ActiveVersionNumber | Should -BeNullOrEmpty
+            $old.ActiveVersionApiVersion | Should -BeNullOrEmpty
+            $old.LatestVersionStatus | Should -Be 'Obsolete'
+            $old.HasNewerDraft | Should -BeFalse
+            $old.ProcessType | Should -Be 'Workflow'
+            ($rows | Where-Object Name -eq 'Pkg_Flow').NamespacePrefix | Should -Be 'acme'
+            ($rows | Where-Object Name -eq 'Pkg_Flow').HasNewerDraft | Should -BeFalse
+        }
+
+        It 'marks a flow whose version was not returned as incomplete instead of inventing values' {
+            $ghost = Get-SalesforceFlows -Name 'Ghost'
+            $ghost.IsActive | Should -BeTrue
+            $ghost.VersionDataComplete | Should -BeFalse
+            $ghost.ActiveVersionNumber | Should -BeNullOrEmpty
+            $ghost.ProcessType | Should -BeNullOrEmpty
+        }
+
+        It 'keeps only active flows with -ActiveOnly' {
+            ((@(Get-SalesforceFlows -ActiveOnly).Name | Sort-Object) -join ',') | Should -Be 'Ghost,Lead_Router,Pkg_Flow'
+        }
+
+        It 'throws the CLI message when a query fails' {
+            Mock Invoke-Salesforce { '{"status":1,"message":"No authorization information found for nobody."}' }
+            { Get-SalesforceFlows -TargetOrg nobody } | Should -Throw -ExpectedMessage '*No authorization information found*'
+        }
+    }
+}
+
+Describe 'Get-SalesforceDeploySummary' {
+    InModuleScope 'psfdx-metadata' {
+        BeforeAll {
+            $script:FailedDeploy = '{"status":1,"name":"FailedDeployError","message":"Deploy failed.","result":{"id":"0Af000000000001AAA","status":"Failed","success":false,"done":true,"checkOnly":true,"runTestsEnabled":true,"startDate":"2026-11-28T10:00:00.000Z","completedDate":"2026-11-28T10:05:00.000Z","numberComponentsDeployed":4,"numberComponentErrors":1,"numberComponentsTotal":5,"numberTestsCompleted":9,"numberTestErrors":1,"numberTestsTotal":10,' +
+                '"details":{"componentFailures":{"componentType":"ApexClass","fullName":"Broken","fileName":"classes/Broken.cls","lineNumber":12,"columnNumber":5,"problemType":"Error","problem":"Variable does not exist: x"},' +
+                '"runTestResult":{"numFailures":1,"failures":[{"name":"AccountTest","methodName":"testSave","message":"System.AssertException","stackTrace":"Class.AccountTest.testSave: line 9"}],' +
+                '"codeCoverage":[{"name":"AccountService","type":"Class","numLocations":20,"numLocationsNotCovered":10},{"name":"Good","type":"Class","numLocations":10,"numLocationsNotCovered":1},{"name":"Empty","type":"Class","numLocations":0,"numLocationsNotCovered":0}],' +
+                '"codeCoverageWarnings":[{"name":"AccountService","message":"Test coverage of selected Apex Class is 50%, at least 75% test coverage is required"}]}}}}'
+        }
+
+        It 'summarises a failed validation instead of throwing' {
+            Mock Invoke-Salesforce { $script:FailedDeploy }
+            $summary = Get-SalesforceDeploySummary -JobId '0Af000000000001AAA' -TargetOrg 'prod'
+            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'project|deploy|report|--job-id|0Af000000000001AAA|--target-org|prod|--json' }
+            $summary.JobId | Should -Be '0Af000000000001AAA'
+            $summary.Status | Should -Be 'Failed'
+            $summary.Success | Should -BeFalse
+            $summary.IsComplete | Should -BeTrue
+            $summary.CheckOnly | Should -BeTrue
+            $summary.RunTestsEnabled | Should -BeTrue
+            $summary.ComponentErrors | Should -Be 1
+            $summary.TestsCompleted | Should -Be 9
+            @($summary.ComponentFailures).Count | Should -Be 1 -Because 'a single failure object is normalised into a list'
+            $summary.ComponentFailures[0].FullName | Should -Be 'Broken'
+            $summary.ComponentFailures[0].LineNumber | Should -Be 12
+            $summary.ComponentFailures[0].Problem | Should -Be 'Variable does not exist: x'
+            $summary.TestFailures[0].ClassName | Should -Be 'AccountTest'
+            $summary.TestFailures[0].MethodName | Should -Be 'testSave'
+            $summary.CoverageWarnings[0].Name | Should -Be 'AccountService'
+            @($summary.LowCoverage).Count | Should -Be 1
+            $summary.LowCoverage[0].Name | Should -Be 'AccountService'
+            $summary.LowCoverage[0].CoveragePercent | Should -Be 50
+            $summary.Details.details.runTestResult.numFailures | Should -Be 1 -Because 'the complete result is kept'
+        }
+
+        It 'does not invent a test level the report does not include' {
+            Mock Invoke-Salesforce { $script:FailedDeploy }
+            (Get-SalesforceDeploySummary -UseMostRecent).TestLevel | Should -BeNullOrEmpty
+            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'project|deploy|report|--use-most-recent|--json' }
+        }
+
+        It 'reports a running job as incomplete with the counts so far' {
+            Mock Invoke-Salesforce { '{"status":0,"result":{"id":"0Af000000000002AAA","status":"InProgress","success":false,"done":false,"numberComponentsDeployed":2,"numberComponentsTotal":10,"details":{}}}' }
+            $summary = Get-SalesforceDeploySummary -JobId '0Af000000000002AAA' -Wait 1
+            $summary.IsComplete | Should -BeFalse
+            $summary.Status | Should -Be 'InProgress'
+            $summary.ComponentsDeployed | Should -Be 2
+            @($summary.ComponentFailures).Count | Should -Be 0
+            @($summary.TestFailures).Count | Should -Be 0
+            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'project|deploy|report|--job-id|0Af000000000002AAA|--wait|1|--json' }
+        }
+
+        It 'throws when the report has no deployment result, such as an unknown job' {
+            Mock Invoke-Salesforce { '{"status":1,"name":"InvalidJobId","message":"No job found for ID 0Af000000000009AAA."}' }
+            { Get-SalesforceDeploySummary -JobId '0Af000000000009AAA' } | Should -Throw -ExpectedMessage '*No job found*'
+        }
+
+        It 'summarises a result from the pipeline without running a command' {
+            Mock Invoke-Salesforce { throw 'should not run' }
+            $result = ($script:FailedDeploy | ConvertFrom-Json).result
+            $summary = $result | Get-SalesforceDeploySummary
+            $summary.JobId | Should -Be '0Af000000000001AAA'
+            Assert-MockCalled Invoke-Salesforce -Times 0
+        }
+    }
+}

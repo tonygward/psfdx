@@ -1732,6 +1732,166 @@ function Stop-SalesforceDeploy {
     }
 }
 
+
+function Get-SalesforceDeploySummary {
+    <#
+    .SYNOPSIS
+    Summarises a deployment or validation in one flat object: status, counts, component failures, test failures and coverage gaps.
+
+    .DESCRIPTION
+    Runs sf project deploy report for a job ID, or the most recent job with -UseMostRecent, and returns one flat object: JobId, Status, Success, IsComplete, CheckOnly, TestLevel, RunTestsEnabled, StartDate, CompletedDate, ComponentsDeployed, ComponentErrors, ComponentsTotal, TestsCompleted, TestErrors, TestsTotal, ComponentFailures, TestFailures, CoverageWarnings, LowCoverage, ErrorMessage and Details.
+    A failed deployment is summarised, not thrown: the CLI reports it with a non-zero status, and this cmdlet reads the deployment result from that report. It throws only when the report has no deployment result, for example when the job ID is unknown or the org is not authorized.
+    ComponentFailures has ComponentType, FullName, FileName, LineNumber, ColumnNumber, ProblemType and Problem for each failed component. TestFailures has ClassName, MethodName, Message and StackTrace for each failed test. CoverageWarnings has Name and Message for each coverage warning the org reported. LowCoverage lists the classes and triggers in the test result's coverage below 75 percent, with Name, Type, LinesCovered, LinesNotCovered and CoveragePercent.
+    IsComplete is false while the job is still queued or running; the counts are then the ones reported so far. TestLevel is filled only when the report includes one; the deployment result usually does not, so it is often $null (RunTestsEnabled says whether tests ran). Details is the CLI's complete deployment result, unchanged.
+    You can also pipe in a result you already have, such as the output of Get-SalesforceDeployStatus; then no command runs.
+
+    SALESFORCE CLI
+        Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
+        Command run: sf project deploy report (plugin @salesforce/plugin-deploy-retrieve)
+        Parameter to flag: -JobId = --job-id; -UseMostRecent = --use-most-recent; -Wait = --wait; -TargetOrg = --target-org.
+        psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
+
+    .PARAMETER JobId
+    ID of the deployment or validation job (0Af...). Give this or -UseMostRecent. Passed to sf as --job-id.
+
+    .PARAMETER UseMostRecent
+    Optional switch. Summarise the most recent deployment instead of a given job. Adds --use-most-recent.
+
+    .PARAMETER Wait
+    Optional. Minutes for the CLI to wait for the job to finish before reporting. Passed to sf as --wait.
+
+    .PARAMETER TargetOrg
+    Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+
+    .PARAMETER InputObject
+    A deployment result you already have (from the pipeline). When given, no command runs. Not a CLI flag.
+
+    .EXAMPLE
+    Get-SalesforceDeploySummary -JobId 0Af000000000001AAA -TargetOrg prod
+    The status, failures and coverage gaps of one deployment.
+
+    .EXAMPLE
+    (Get-SalesforceDeploySummary -UseMostRecent -TargetOrg dev1).ComponentFailures | Format-Table FullName, LineNumber, Problem
+    The components that failed in the latest deployment, and why.
+
+    .LINK
+    https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html
+
+    .LINK
+    https://github.com/salesforcecli/plugin-deploy-retrieve
+
+    .LINK
+    https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md
+
+    .LINK
+    https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters
+    #>
+    [CmdletBinding(DefaultParameterSetName = 'Report')]
+    Param(
+        [Parameter(Mandatory = $false, ParameterSetName = 'Report')][string] $JobId,
+        [Parameter(Mandatory = $false, ParameterSetName = 'Report')][switch] $UseMostRecent,
+        [Parameter(Mandatory = $false, ParameterSetName = 'Report')][int] $Wait,
+        [Parameter(Mandatory = $false, ParameterSetName = 'Report')][string] $TargetOrg,
+        [Parameter(Mandatory = $true, ParameterSetName = 'Input', ValueFromPipeline = $true)][psobject] $InputObject
+    )
+    process {
+        if ($PSCmdlet.ParameterSetName -eq 'Input') {
+            ConvertTo-SalesforceDeploySummary -Result $InputObject
+            return
+        }
+        $jobParams = Get-SalesforceDeployJobParams -JobId $JobId -UseMostRecent:$UseMostRecent
+        if ($PSBoundParameters.ContainsKey('Wait')) { Test-SalesforceValidDeployWait -Wait $Wait }
+        $arguments = @('project', 'deploy', 'report') + $jobParams
+        if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
+        if ($PSBoundParameters.ContainsKey('Wait')) { $arguments += @('--wait', $Wait) }
+        $arguments += '--json'
+        $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+        $raw = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
+        $converted = ConvertFrom-SalesforceJsonOutput -Output $raw
+        $deployResult = $null
+        foreach ($key in 'result', 'data') {
+            $candidate = $null
+            if ($null -ne $converted.PSObject.Properties[$key]) { $candidate = $converted.$key }
+            if (($null -ne $candidate) -and ($null -ne $candidate.PSObject.Properties['status']) -and (($null -ne $candidate.PSObject.Properties['id']) -or ($null -ne $candidate.PSObject.Properties['details']))) { $deployResult = $candidate; break }
+        }
+        if ($null -eq $deployResult) {
+            # Not a deployment result (an unknown job, no authorization): the normal error handling throws the CLI message.
+            return Show-SalesforceResult -Result $raw
+        }
+        ConvertTo-SalesforceDeploySummary -Result $deployResult
+    }
+}
+
+# Flattens a Metadata API deployment result into the summary object. Values are copied, never invented: a missing one is $null.
+function ConvertTo-SalesforceDeploySummary {
+    [CmdletBinding()]
+    Param([Parameter(Mandatory = $true)][psobject] $Result)
+    $details = Get-SalesforceDescribeValue -InputObject $Result -Name 'details'
+    $tests = $null
+    if ($null -ne $details) { $tests = Get-SalesforceDescribeValue -InputObject $details -Name 'runTestResult' }
+
+    $componentFailures = New-Object System.Collections.Generic.List[object]
+    if ($null -ne $details) {
+        foreach ($failure in @(Get-SalesforceDescribeValue -InputObject $details -Name 'componentFailures' | Where-Object { $null -ne $_ })) {
+            $row = [ordered]@{}
+            foreach ($pair in @(@('ComponentType', 'componentType'), @('FullName', 'fullName'), @('FileName', 'fileName'), @('LineNumber', 'lineNumber'), @('ColumnNumber', 'columnNumber'), @('ProblemType', 'problemType'), @('Problem', 'problem'))) {
+                $row[$pair[0]] = Get-SalesforceDescribeValue -InputObject $failure -Name $pair[1]
+            }
+            $componentFailures.Add([pscustomobject]$row)
+        }
+    }
+    $testFailures = New-Object System.Collections.Generic.List[object]
+    $coverageWarnings = New-Object System.Collections.Generic.List[object]
+    $lowCoverage = New-Object System.Collections.Generic.List[object]
+    if ($null -ne $tests) {
+        foreach ($failure in @(Get-SalesforceDescribeValue -InputObject $tests -Name 'failures' | Where-Object { $null -ne $_ })) {
+            $row = [ordered]@{}
+            foreach ($pair in @(@('ClassName', 'name'), @('MethodName', 'methodName'), @('Message', 'message'), @('StackTrace', 'stackTrace'))) {
+                $row[$pair[0]] = Get-SalesforceDescribeValue -InputObject $failure -Name $pair[1]
+            }
+            $testFailures.Add([pscustomobject]$row)
+        }
+        foreach ($warning in @(Get-SalesforceDescribeValue -InputObject $tests -Name 'codeCoverageWarnings' | Where-Object { $null -ne $_ })) {
+            $row = [ordered]@{}
+            $row['Name'] = Get-SalesforceDescribeValue -InputObject $warning -Name 'name'
+            $row['Message'] = Get-SalesforceDescribeValue -InputObject $warning -Name 'message'
+            $coverageWarnings.Add([pscustomobject]$row)
+        }
+        foreach ($coverage in @(Get-SalesforceDescribeValue -InputObject $tests -Name 'codeCoverage' | Where-Object { $null -ne $_ })) {
+            [long]$locations = 0
+            [long]$notCovered = 0
+            if (-not [long]::TryParse([string](Get-SalesforceDescribeValue -InputObject $coverage -Name 'numLocations'), [ref]$locations)) { continue }
+            if (-not [long]::TryParse([string](Get-SalesforceDescribeValue -InputObject $coverage -Name 'numLocationsNotCovered'), [ref]$notCovered)) { continue }
+            if ($locations -le 0) { continue }
+            $percent = [math]::Round(([decimal]($locations - $notCovered) * 100) / [decimal]$locations, 2)
+            if ($percent -ge 75) { continue }
+            $row = [ordered]@{}
+            $row['Name'] = Get-SalesforceDescribeValue -InputObject $coverage -Name 'name'
+            $row['Type'] = Get-SalesforceDescribeValue -InputObject $coverage -Name 'type'
+            $row['LinesCovered'] = $locations - $notCovered
+            $row['LinesNotCovered'] = $notCovered
+            $row['CoveragePercent'] = $percent
+            $lowCoverage.Add([pscustomobject]$row)
+        }
+    }
+
+    $summary = [ordered]@{}
+    foreach ($pair in @(@('JobId', 'id'), @('Status', 'status'), @('Success', 'success'))) { $summary[$pair[0]] = Get-SalesforceDescribeValue -InputObject $Result -Name $pair[1] }
+    $summary['IsComplete'] = ((Get-SalesforceDescribeValue -InputObject $Result -Name 'done') -eq $true)
+    foreach ($pair in @(@('CheckOnly', 'checkOnly'), @('TestLevel', 'testLevel'), @('RunTestsEnabled', 'runTestsEnabled'), @('StartDate', 'startDate'), @('CompletedDate', 'completedDate'),
+        @('ComponentsDeployed', 'numberComponentsDeployed'), @('ComponentErrors', 'numberComponentErrors'), @('ComponentsTotal', 'numberComponentsTotal'),
+        @('TestsCompleted', 'numberTestsCompleted'), @('TestErrors', 'numberTestErrors'), @('TestsTotal', 'numberTestsTotal'))) {
+        $summary[$pair[0]] = Get-SalesforceDescribeValue -InputObject $Result -Name $pair[1]
+    }
+    $summary['ComponentFailures'] = $componentFailures.ToArray()
+    $summary['TestFailures'] = $testFailures.ToArray()
+    $summary['CoverageWarnings'] = $coverageWarnings.ToArray()
+    $summary['LowCoverage'] = $lowCoverage.ToArray()
+    $summary['ErrorMessage'] = Get-SalesforceDescribeValue -InputObject $Result -Name 'errorMessage'
+    $summary['Details'] = $Result
+    return [pscustomobject]$summary
+}
+
 #endregion
 
 #region Deploy and retrieve preview
@@ -2729,6 +2889,215 @@ function Describe-SalesforceFields {
         $field | Add-Member -MemberType MemberSet -Name PSStandardMembers -Value $standardMembers -Force
     }
     return $fields
+}
+
+#endregion
+
+#region Inventories
+
+function Get-SalesforceFieldInventory {
+    <#
+    .SYNOPSIS
+    Lists the fields of one or more objects as a flat inventory: API name, type, custom, nillable, lookup target, formula and namespace.
+
+    .DESCRIPTION
+    Describes each object with Describe-SalesforceObject and returns one flat object per field, sorted by object and field name, with ObjectName, Name, Label, Type, Length, Precision, Scale, Custom, Nillable, ReferenceTo, RelationshipName, Calculated, Formula, NamespacePrefix, Unique, ExternalId, Createable, Updateable and DefaultedOnCreate.
+    Every value is copied from the field describe. A property the describe does not include is $null, never a guess. ReferenceTo is always an array (empty for a field that is not a lookup). NamespacePrefix is read from the API name: a name such as acme__Score__c has the prefix acme, because a field's own name cannot contain a double underscore; standard fields and local custom fields have none.
+    -CustomOnly keeps only custom fields. Use Describe-SalesforceFields when you need every property of the describe.
+
+    SALESFORCE CLI
+        This cmdlet does not run an sf command.
+        It is built on other psfdx cmdlets: Describe-SalesforceObject. They run the sf commands; this cmdlet adds PowerShell logic on top.
+
+    .PARAMETER ObjectName
+    API names of the objects, for example Account or Invoice__c. Required. Each object is described once.
+
+    .PARAMETER CustomOnly
+    Optional switch. Return only custom fields (custom is true).
+
+    .PARAMETER TargetOrg
+    Username or alias of the org. If omitted, the Salesforce CLI uses the default target org.
+
+    .EXAMPLE
+    Get-SalesforceFieldInventory -ObjectName Account -CustomOnly -TargetOrg dev1 | Format-Table Name, Type, Nillable, ReferenceTo, Calculated
+    The custom fields of Account.
+
+    .EXAMPLE
+    Get-SalesforceFieldInventory -ObjectName Account, Contact -TargetOrg dev1 | Where-Object Type -eq 'reference' | Select-Object ObjectName, Name, ReferenceTo
+    Every lookup on Account and Contact and the objects it points to.
+
+    .LINK
+    https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md
+
+    .LINK
+    https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters
+    #>
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string[]] $ObjectName,
+        [Parameter(Mandatory = $false)][switch] $CustomOnly,
+        [Parameter(Mandatory = $false)][string] $TargetOrg
+    )
+    $rows = New-Object System.Collections.Generic.List[object]
+    foreach ($object in @($ObjectName | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique)) {
+        $describe = Describe-SalesforceObject -Name $object -TargetOrg $TargetOrg
+        foreach ($field in @($describe.fields | Where-Object { $null -ne $_ })) {
+            if ($CustomOnly -and ($field.custom -ne $true)) { continue }
+            $rows.Add([pscustomobject][ordered]@{
+                ObjectName        = $object
+                Name              = Get-SalesforceDescribeValue -InputObject $field -Name 'name'
+                Label             = Get-SalesforceDescribeValue -InputObject $field -Name 'label'
+                Type              = Get-SalesforceDescribeValue -InputObject $field -Name 'type'
+                Length            = Get-SalesforceDescribeValue -InputObject $field -Name 'length'
+                Precision         = Get-SalesforceDescribeValue -InputObject $field -Name 'precision'
+                Scale             = Get-SalesforceDescribeValue -InputObject $field -Name 'scale'
+                Custom            = Get-SalesforceDescribeValue -InputObject $field -Name 'custom'
+                Nillable          = Get-SalesforceDescribeValue -InputObject $field -Name 'nillable'
+                ReferenceTo       = @(Get-SalesforceDescribeValue -InputObject $field -Name 'referenceTo' | Where-Object { $null -ne $_ })
+                RelationshipName  = Get-SalesforceDescribeValue -InputObject $field -Name 'relationshipName'
+                Calculated        = Get-SalesforceDescribeValue -InputObject $field -Name 'calculated'
+                Formula           = Get-SalesforceDescribeValue -InputObject $field -Name 'calculatedFormula'
+                NamespacePrefix   = Get-SalesforceNamespacePrefix -ApiName ([string]$field.name)
+                Unique            = Get-SalesforceDescribeValue -InputObject $field -Name 'unique'
+                ExternalId        = Get-SalesforceDescribeValue -InputObject $field -Name 'externalId'
+                Createable        = Get-SalesforceDescribeValue -InputObject $field -Name 'createable'
+                Updateable        = Get-SalesforceDescribeValue -InputObject $field -Name 'updateable'
+                DefaultedOnCreate = Get-SalesforceDescribeValue -InputObject $field -Name 'defaultedOnCreate'
+            })
+        }
+    }
+    return @($rows | Sort-Object -Property @{ Expression = { $_.ObjectName } }, @{ Expression = { $_.Name } })
+}
+
+# The value of one describe property, or $null when the describe does not include it.
+function Get-SalesforceDescribeValue {
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)] $InputObject,
+        [Parameter(Mandatory = $true)][string] $Name
+    )
+    if ($null -eq $InputObject.PSObject.Properties[$Name]) { return $null }
+    return $InputObject.$Name
+}
+
+# The namespace of an API name such as acme__Score__c (acme), or $null. A component's own name cannot contain a double underscore,
+# so a name with two (prefix__name__suffix) is namespaced.
+function Get-SalesforceNamespacePrefix {
+    [CmdletBinding()]
+    Param([Parameter(Mandatory = $false)][AllowEmptyString()][string] $ApiName)
+    if ($ApiName -match '\A([A-Za-z][A-Za-z0-9]*)__[A-Za-z0-9_]+__[A-Za-z]+\z') { return $Matches[1] }
+    return $null
+}
+
+function Get-SalesforceFlows {
+    <#
+    .SYNOPSIS
+    Lists the flows in an org with their active version, API version and whether a newer draft exists.
+
+    .DESCRIPTION
+    Queries the Tooling API objects FlowDefinition and Flow (the flow versions) and returns one object per flow definition: Name (the API name), Label, NamespacePrefix, ProcessType, IsActive, ActiveVersionNumber, ActiveVersionApiVersion, LatestVersionNumber, LatestVersionStatus, HasNewerDraft, DefinitionId, ActiveVersionId, LatestVersionId and VersionDataComplete.
+    IsActive is true when the definition has an active version. An inactive flow has no ActiveVersionNumber or ActiveVersionApiVersion ($null, not 0). LatestVersionStatus is the status of the newest version as Salesforce reports it (Active, Draft, InvalidDraft or Obsolete). HasNewerDraft is true when the newest version is a draft that is not the active one. ProcessType (Flow, AutoLaunchedFlow, Workflow for record-triggered and process flows, and so on) comes from the active version, or from the latest version of an inactive flow.
+    VersionDataComplete is false when a version the definition points to was not returned by the query; the values that would come from it are then $null.
+    -ActiveOnly keeps only active flows. -Name keeps one flow by API name (ignoring case).
+
+    SALESFORCE CLI
+        Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
+        Command run: sf data query (plugin @salesforce/plugin-data)
+        Parameter to flag: -TargetOrg = --target-org.
+        It runs two Tooling API queries (--use-tooling-api), one on FlowDefinition and one on Flow, with --result-format json.
+
+    .PARAMETER ActiveOnly
+    Optional switch. Return only flows that have an active version.
+
+    .PARAMETER Name
+    Optional. The API name (DeveloperName) of one flow. The filter runs in PowerShell, after the query, and ignores case.
+
+    .PARAMETER TargetOrg
+    Username or alias of the org. If omitted, the Salesforce CLI uses the default target org. Passed to sf as --target-org.
+
+    .EXAMPLE
+    Get-SalesforceFlows -ActiveOnly -TargetOrg dev1 | Format-Table Name, ProcessType, ActiveVersionNumber, ActiveVersionApiVersion
+    The active flows, their active version and its API version.
+
+    .EXAMPLE
+    Get-SalesforceFlows -TargetOrg dev1 | Where-Object HasNewerDraft | Select-Object Name, ActiveVersionNumber, LatestVersionNumber
+    Flows that have an unactivated draft newer than the active version.
+
+    .LINK
+    https://developer.salesforce.com/docs/atlas.en-us.api_tooling.meta/api_tooling/tooling_api_objects_flowdefinition.htm
+
+    .LINK
+    https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md
+
+    .LINK
+    https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters
+    #>
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $false)][switch] $ActiveOnly,
+        [Parameter(Mandatory = $false)][string] $Name,
+        [Parameter(Mandatory = $false)][string] $TargetOrg
+    )
+    $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+    $definitions = @()
+    $versions = @()
+    foreach ($query in @(
+        'SELECT Id, DeveloperName, MasterLabel, NamespacePrefix, ActiveVersionId, LatestVersionId FROM FlowDefinition',
+        'SELECT Id, DefinitionId, VersionNumber, Status, ApiVersion, ProcessType FROM Flow')) {
+        $arguments = @('data', 'query', '--query', $query, '--use-tooling-api')
+        if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
+        $arguments += @('--result-format', 'json')
+        $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
+        $records = @(Show-SalesforceResult -Result $result -ReturnRecords | Where-Object { $null -ne $_ })
+        if ($query -like '*FROM FlowDefinition') { $definitions = $records } else { $versions = $records }
+    }
+
+    $byId = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::Ordinal)
+    foreach ($version in $versions) {
+        if ($version.Id) { $byId[([string]$version.Id).Substring(0, [Math]::Min(15, ([string]$version.Id).Length))] = $version }
+    }
+    $findVersion = {
+        param($id)
+        if ([string]::IsNullOrEmpty([string]$id)) { return $null }
+        $key = ([string]$id).Substring(0, [Math]::Min(15, ([string]$id).Length))
+        if ($byId.ContainsKey($key)) { return $byId[$key] }
+        return $null
+    }
+
+    $rows = New-Object System.Collections.Generic.List[object]
+    foreach ($definition in $definitions) {
+        if ($Name -and -not [string]::Equals([string]$definition.DeveloperName, $Name, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+        $isActive = -not [string]::IsNullOrEmpty([string]$definition.ActiveVersionId)
+        if ($ActiveOnly -and -not $isActive) { continue }
+        $active = & $findVersion $definition.ActiveVersionId
+        $latest = & $findVersion $definition.LatestVersionId
+        $complete = (($isActive -eq $false) -or ($null -ne $active)) -and ([string]::IsNullOrEmpty([string]$definition.LatestVersionId) -or ($null -ne $latest))
+        $processType = $null
+        if ($active) { $processType = $active.ProcessType } elseif ($latest) { $processType = $latest.ProcessType }
+        $activeNumber = $null; $activeApi = $null
+        if ($active) { $activeNumber = $active.VersionNumber; $activeApi = $active.ApiVersion }
+        $latestNumber = $null; $latestStatus = $null
+        if ($latest) { $latestNumber = $latest.VersionNumber; $latestStatus = $latest.Status }
+        $newerDraft = $false
+        if ($latest -and ([string]$definition.LatestVersionId -ne [string]$definition.ActiveVersionId) -and (@('Draft', 'InvalidDraft') -contains [string]$latest.Status)) { $newerDraft = $true }
+        $rows.Add([pscustomobject][ordered]@{
+            Name                    = $definition.DeveloperName
+            Label                   = $definition.MasterLabel
+            NamespacePrefix         = $definition.NamespacePrefix
+            ProcessType             = $processType
+            IsActive                = $isActive
+            ActiveVersionNumber     = $activeNumber
+            ActiveVersionApiVersion = $activeApi
+            LatestVersionNumber     = $latestNumber
+            LatestVersionStatus     = $latestStatus
+            HasNewerDraft           = $newerDraft
+            DefinitionId            = $definition.Id
+            ActiveVersionId         = $definition.ActiveVersionId
+            LatestVersionId         = $definition.LatestVersionId
+            VersionDataComplete     = $complete
+        })
+    }
+    return @($rows | Sort-Object -Property @{ Expression = { [string]$_.NamespacePrefix } }, @{ Expression = { [string]$_.Name } })
 }
 
 #endregion
