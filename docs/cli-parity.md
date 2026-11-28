@@ -16,7 +16,7 @@ This report compares the commands of Salesforce CLI **2.159.7** (the latest stab
 
 "Covered of in scope" is (wrapped + partially wrapped) out of the commands that are neither deliberately excluded nor not applicable. It is only meaningful for the plugin set on its row; a command from a plugin that is not installed is not counted anywhere else.
 
-psfdx exports **300** cmdlets; **268** of them run an sf command themselves. The other **32** are conveniences built on those, or run other programs (npm, Jest) or call the REST API directly, and add no CLI coverage of their own.
+psfdx exports **303** cmdlets; **270** of them run an sf command themselves. The other **33** are conveniences built on those, or run other programs (npm, Jest) or call the REST API directly, and add no CLI coverage of their own.
 
 **Flags and values.** Across the **250** commands psfdx runs, it passes **1148 of 1148** of their flags (not counting the universal ones listed below). 0 of the flags it does not pass are required by the CLI. For the flags it does pass, **105** have a list of allowed values in the CLI, and psfdx can pass **387 of 387** of those values.
 
@@ -290,7 +290,7 @@ Commands psfdx runs, with the cmdlets that run them. "Flags passed" counts the c
 | `sf data import bulk` | wrapped | `Import-SalesforceBulkData` | 6 of 6 |  |  |
 | `sf data import resume` | wrapped | `Resume-SalesforceBulkJob` | 3 of 3 |  |  |
 | `sf data import tree` | wrapped | `Import-SalesforceTreeData` | 3 of 3 |  |  |
-| `sf data query` | wrapped | `Export-SalesforceEventFiles`, `Get-SalesforceFlowInterviews`, `Get-SalesforceFlows`, `Get-SalesforceLoginHistory`, `Get-SalesforceSandboxRefreshStatus`, `Select-SalesforceEventFiles`, `Select-SalesforceRecords` | 7 of 7 |  |  |
+| `sf data query` | wrapped | `Compare-SalesforcePermissions`, `Export-SalesforceEventFiles`, `Get-SalesforceFlowInterviews`, `Get-SalesforceFlows`, `Get-SalesforceLoginHistory`, `Get-SalesforceSandboxRefreshStatus`, `Select-SalesforceEventFiles`, `Select-SalesforceRecords` | 7 of 7 |  |  |
 | `sf data resume` | wrapped | `Get-SalesforceBulkJobStatus` | 3 of 3 |  |  |
 | `sf data search` | wrapped | `Search-SalesforceRecords` | 4 of 4 |  |  |
 | `sf data update bulk` | wrapped | `Update-SalesforceBulkData` | 6 of 6 |  |  |
@@ -480,7 +480,7 @@ Commands psfdx runs, with the cmdlets that run them. "Flags passed" counts the c
 | `sf project list ignored` | wrapped | `Get-SalesforceIgnoredFiles` | 1 of 1 |  |  |
 | `sf project reset tracking` | wrapped | `Reset-SalesforceSourceTracking` | 3 of 3 |  |  |
 | `sf project retrieve preview` | wrapped | `Get-SalesforceRetrievePreview` | 3 of 3 |  |  |
-| `sf project retrieve start` | wrapped | `Retrieve-SalesforceComponent`, `Retrieve-SalesforceMetadata`, `Retrieve-SalesforceOrg`, `Retrieve-SalesforcePackage` | 13 of 13 |  |  |
+| `sf project retrieve start` | wrapped | `Compare-SalesforceMetadata`, `Retrieve-SalesforceComponent`, `Retrieve-SalesforceMetadata`, `Retrieve-SalesforceOrg`, `Retrieve-SalesforcePackage` | 13 of 13 |  |  |
 
 ### Schema (`sf schema`)
 
@@ -532,7 +532,7 @@ These flags are on almost every command, so they are not counted against each on
 
 | Flag | psfdx functions that pass it | Commands psfdx runs that have it |
 | :--- | ---: | ---: |
-| `--json` | 228 | 236 |
+| `--json` | 229 | 236 |
 | `--flags-dir` | 0 | 244 |
 | `--api-version` | 1 | 180 |
 

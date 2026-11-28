@@ -2,17 +2,17 @@
 
 Generated from the commands' own help by `site/Update-ModuleReference.ps1`: do not edit it by hand. The same reference is on the website: <https://psfdx.com/modules/psfdx-metadata/>. It is part of the `psfdx` package; see the [installation guide](https://github.com/tonygward/psfdx/blob/main/docs/install.md).
 
-42 commands. Every command also takes the common parameters, such as `-Verbose`.
+45 commands. Every command also takes the common parameters, such as `-Verbose`.
 
 ## Commands
 
 **Objects, fields and metadata discovery**: [Build-SalesforceQuery](#build-salesforcequery), [Clear-SalesforceMetadataTypeCache](#clear-salesforcemetadatatypecache), [Describe-SalesforceFields](#describe-salesforcefields), [Describe-SalesforceMetadataTypes](#describe-salesforcemetadatatypes), [Describe-SalesforceObject](#describe-salesforceobject), [Describe-SalesforceObjects](#describe-salesforceobjects), [Get-SalesforceMetadataComponents](#get-salesforcemetadatacomponents)
 
+**Other commands**: [Compare-SalesforceFields](#compare-salesforcefields), [Compare-SalesforceMetadata](#compare-salesforcemetadata), [Compare-SalesforcePermissions](#compare-salesforcepermissions), [Get-SalesforceFieldInventory](#get-salesforcefieldinventory), [Get-SalesforceFlows](#get-salesforceflows)
+
 **Source and tracking**: [ConvertTo-SalesforceMdapiFormat](#convertto-salesforcemdapiformat), [ConvertTo-SalesforceSourceFormat](#convertto-salesforcesourceformat), [Enable-SalesforceSourceBehavior](#enable-salesforcesourcebehavior), [Get-SalesforceIgnoredFiles](#get-salesforceignoredfiles), [Remove-SalesforceSource](#remove-salesforcesource), [Remove-SalesforceSourceTracking](#remove-salesforcesourcetracking), [Reset-SalesforceSourceTracking](#reset-salesforcesourcetracking)
 
 **Deployments**: [Deploy-SalesforceComponent](#deploy-salesforcecomponent), [Deploy-SalesforceMetadata](#deploy-salesforcemetadata), [Get-SalesforceDeployPreview](#get-salesforcedeploypreview), [Get-SalesforceDeployStatus](#get-salesforcedeploystatus), [Get-SalesforceDeploySummary](#get-salesforcedeploysummary), [Resume-SalesforceDeploy](#resume-salesforcedeploy), [Start-SalesforceQuickDeploy](#start-salesforcequickdeploy), [Stop-SalesforceDeploy](#stop-salesforcedeploy), [Test-SalesforceDeploy](#test-salesforcedeploy)
-
-**Other commands**: [Get-SalesforceFieldInventory](#get-salesforcefieldinventory), [Get-SalesforceFlows](#get-salesforceflows)
 
 **Retrieval**: [Get-SalesforceRetrievePreview](#get-salesforceretrievepreview), [Retrieve-SalesforceComponent](#retrieve-salesforcecomponent), [Retrieve-SalesforceField](#retrieve-salesforcefield), [Retrieve-SalesforceMetadata](#retrieve-salesforcemetadata), [Retrieve-SalesforceOrg](#retrieve-salesforceorg), [Retrieve-SalesforcePackage](#retrieve-salesforcepackage), [Retrieve-SalesforceValidationRule](#retrieve-salesforcevalidationrule)
 
@@ -342,6 +342,244 @@ Every Apex class in dev1 and when it last changed.
 
 - <https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html>
 - <https://github.com/salesforcecli/plugin-org>
+- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
+- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
+
+## Other commands
+
+### Compare-SalesforceFields
+
+#### Synopsis
+
+Compares the fields of objects in two orgs: fields missing from either org, and changed type, length, requiredness, lookups, formulas and picklist values.
+
+#### Syntax
+
+```powershell
+Compare-SalesforceFields [-SourceOrg] <String> [-TargetOrg] <String> [-ObjectName] <String[]> [-CustomOnly] [<CommonParameters>]
+```
+
+#### Description
+
+Reads the field inventory of each object in the source and the target org with Get-SalesforceFieldInventory and returns one object per difference, with ObjectName, FieldName, NamespacePrefix, Difference, Property, SourceValue, TargetValue, SourceOrg and TargetOrg. Nothing is deployed or changed in either org. Difference is MissingInTarget or MissingInSource for a field that exists in one org only (Property is Type and the values are its type), Changed for a property that differs (one row per property), or ObjectMissingInTarget, ObjectMissingInSource or ObjectMissingInBoth when the object itself is absent. The properties compared are Type, Length, Precision, Scale, Nillable (whether the field can be empty), Custom, ReferenceTo, RelationshipName, Calculated, Formula, Unique, ExternalId and PicklistValues (the active values). Lists are compared as sorted sets, so only a different set of values is a difference, not a different order. Field names are matched ignoring case, as Salesforce does. An object that does not exist in an org is reported as a difference. Any other failure, such as a missing authorization or no access to the object, throws with the org's name, so an access problem is never reported as an absent object. Identical orgs return nothing. The rows are sorted by object, field and property, so two runs give the same output.
+
+#### Parameters
+
+- `-SourceOrg` (String, required): Username or alias of the org to compare from. Required.
+- `-TargetOrg` (String, required): Username or alias of the org to compare with. Required.
+- `-ObjectName` (String[], required): API names of the objects to compare. Required.
+- `-CustomOnly` (switch): Optional switch. Compare custom fields only.
+
+#### Salesforce CLI
+
+No direct Salesforce CLI command.
+
+#### Examples
+
+```powershell
+PS> Compare-SalesforceFields -SourceOrg uat -TargetOrg prod -ObjectName Account, Opportunity | Format-Table ObjectName, FieldName, Difference, Property, SourceValue, TargetValue
+```
+
+The field differences between UAT and production on two objects.
+
+#### Remarks
+
+- To see the examples, type: "Get-Help Compare-SalesforceFields -Examples"
+- For more information, type: "Get-Help Compare-SalesforceFields -Detailed"
+- For technical information, type: "Get-Help Compare-SalesforceFields -Full"
+- For online help, type: "Get-Help Compare-SalesforceFields -Online"
+
+#### Related Links
+
+- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
+- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
+
+### Compare-SalesforceMetadata
+
+#### Synopsis
+
+Compares the metadata components of chosen types in two orgs: components missing from either org and, with -IncludeContent, components whose content differs.
+
+#### Syntax
+
+```powershell
+Compare-SalesforceMetadata [-SourceOrg] <String> [-TargetOrg] <String> [-MetadataType] <String[]> [-IncludeContent] [<CommonParameters>]
+```
+
+#### Description
+
+Lists the components of each metadata type in the source and the target org with Get-SalesforceMetadataComponents and returns one object per difference, with MetadataType, FullName, NamespacePrefix, Difference, Detail, SourceValue, TargetValue, SourceOrg and TargetOrg. Nothing is deployed or changed in either org. Difference is MissingInTarget or MissingInSource for a component that exists in one org only. With -IncludeContent each type is also retrieved from both orgs into temporary folders (Metadata API format) and the files of components in both orgs are compared after normalising line endings, trailing spaces and blank lines; a file that still differs is one ContentChanged row, with Detail set to its path and SourceValue and TargetValue set to the SHA-256 hash of each normalised file. FullName is then read from the file name. The temporary folders are deleted afterwards. A type that an org cannot list or retrieve (an unsupported type, or one that needs a folder, such as Report) is reported as Unsupported or RetrieveFailed, with the CLI message in Detail and the org it applies to in SourceValue or TargetValue, instead of being skipped silently. A missing authorization or other access failure throws with the org's name, so it is never reported as missing components. Identical orgs return nothing. Rows are sorted by type and name.
+
+#### Parameters
+
+- `-SourceOrg` (String, required): Username or alias of the org to compare from. Required. Passed to sf as --target-org.
+- `-TargetOrg` (String, required): Username or alias of the org to compare with. Required. Passed to sf as --target-org.
+- `-MetadataType` (String[], required): Metadata types to compare, for example ApexClass, Flow or CustomObject. Required. With -IncludeContent each is passed to sf as --metadata.
+- `-IncludeContent` (switch): Optional switch. Also retrieve the components and compare their content. Slower, and it downloads the metadata of these types from both orgs.
+
+#### Salesforce CLI
+
+- `sf project retrieve start`
+
+#### Examples
+
+```powershell
+PS> Compare-SalesforceMetadata -SourceOrg uat -TargetOrg prod -MetadataType ApexClass, Flow | Format-Table MetadataType, FullName, Difference
+```
+
+Classes and flows that exist in only one of the two orgs.
+
+#### Remarks
+
+- To see the examples, type: "Get-Help Compare-SalesforceMetadata -Examples"
+- For more information, type: "Get-Help Compare-SalesforceMetadata -Detailed"
+- For technical information, type: "Get-Help Compare-SalesforceMetadata -Full"
+- For online help, type: "Get-Help Compare-SalesforceMetadata -Online"
+
+#### Related Links
+
+- <https://github.com/salesforcecli/plugin-deploy-retrieve>
+- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
+- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
+
+### Compare-SalesforcePermissions
+
+#### Synopsis
+
+Compares the object and field permissions that named permission sets and profiles grant in two orgs.
+
+#### Syntax
+
+```powershell
+Compare-SalesforcePermissions [-SourceOrg] <String> [-TargetOrg] <String> [[-PermissionSet] <String[]>] [[-Profile] <String[]>] [[-ObjectName] <String[]>] [<CommonParameters>]
+```
+
+#### Description
+
+Reads the named permission sets and profiles and their ObjectPermissions and FieldPermissions in the source and the target org with SOQL, and returns one object per difference, with Scope (PermissionSet or Profile), Name, Kind (Container, Object or Field), ObjectName, FieldName, Permission, Difference, SourceValue, TargetValue, SourceOrg and TargetOrg. Nothing is deployed or changed in either org. Only the permission sets and profiles you name are compared: give -PermissionSet, -Profile or both. A permission set or profile that exists in one org only is reported once, with Kind Container and Difference MissingInTarget, MissingInSource or MissingInBoth, and its permissions are not compared. For one that exists in both, each object permission (Read, Create, Edit, Delete, ViewAllRecords, ModifyAllRecords) and field permission (Read, Edit) that differs is one row with Difference Changed and the two true or false values. An object or field with no permission record in an org has no access there, as in Salesforce, so it compares as false. This compares what the named permission sets and profiles grant. It is not a user's effective access, which also depends on their other permission sets and groups, muting permission sets, sharing and the user's licence. -ObjectName limits the comparison to some objects and their fields. A query that fails for any reason, such as a missing authorization, throws with the org's name. Identical orgs return nothing. The rows are sorted, so two runs give the same output.
+
+#### Parameters
+
+- `-SourceOrg` (String, required): Username or alias of the org to compare from. Required. Passed to sf as --target-org for the source queries.
+- `-TargetOrg` (String, required): Username or alias of the org to compare with. Required. Passed to sf as --target-org for the target queries.
+- `-PermissionSet` (String[]): API names of the permission sets to compare. Give this, -Profile or both.
+- `-Profile` (String[]): Names of the profiles to compare, for example 'System Administrator'. Give this, -PermissionSet or both.
+- `-ObjectName` (String[]): Optional. Compare only the permissions on these objects and their fields.
+
+#### Salesforce CLI
+
+- `sf data query`
+
+#### Examples
+
+```powershell
+PS> Compare-SalesforcePermissions -SourceOrg uat -TargetOrg prod -PermissionSet Sales_Ops -ObjectName Opportunity | Format-Table Kind, ObjectName, FieldName, Permission, SourceValue, TargetValue
+```
+
+How the Sales_Ops permission set differs on Opportunity between UAT and production.
+
+#### Remarks
+
+- To see the examples, type: "Get-Help Compare-SalesforcePermissions -Examples"
+- For more information, type: "Get-Help Compare-SalesforcePermissions -Detailed"
+- For technical information, type: "Get-Help Compare-SalesforcePermissions -Full"
+- For online help, type: "Get-Help Compare-SalesforcePermissions -Online"
+
+#### Related Links
+
+- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
+- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
+
+### Get-SalesforceFieldInventory
+
+#### Synopsis
+
+Lists the fields of one or more objects as a flat inventory: API name, type, custom, nillable, lookup target, formula and namespace.
+
+#### Syntax
+
+```powershell
+Get-SalesforceFieldInventory [-ObjectName] <String[]> [-CustomOnly] [[-TargetOrg] <String>] [<CommonParameters>]
+```
+
+#### Description
+
+Describes each object with Describe-SalesforceObject and returns one flat object per field, sorted by object and field name, with ObjectName, Name, Label, Type, Length, Precision, Scale, Custom, Nillable, ReferenceTo, RelationshipName, Calculated, Formula, NamespacePrefix, Unique, ExternalId, Createable, Updateable, DefaultedOnCreate and PicklistValues (the active values of a picklist, empty for other fields). Every value is copied from the field describe. A property the describe does not include is $null, never a guess. ReferenceTo is always an array (empty for a field that is not a lookup). NamespacePrefix is read from the API name: a name such as acme__Score__c has the prefix acme, because a field's own name cannot contain a double underscore; standard fields and local custom fields have none. -CustomOnly keeps only custom fields. Use Describe-SalesforceFields when you need every property of the describe.
+
+#### Parameters
+
+- `-ObjectName` (String[], required): API names of the objects, for example Account or Invoice__c. Required. Each object is described once.
+- `-CustomOnly` (switch): Optional switch. Return only custom fields (custom is true).
+- `-TargetOrg` (String): Username or alias of the org. If omitted, the Salesforce CLI uses the default target org.
+
+#### Salesforce CLI
+
+No direct Salesforce CLI command.
+
+#### Examples
+
+```powershell
+PS> Get-SalesforceFieldInventory -ObjectName Account -CustomOnly -TargetOrg dev1 | Format-Table Name, Type, Nillable, ReferenceTo, Calculated
+```
+
+The custom fields of Account.
+
+#### Remarks
+
+- To see the examples, type: "Get-Help Get-SalesforceFieldInventory -Examples"
+- For more information, type: "Get-Help Get-SalesforceFieldInventory -Detailed"
+- For technical information, type: "Get-Help Get-SalesforceFieldInventory -Full"
+- For online help, type: "Get-Help Get-SalesforceFieldInventory -Online"
+
+#### Related Links
+
+- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
+- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
+
+### Get-SalesforceFlows
+
+#### Synopsis
+
+Lists the flows in an org with their active version, API version and whether a newer draft exists.
+
+#### Syntax
+
+```powershell
+Get-SalesforceFlows [-ActiveOnly] [[-Name] <String>] [[-TargetOrg] <String>] [<CommonParameters>]
+```
+
+#### Description
+
+Queries the Tooling API objects FlowDefinition and Flow (the flow versions) and returns one object per flow definition: Name (the API name), Label, NamespacePrefix, ProcessType, IsActive, ActiveVersionNumber, ActiveVersionApiVersion, LatestVersionNumber, LatestVersionStatus, HasNewerDraft, DefinitionId, ActiveVersionId, LatestVersionId and VersionDataComplete. IsActive is true when the definition has an active version. An inactive flow has no ActiveVersionNumber or ActiveVersionApiVersion ($null, not 0). LatestVersionStatus is the status of the newest version as Salesforce reports it (Active, Draft, InvalidDraft or Obsolete). HasNewerDraft is true when the newest version is a draft that is not the active one. ProcessType (Flow, AutoLaunchedFlow, Workflow for record-triggered and process flows, and so on) comes from the active version, or from the latest version of an inactive flow. VersionDataComplete is false when a version the definition points to was not returned by the query; the values that would come from it are then $null. -ActiveOnly keeps only active flows. -Name keeps one flow by API name (ignoring case).
+
+#### Parameters
+
+- `-ActiveOnly` (switch): Optional switch. Return only flows that have an active version.
+- `-Name` (String): Optional. The API name (DeveloperName) of one flow. The filter runs in PowerShell, after the query, and ignores case.
+- `-TargetOrg` (String): Username or alias of the org. If omitted, the Salesforce CLI uses the default target org. Passed to sf as --target-org.
+
+#### Salesforce CLI
+
+- `sf data query`
+
+#### Examples
+
+```powershell
+PS> Get-SalesforceFlows -ActiveOnly -TargetOrg dev1 | Format-Table Name, ProcessType, ActiveVersionNumber, ActiveVersionApiVersion
+```
+
+The active flows, their active version and its API version.
+
+#### Remarks
+
+- To see the examples, type: "Get-Help Get-SalesforceFlows -Examples"
+- For more information, type: "Get-Help Get-SalesforceFlows -Detailed"
+- For technical information, type: "Get-Help Get-SalesforceFlows -Full"
+- For online help, type: "Get-Help Get-SalesforceFlows -Online"
+
+#### Related Links
+
+- <https://developer.salesforce.com/docs/atlas.en-us.api_tooling.meta/api_tooling/tooling_api_objects_flowdefinition.htm>
 - <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
 - <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
 
@@ -1201,101 +1439,6 @@ Validate against production with all local tests.
 
 - <https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html>
 - <https://github.com/salesforcecli/plugin-deploy-retrieve>
-- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
-- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
-
-## Other commands
-
-### Get-SalesforceFieldInventory
-
-#### Synopsis
-
-Lists the fields of one or more objects as a flat inventory: API name, type, custom, nillable, lookup target, formula and namespace.
-
-#### Syntax
-
-```powershell
-Get-SalesforceFieldInventory [-ObjectName] <String[]> [-CustomOnly] [[-TargetOrg] <String>] [<CommonParameters>]
-```
-
-#### Description
-
-Describes each object with Describe-SalesforceObject and returns one flat object per field, sorted by object and field name, with ObjectName, Name, Label, Type, Length, Precision, Scale, Custom, Nillable, ReferenceTo, RelationshipName, Calculated, Formula, NamespacePrefix, Unique, ExternalId, Createable, Updateable and DefaultedOnCreate. Every value is copied from the field describe. A property the describe does not include is $null, never a guess. ReferenceTo is always an array (empty for a field that is not a lookup). NamespacePrefix is read from the API name: a name such as acme__Score__c has the prefix acme, because a field's own name cannot contain a double underscore; standard fields and local custom fields have none. -CustomOnly keeps only custom fields. Use Describe-SalesforceFields when you need every property of the describe.
-
-#### Parameters
-
-- `-ObjectName` (String[], required): API names of the objects, for example Account or Invoice__c. Required. Each object is described once.
-- `-CustomOnly` (switch): Optional switch. Return only custom fields (custom is true).
-- `-TargetOrg` (String): Username or alias of the org. If omitted, the Salesforce CLI uses the default target org.
-
-#### Salesforce CLI
-
-No direct Salesforce CLI command.
-
-#### Examples
-
-```powershell
-PS> Get-SalesforceFieldInventory -ObjectName Account -CustomOnly -TargetOrg dev1 | Format-Table Name, Type, Nillable, ReferenceTo, Calculated
-```
-
-The custom fields of Account.
-
-#### Remarks
-
-- To see the examples, type: "Get-Help Get-SalesforceFieldInventory -Examples"
-- For more information, type: "Get-Help Get-SalesforceFieldInventory -Detailed"
-- For technical information, type: "Get-Help Get-SalesforceFieldInventory -Full"
-- For online help, type: "Get-Help Get-SalesforceFieldInventory -Online"
-
-#### Related Links
-
-- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
-- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
-
-### Get-SalesforceFlows
-
-#### Synopsis
-
-Lists the flows in an org with their active version, API version and whether a newer draft exists.
-
-#### Syntax
-
-```powershell
-Get-SalesforceFlows [-ActiveOnly] [[-Name] <String>] [[-TargetOrg] <String>] [<CommonParameters>]
-```
-
-#### Description
-
-Queries the Tooling API objects FlowDefinition and Flow (the flow versions) and returns one object per flow definition: Name (the API name), Label, NamespacePrefix, ProcessType, IsActive, ActiveVersionNumber, ActiveVersionApiVersion, LatestVersionNumber, LatestVersionStatus, HasNewerDraft, DefinitionId, ActiveVersionId, LatestVersionId and VersionDataComplete. IsActive is true when the definition has an active version. An inactive flow has no ActiveVersionNumber or ActiveVersionApiVersion ($null, not 0). LatestVersionStatus is the status of the newest version as Salesforce reports it (Active, Draft, InvalidDraft or Obsolete). HasNewerDraft is true when the newest version is a draft that is not the active one. ProcessType (Flow, AutoLaunchedFlow, Workflow for record-triggered and process flows, and so on) comes from the active version, or from the latest version of an inactive flow. VersionDataComplete is false when a version the definition points to was not returned by the query; the values that would come from it are then $null. -ActiveOnly keeps only active flows. -Name keeps one flow by API name (ignoring case).
-
-#### Parameters
-
-- `-ActiveOnly` (switch): Optional switch. Return only flows that have an active version.
-- `-Name` (String): Optional. The API name (DeveloperName) of one flow. The filter runs in PowerShell, after the query, and ignores case.
-- `-TargetOrg` (String): Username or alias of the org. If omitted, the Salesforce CLI uses the default target org. Passed to sf as --target-org.
-
-#### Salesforce CLI
-
-- `sf data query`
-
-#### Examples
-
-```powershell
-PS> Get-SalesforceFlows -ActiveOnly -TargetOrg dev1 | Format-Table Name, ProcessType, ActiveVersionNumber, ActiveVersionApiVersion
-```
-
-The active flows, their active version and its API version.
-
-#### Remarks
-
-- To see the examples, type: "Get-Help Get-SalesforceFlows -Examples"
-- For more information, type: "Get-Help Get-SalesforceFlows -Detailed"
-- For technical information, type: "Get-Help Get-SalesforceFlows -Full"
-- For online help, type: "Get-Help Get-SalesforceFlows -Online"
-
-#### Related Links
-
-- <https://developer.salesforce.com/docs/atlas.en-us.api_tooling.meta/api_tooling/tooling_api_objects_flowdefinition.htm>
 - <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
 - <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
 

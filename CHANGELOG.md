@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- psfdx-metadata: New `Compare-SalesforceFields`, `Compare-SalesforcePermissions` and `Compare-SalesforceMetadata` compare two orgs without changing either. They return one structured row per difference (missing in one org, or a changed property with both values), report unsupported types and absent objects as differences, and stop with the org's name on an access failure instead of reporting it as missing. `Get-SalesforceFieldInventory` also returns each picklist's active values.
+
 - psfdx-metadata: New `Get-SalesforceFieldInventory` lists the fields of one or more objects as flat rows (API name, type, custom, nillable, lookup targets, formula, namespace), with `-CustomOnly`.
 - psfdx-metadata: New `Get-SalesforceFlows` lists flows with their active version number and API version, the latest version's status, and whether an unactivated draft is newer than the active version. `-ActiveOnly` keeps active flows.
 - psfdx-metadata: New `Get-SalesforceDeploySummary` turns a deployment or validation report into one flat object with the status, counts, failed components, failed tests and classes below 75% coverage. It summarises a failed deployment instead of throwing, and keeps the complete result in `Details`.

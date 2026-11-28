@@ -228,11 +228,12 @@
     }
   },
   "psfdx": {
-    "exportedFunctions": 300,
-    "runningTheCli": 268,
+    "exportedFunctions": 303,
+    "runningTheCli": 270,
     "withoutADirectCliCommand": [
       "Build-SalesforceQuery",
       "Clear-SalesforceMetadataTypeCache",
+      "Compare-SalesforceFields",
       "Connect-SalesforceApi",
       "Convert-SalesforceDebugLog",
       "Debug-SalesforceJest",
@@ -2813,6 +2814,7 @@
           "reason": null,
           "issue": null,
           "psfdx": [
+            "Compare-SalesforcePermissions",
             "Export-SalesforceEventFiles",
             "Get-SalesforceFlowInterviews",
             "Get-SalesforceFlows",
@@ -7491,6 +7493,7 @@
           "reason": null,
           "issue": null,
           "psfdx": [
+            "Compare-SalesforceMetadata",
             "Retrieve-SalesforceComponent",
             "Retrieve-SalesforceMetadata",
             "Retrieve-SalesforceOrg",
@@ -8445,7 +8448,7 @@
     "flags": [
       {
         "flag": "json",
-        "psfdxFunctionsPassingIt": 228,
+        "psfdxFunctionsPassingIt": 229,
         "commandsPsfdxRunsThatHaveIt": 236
       },
       {
