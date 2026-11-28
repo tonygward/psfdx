@@ -644,6 +644,113 @@ Describe 'psfdx-development SOQL regression' {
                 { Get-SalesforceCodeCoverage -TargetOrg 'nobody@example.com' } | Should -Throw -ExpectedMessage '*No authorization information found*'
             }
         }
+
+        Context 'Get-SalesforceCodeCoverage -Aggregate' {
+            BeforeEach {
+                # Per-test rows would average to 50% for ServiceA (100% and 0%); the aggregate says 9 of 10 lines.
+                $script:AggregateJson = '{"status":0,"result":{"records":[' +
+                    '{"attributes":{"type":"ApexCodeCoverageAggregate"},"ApexClassOrTriggerId":"01p000000000001AAA","ApexClassOrTrigger":{"attributes":{"type":"Name"},"Name":"ServiceA"},"NumLinesCovered":9,"NumLinesUncovered":1},' +
+                    '{"attributes":{"type":"ApexCodeCoverageAggregate"},"ApexClassOrTriggerId":"01q000000000002AAA","ApexClassOrTrigger":{"attributes":{"type":"Name"},"Name":"AccountTrigger"},"NumLinesCovered":2,"NumLinesUncovered":1},' +
+                    '{"attributes":{"type":"ApexCodeCoverageAggregate"},"ApexClassOrTriggerId":"01p000000000003AAA","ApexClassOrTrigger":{"attributes":{"type":"Name"},"Name":"Constants"},"NumLinesCovered":0,"NumLinesUncovered":0},' +
+                    '{"attributes":{"type":"ApexCodeCoverageAggregate"},"ApexClassOrTriggerId":"01p000000000004AAA","ApexClassOrTrigger":{"attributes":{"type":"Name"},"Name":"Untested"},"NumLinesCovered":0,"NumLinesUncovered":8},' +
+                    '{"attributes":{"type":"ApexCodeCoverageAggregate"},"ApexClassOrTriggerId":"01p000000000006AAA","ApexClassOrTrigger":{"attributes":{"type":"Name"},"Name":"Exactly"},"NumLinesCovered":3,"NumLinesUncovered":1}' +
+                    '],"totalSize":5,"done":true}}'
+                $script:ClassJson = '{"status":0,"result":{"records":[' +
+                    '{"attributes":{"type":"ApexClass"},"Id":"01p000000000001AAA","Name":"ServiceA","NamespacePrefix":"acme"},' +
+                    '{"attributes":{"type":"ApexClass"},"Id":"01p000000000003AAA","Name":"Constants","NamespacePrefix":null},' +
+                    '{"attributes":{"type":"ApexClass"},"Id":"01p000000000004AAA","Name":"Untested","NamespacePrefix":null},' +
+                    '{"attributes":{"type":"ApexClass"},"Id":"01p000000000005AAA","Name":"NeverRun","NamespacePrefix":null},' +
+                    '{"attributes":{"type":"ApexClass"},"Id":"01p000000000006AAA","Name":"Exactly","NamespacePrefix":null}' +
+                    '],"totalSize":5,"done":true}}'
+                $script:TriggerJson = '{"status":0,"result":{"records":[{"attributes":{"type":"ApexTrigger"},"Id":"01q000000000002AAA","Name":"AccountTrigger","NamespacePrefix":null}],"totalSize":1,"done":true}}'
+                Mock Invoke-Salesforce -ModuleName 'psfdx-data' {
+                    $query = $Arguments[3]
+                    if ($query -like '*FROM ApexCodeCoverageAggregate*') { return $script:AggregateJson }
+                    if ($query -like '*FROM ApexClass*') { return $script:ClassJson }
+                    if ($query -like '*FROM ApexTrigger*') { return $script:TriggerJson }
+                    throw "unexpected query $query"
+                }
+            }
+
+            It 'queries the aggregate, classes and triggers through the tooling API' {
+                Get-SalesforceCodeCoverage -Aggregate -TargetOrg 'me' | Out-Null
+                foreach ($query in @(
+                    'SELECT ApexClassOrTriggerId, ApexClassOrTrigger.Name, NumLinesCovered, NumLinesUncovered FROM ApexCodeCoverageAggregate',
+                    'SELECT Id, Name, NamespacePrefix FROM ApexClass',
+                    'SELECT Id, Name, NamespacePrefix FROM ApexTrigger')) {
+                    $expected = "data|query|--query|$query|--target-org|me|--use-tooling-api|--result-format|json"
+                    Assert-MockCalled Invoke-Salesforce -Times 1 -ModuleName 'psfdx-data' -ParameterFilter { ($Arguments -join '|') -eq $expected }
+                }
+            }
+
+            It 'calculates coverage from the aggregate line counts, with name, Id, type and namespace' {
+                $rows = @(Get-SalesforceCodeCoverage -Aggregate)
+                $rows.Count | Should -Be 5
+                $service = $rows | Where-Object Name -eq 'ServiceA'
+                $service.CoveragePercent | Should -Be 90
+                $service.CoveragePercent | Should -BeOfType [decimal]
+                $service.NumLines | Should -Be 10
+                $service.Type | Should -Be 'ApexClass'
+                $service.NamespacePrefix | Should -Be 'acme'
+                $service.Id | Should -Be '01p000000000001AAA'
+                $service.Status | Should -Be 'Covered'
+                $trigger = $rows | Where-Object Name -eq 'AccountTrigger'
+                $trigger.Type | Should -Be 'ApexTrigger'
+                $trigger.CoveragePercent | Should -Be 66.67
+                ($rows | Where-Object Name -eq 'Untested').CoveragePercent | Should -Be 0
+            }
+
+            It 'gives no percentage, not 0 or 100, when there are no executable lines' {
+                $constants = Get-SalesforceCodeCoverage -Aggregate -ApexClassOrTrigger 'constants'
+                $constants.Status | Should -Be 'NoExecutableLines'
+                $constants.CoveragePercent | Should -BeNullOrEmpty
+                $constants.NumLines | Should -Be 0
+            }
+
+            It 'leaves out classes with no coverage data unless -IncludeMissing is given, and then marks them' {
+                @(Get-SalesforceCodeCoverage -Aggregate).Name | Should -Not -Contain 'NeverRun'
+                $missing = Get-SalesforceCodeCoverage -Aggregate -IncludeMissing | Where-Object Name -eq 'NeverRun'
+                $missing.Status | Should -Be 'NoCoverageData'
+                $missing.CoveragePercent | Should -BeNullOrEmpty
+                $missing.NumLinesCovered | Should -BeNullOrEmpty
+            }
+
+            It 'returns only rows strictly below -Threshold, never rows without executable lines' {
+                $below = @(Get-SalesforceCodeCoverage -Aggregate -Threshold 75)
+                ($below.Name | Sort-Object) -join ',' | Should -Be 'AccountTrigger,Untested'
+                $below.Name | Should -Not -Contain 'Exactly' -Because '75 percent is not below a threshold of 75'
+                $below.Name | Should -Not -Contain 'Constants'
+                $withMissing = @(Get-SalesforceCodeCoverage -Aggregate -Threshold 75 -IncludeMissing)
+                $withMissing.Name | Should -Contain 'NeverRun'
+            }
+
+            It 'refuses -Threshold and -IncludeMissing without -Aggregate, before querying' {
+                { Get-SalesforceCodeCoverage -Threshold 75 } | Should -Throw -ExpectedMessage '*-Threshold needs -Aggregate*'
+                { Get-SalesforceCodeCoverage -IncludeMissing } | Should -Throw -ExpectedMessage '*-IncludeMissing needs -Aggregate*'
+                Assert-MockCalled Invoke-Salesforce -Times 0 -ModuleName 'psfdx-data'
+            }
+
+            It 'keeps classes whose 15-character Ids differ only by letter case apart' {
+                $script:AggregateJson = '{"status":0,"result":{"records":[{"attributes":{"type":"ApexCodeCoverageAggregate"},"ApexClassOrTriggerId":"01p00000000000aAAA","ApexClassOrTrigger":{"attributes":{"type":"Name"},"Name":"Lower"},"NumLinesCovered":1,"NumLinesUncovered":1}],"totalSize":1,"done":true}}'
+                $script:ClassJson = '{"status":0,"result":{"records":[{"attributes":{"type":"ApexClass"},"Id":"01p00000000000aAAA","Name":"Lower","NamespacePrefix":"low"},{"attributes":{"type":"ApexClass"},"Id":"01p00000000000AAAA","Name":"Upper","NamespacePrefix":"up"}],"totalSize":2,"done":true}}'
+                $script:TriggerJson = '{"status":0,"result":{"records":[],"totalSize":0,"done":true}}'
+                $rows = @(Get-SalesforceCodeCoverage -Aggregate -IncludeMissing)
+                $rows.Count | Should -Be 2
+                ($rows | Where-Object Name -eq 'Lower').NamespacePrefix | Should -Be 'low'
+                ($rows | Where-Object Name -eq 'Upper').Status | Should -Be 'NoCoverageData'
+            }
+
+            It 'keeps the existing positional order: name, then target org' {
+                $row = Get-SalesforceCodeCoverage 'ServiceA' 'me' -Aggregate
+                $row.Name | Should -Be 'ServiceA'
+                Assert-MockCalled Invoke-Salesforce -Times 1 -ModuleName 'psfdx-data' -ParameterFilter { ($Arguments -join '|') -like '*FROM ApexCodeCoverageAggregate|--target-org|me|*' }
+            }
+
+            It 'surfaces a query failure instead of returning empty coverage' {
+                Mock Invoke-Salesforce -ModuleName 'psfdx-data' { $script:NoAuth }
+                { Get-SalesforceCodeCoverage -Aggregate -TargetOrg 'nobody@example.com' } | Should -Throw -ExpectedMessage '*No authorization information found*'
+            }
+        }
     }
 }
 
