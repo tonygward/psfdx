@@ -191,7 +191,7 @@ Included in the `psfdx` package.
 
 | Cmdlet | Description |
 | :--- | :--- |
-| `Get-SalesforceLimits` | Retrieve org limits (API, storage, etc.). |
+| `Get-SalesforceLimits` | Retrieve org limits (API, storage, etc.) with `Used` and `UsedPercent`; `-Threshold` returns only limits at or above a utilisation percentage. |
 | `Get-SalesforceDataStorage` | Calculate data storage usage and percent. |
 | `Get-SalesforceApiUsage` | Calculate API usage percent. |
 
@@ -508,7 +508,7 @@ Included in the `psfdx` package.
 | `Start-SalesforceApexTest` | Start an Apex test run without waiting and return its `TestRunId` (`sf apex run test`). |
 | `Get-SalesforceApexTestResult` | Get a run's structured results by `-TestRunId`: summary, per-test outcome and run time, optional coverage (`sf apex get test`). `-ResultFormat` junit, tap or human returns the CLI text instead. |
 | `Wait-SalesforceApexTest` | Poll a run until it finishes or `-TimeoutMinutes` pass. |
-| `Get-SalesforceCodeCoverage` | Compute coverage per class/test method. |
+| `Get-SalesforceCodeCoverage` | Coverage per class and test method; `-Aggregate` gives each class and trigger's combined coverage (name, Id, type, namespace, line counts, percentage), and `-Threshold` lists those below a percentage. |
 | `Test-SalesforceFlow` | Run Flow tests (`sf flow run test`). Asynchronous by default, returning a `TestRunId`; `-Synchronous` waits for results. Failed tests and a command that could not run are different errors. |
 | `Get-SalesforceFlowTestResult` | Get the results of a Flow test run by `-TestRunId` (`sf flow get test`). |
 | `Test-SalesforceLogic` | Run Flow and Apex tests together (`sf logic run test`, beta in the CLI), by class, test, suite or `-TestCategory`. |
