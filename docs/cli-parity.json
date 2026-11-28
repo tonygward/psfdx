@@ -8442,7 +8442,7 @@
     "flags": [
       {
         "flag": "json",
-        "psfdxFunctionsPassingIt": 227,
+        "psfdxFunctionsPassingIt": 228,
         "commandsPsfdxRunsThatHaveIt": 236
       },
       {

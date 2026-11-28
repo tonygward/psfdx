@@ -727,7 +727,7 @@ Runs sf project deploy start with --metadata Type:Name or --source-dir, with opt
 - `-IgnoreWarnings` (switch): Ignore warnings and allow a deployment to complete successfully. Adds --ignore-warnings.
 - `-IgnoreErrors` (switch): Ignore any errors and don't roll back deployment. Adds --ignore-errors.
 - `-Wait` (Int32): Number of minutes to wait for command to complete and display results. Passed to sf as --wait.
-- `-TestLevel` (String): How tests run. psfdx level names are translated to the CLI's (see the value mapping). Passed to sf as --test-level. Default: NoTests. Valid values: NoTests, SpecificTests, ReferencedTests, TestsInFolder, TestsInOrg, TestsInOrgAndPackages, RelevantTests. Value mapping to the CLI: NoTests = NoTestRun, SpecificTests = RunSpecifiedTests, ReferencedTests = RunSpecifiedTests, TestsInFolder = RunSpecifiedTests, TestsInOrg = RunLocalTests, TestsInOrgAndPackages = RunAllTestsInOrg, RelevantTests = RunRelevantTests.
+- `-TestLevel` (String): How tests run. psfdx level names are translated to the CLI's (see the value mapping). Passed to sf as --test-level. Default: NoTests. Valid values: NoTests, SpecificTests, ReferencedTests, TestsInFolder, TestsInOrg, TestsInOrgAndPackages, RelevantTests. Value mapping to the CLI: NoTests = NoTestRun, SpecificTests = RunSpecifiedTests, ReferencedTests = RunSpecifiedTests, TestsInFolder = RunSpecifiedTests, TestsInOrg = RunLocalTests, TestsInOrgAndPackages = RunAllTestsInOrg, RelevantTests = RunRelevantTests. Production orgs reject NoTests (NoTestRun), so pass TestsInOrg, SpecificTests or another level when deploying to production. SpecificTests needs -Tests; ReferencedTests and TestsInFolder find the tests from -SourceDir.
 - `-Tests` (String[]): Test classes to run for -TestLevel SpecificTests. Passed as one --tests per name.
 - `-Async` (switch): Start the deployment and return without waiting for it (use Get-SalesforceDeployStatus or Resume-SalesforceDeploy later). Adds --async.
 - `-CoverageFormatters` (String[]): Format of the code coverage results written to the results folder. Valid values: clover, cobertura, html-spa, html, json, json-summary, lcovonly, none, teamcity, text, text-summary. Passed as one --coverage-formatters per value.
@@ -1116,7 +1116,7 @@ Runs sf project deploy validate. Nothing is deployed; a passing validation can b
 - `-Junit` (switch): Also write JUnit test results. Adds --junit.
 - `-ResultsDir` (String): Folder that receives the test and coverage results. Passed as --results-dir.
 - `-ManifestPackage` (switch): Indicates that the metadata zip file points to a directory structure for a single package. Adds --single-package.
-- `-TestLevel` (String): Deployment Apex testing level. Passed to sf as --test-level. Default: TestsInOrg. Valid values: SpecificTests, ReferencedTests, TestsInFolder, TestsInOrg, TestsInOrgAndPackages, RelevantTests. Value mapping to the CLI: NoTests = NoTestRun, SpecificTests = RunSpecifiedTests, ReferencedTests = RunSpecifiedTests, TestsInFolder = RunSpecifiedTests, TestsInOrg = RunLocalTests, TestsInOrgAndPackages = RunAllTestsInOrg, RelevantTests = RunRelevantTests.
+- `-TestLevel` (String): Deployment Apex testing level. Passed to sf as --test-level. Default: TestsInOrg. Valid values: SpecificTests, ReferencedTests, TestsInFolder, TestsInOrg, TestsInOrgAndPackages, RelevantTests. NoTests is not offered, because a validation is a check that tests pass. Value mapping to the CLI: SpecificTests = RunSpecifiedTests, ReferencedTests = RunSpecifiedTests, TestsInFolder = RunSpecifiedTests, TestsInOrg = RunLocalTests, TestsInOrgAndPackages = RunAllTestsInOrg, RelevantTests = RunRelevantTests.
 - `-Tests` (String[]): Apex tests to run when --test-level is RunSpecifiedTests.
 - `-IgnoreWarnings` (switch): Ignore warnings and allow a deployment to complete successfully. Adds --ignore-warnings.
 - `-Wait` (Int32): Number of minutes to wait for the command to complete and display results. Passed to sf as --wait.
@@ -1213,7 +1213,9 @@ Retrieve-SalesforceComponent [[-Type] <String>] [[-Name] <String>] [[-ChildName]
 
 #### Description
 
-Runs sf project retrieve start with --metadata Type, Type:Name or Type:Name.ChildName. The type is checked against the org's metadata types.
+Runs sf project retrieve start with --metadata Type, Type:Name or Type:Name.ChildName, or with -SourceDir, and returns the CLI's result as an object: status, success, done, the retrieved files (fullName, type, state and filePath of each) and any messages. The type is checked against the org's metadata types. A failed retrieve throws with the CLI's message.
+
+It must run inside a Salesforce DX project, because the CLI writes the files into the project's package directories. If there is no sfdx-project.json in the current folder or any parent folder, it throws before calling the CLI and says how to fix it: change to a project folder, create one with New-SalesforceProject, or use Retrieve-SalesforceMetadata with a package.xml manifest, which needs no project.
 
 #### Parameters
 

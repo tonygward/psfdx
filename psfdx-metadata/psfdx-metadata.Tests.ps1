@@ -20,19 +20,20 @@ Describe 'Retrieve-SalesforceComponent' {
             # -Type is validated against the org's metadata types; fall back to the built-in list instead
             Clear-SalesforceMetadataTypeCache
             Mock Describe-SalesforceMetadataTypes { @() }
-            Mock Invoke-Salesforce {}
+            Mock Invoke-Salesforce { '{"status":0,"result":{"done":true,"status":"Succeeded","success":true,"files":[]}}' }
+            Mock Find-SalesforceProjectFile { 'C:/project/sfdx-project.json' }
         }
         It 'retrieves a metadata type' {
             Retrieve-SalesforceComponent -Type 'ApexClass' | Out-Null
-            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'project|retrieve|start|--metadata|ApexClass' }
+            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'project|retrieve|start|--metadata|ApexClass|--json' }
         }
         It 'retrieves a named component with target org' {
             Retrieve-SalesforceComponent -Type 'ApexClass' -Name 'MyClass' -TargetOrg 'me' | Out-Null
-            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'project|retrieve|start|--metadata|ApexClass:MyClass|--target-org|me' }
+            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'project|retrieve|start|--metadata|ApexClass:MyClass|--target-org|me|--json' }
         }
         It 'appends child name to named component' {
             Retrieve-SalesforceComponent -Type 'CustomField' -Name 'Account' -ChildName 'MyField__c' | Out-Null
-            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'project|retrieve|start|--metadata|CustomField:Account.MyField__c' }
+            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'project|retrieve|start|--metadata|CustomField:Account.MyField__c|--json' }
         }
         It 'throws when ChildName is used without Name' {
             { Retrieve-SalesforceComponent -Type 'CustomField' -ChildName 'MyField__c' } | Should -Throw -ExpectedMessage 'Specify -Name when using -ChildName.'
@@ -40,7 +41,7 @@ Describe 'Retrieve-SalesforceComponent' {
         }
         It 'adds wait and ignore conflicts flags' {
             Retrieve-SalesforceComponent -Type 'ApexClass' -Wait 5 -IgnoreConflicts | Out-Null
-            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'project|retrieve|start|--metadata|ApexClass|--wait|5|--ignore-conflicts' }
+            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'project|retrieve|start|--metadata|ApexClass|--wait|5|--ignore-conflicts|--json' }
         }
         It 'throws when output directory does not exist' {
             $missing = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
@@ -50,17 +51,65 @@ Describe 'Retrieve-SalesforceComponent' {
         It 'passes an output directory with spaces as one argument' {
             $dir = New-Item -Path (Join-Path $TestDrive 'out dir with spaces') -ItemType Directory
             Retrieve-SalesforceComponent -Type 'ApexClass' -OutputDir $dir.FullName | Out-Null
-            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { $Arguments.Count -eq 7 -and $Arguments[6] -eq $dir.FullName }
+            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { $Arguments.Count -eq 8 -and $Arguments[6] -eq $dir.FullName }
         }
         It 'passes the output directory when the path exists' {
             $existing = New-Item -Path (Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())) -ItemType Directory
             try {
                 Retrieve-SalesforceComponent -Type 'ApexClass' -OutputDir $existing.FullName | Out-Null
-                Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq "project|retrieve|start|--metadata|ApexClass|--output-dir|$($existing.FullName)" }
+                Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq "project|retrieve|start|--metadata|ApexClass|--output-dir|$($existing.FullName)|--json" }
             }
             finally {
                 Remove-Item -LiteralPath $existing.FullName -Force -Recurse
             }
+        }
+
+        It 'returns the CLI result as an object with the retrieved files' {
+            Mock Invoke-Salesforce { '{"status":0,"result":{"done":true,"status":"Succeeded","success":true,"files":[{"fullName":"AccountService","type":"ApexClass","state":"Changed","filePath":"force-app/main/default/classes/AccountService.cls"}],"messages":[]}}' }
+            $result = Retrieve-SalesforceComponent -Type 'ApexClass' -Name 'AccountService'
+            $result.success | Should -BeTrue
+            $result.status | Should -Be 'Succeeded'
+            @($result.files).Count | Should -Be 1
+            $result.files[0].fullName | Should -Be 'AccountService'
+            $result.files[0].state | Should -Be 'Changed'
+            $result.files[0].filePath | Should -Be 'force-app/main/default/classes/AccountService.cls'
+        }
+
+        It 'throws the CLI message when the retrieve fails' {
+            Mock Invoke-Salesforce { '{"status":1,"name":"RetrieveFailed","message":"Entity of type ApexClass named Missing cannot be found"}' }
+            { Retrieve-SalesforceComponent -Type 'ApexClass' -Name 'Missing' } | Should -Throw -ExpectedMessage '*cannot be found*'
+        }
+    }
+}
+
+Describe 'Retrieve-SalesforceComponent needs a Salesforce DX project' {
+    InModuleScope 'psfdx-metadata' {
+        BeforeEach {
+            Clear-SalesforceMetadataTypeCache
+            Mock Describe-SalesforceMetadataTypes { @() }
+            Mock Invoke-Salesforce { '{"status":0,"result":{"success":true,"files":[]}}' }
+        }
+
+        It 'throws an actionable message without calling sf when there is no sfdx-project.json here or above' {
+            $outside = New-Item -Path (Join-Path $TestDrive 'not-a-project') -ItemType Directory -Force
+            Push-Location -LiteralPath $outside.FullName
+            try {
+                if (Find-SalesforceProjectFile) { Set-ItResult -Skipped -Because 'the test drive sits inside a Salesforce DX project' ; return }
+                { Retrieve-SalesforceComponent -Type 'ApexClass' -Name 'A' } | Should -Throw -ExpectedMessage '*must run inside a Salesforce DX project*New-SalesforceProject*Retrieve-SalesforceMetadata*'
+                Assert-MockCalled Invoke-Salesforce -Times 0
+            } finally { Pop-Location }
+        }
+
+        It 'finds sfdx-project.json in a parent folder and runs the retrieve' {
+            $project = New-Item -Path (Join-Path $TestDrive 'project') -ItemType Directory -Force
+            Set-Content -LiteralPath (Join-Path $project.FullName 'sfdx-project.json') -Value '{"packageDirectories":[{"path":"force-app","default":true}]}'
+            $nested = New-Item -Path (Join-Path $project.FullName (Join-Path 'force-app' 'main')) -ItemType Directory -Force
+            Push-Location -LiteralPath $nested.FullName
+            try {
+                Find-SalesforceProjectFile | Should -Be (Join-Path $project.FullName 'sfdx-project.json')
+                Retrieve-SalesforceComponent -Type 'ApexClass' -Name 'A' | Out-Null
+                Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'project|retrieve|start|--metadata|ApexClass:A|--json' }
+            } finally { Pop-Location }
         }
     }
 }
@@ -71,15 +120,16 @@ Describe 'Retrieve-SalesforceField and Retrieve-SalesforceValidationRule' {
             # -Type is validated against the org's metadata types; fall back to the built-in list instead
             Clear-SalesforceMetadataTypeCache
             Mock Describe-SalesforceMetadataTypes { @() }
-            Mock Invoke-Salesforce {}
+            Mock Invoke-Salesforce { '{"status":0,"result":{"done":true,"status":"Succeeded","success":true,"files":[]}}' }
+            Mock Find-SalesforceProjectFile { 'C:/project/sfdx-project.json' }
         }
         It 'retrieves a custom field as CustomField:Object.Field' {
             Retrieve-SalesforceField -ObjectName 'Account' -FieldName 'MyField__c' | Out-Null
-            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'project|retrieve|start|--metadata|CustomField:Account.MyField__c' }
+            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'project|retrieve|start|--metadata|CustomField:Account.MyField__c|--json' }
         }
         It 'retrieves a validation rule as ValidationRule:Object.Rule' {
             Retrieve-SalesforceValidationRule -ObjectName 'Account' -RuleName 'MyRule' | Out-Null
-            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'project|retrieve|start|--metadata|ValidationRule:Account.MyRule' }
+            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'project|retrieve|start|--metadata|ValidationRule:Account.MyRule|--json' }
         }
     }
 }
@@ -635,8 +685,10 @@ Describe 'Metadata -Type validation and completion' {
             Assert-MockCalled Invoke-Salesforce -Times 0
         }
         It 'accepts a known type case-insensitively, as ValidateSet did' {
+            Mock Invoke-Salesforce { '{"status":0,"result":{"done":true,"status":"Succeeded","success":true,"files":[]}}' }
+            Mock Find-SalesforceProjectFile { 'C:/project/sfdx-project.json' }
             Retrieve-SalesforceComponent -Type 'apexclass' | Out-Null
-            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'project|retrieve|start|--metadata|apexclass' }
+            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'project|retrieve|start|--metadata|apexclass|--json' }
         }
         It 'completes -Type from the valid values' {
             $completions = @(Complete-SalesforceMetadataType 'Retrieve-SalesforceComponent' 'Type' 'Apex' $null @{})
@@ -836,8 +888,10 @@ Describe 'sf project parity: new flags on existing cmdlets (issue 244)' {
             Assert-MockCalled Get-SalesforcePreviewResult -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'project|retrieve|preview|--concise|--json' }
         }
         It 'Retrieve-SalesforceComponent retrieves from -SourceDir with root types, without -Type' {
+            Mock Invoke-Salesforce { '{"status":0,"result":{"done":true,"status":"Succeeded","success":true,"files":[]}}' }
+            Mock Find-SalesforceProjectFile { 'C:/project/sfdx-project.json' }
             Retrieve-SalesforceComponent -SourceDir $TestDrive -RootTypeWithDependencies Bot, AiAgentDefinitionVersion | Out-Null
-            Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq "project|retrieve|start|--source-dir|$TestDrive|--root-type-with-dependencies|Bot|--root-type-with-dependencies|AiAgentDefinitionVersion" }
+            Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq "project|retrieve|start|--source-dir|$TestDrive|--root-type-with-dependencies|Bot|--root-type-with-dependencies|AiAgentDefinitionVersion|--json" }
             { Retrieve-SalesforceComponent } | Should -Throw -ExpectedMessage 'Specify -Type or -SourceDir when retrieving a component.'
             { Retrieve-SalesforceComponent -SourceDir (Join-Path $TestDrive 'nope') } | Should -Throw -ExpectedMessage '*does not exist.'
         }

@@ -257,7 +257,7 @@ Included in the `psfdx` package.
 
 | Cmdlet | Description |
 | :--- | :--- |
-| `Retrieve-SalesforceComponent` | Retrieve specific metadata component by type/name. |
+| `Retrieve-SalesforceComponent` | Retrieve a metadata component by type/name into the current Salesforce DX project; returns the retrieved files as objects. |
 | `Retrieve-SalesforceMetadata` | Retrieve metadata using a package.xml manifest. |
 | `Retrieve-SalesforcePackage` | Retrieve metadata for an unlocked package. |
 | `Retrieve-SalesforceField` | Retrieve a specific custom field. |
