@@ -532,7 +532,7 @@ These flags are on almost every command, so they are not counted against each on
 
 | Flag | psfdx functions that pass it | Commands psfdx runs that have it |
 | :--- | ---: | ---: |
-| `--json` | 228 | 236 |
+| `--json` | 229 | 236 |
 | `--flags-dir` | 0 | 244 |
 | `--api-version` | 1 | 180 |
 

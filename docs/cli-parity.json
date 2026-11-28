@@ -8445,7 +8445,7 @@
     "flags": [
       {
         "flag": "json",
-        "psfdxFunctionsPassingIt": 228,
+        "psfdxFunctionsPassingIt": 229,
         "commandsPsfdxRunsThatHaveIt": 236
       },
       {
