@@ -643,6 +643,8 @@ New-SalesforceAgent [[-Spec] <String>] [[-Name] <String>] [[-ApiName] <String>] 
 
 Runs sf agent create. The agent spec is the YAML file made by New-SalesforceAgentSpec. With -Preview the CLI shows what it would create without creating it. Supports -WhatIf and -Confirm; it does not prompt by default.
 
+Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below one): the CLI refuses this command anywhere else.
+
 #### Parameters
 
 - `-Spec` (String): Path of the agent spec YAML file. It must exist. Passed to sf as --spec.
@@ -695,6 +697,8 @@ New-SalesforceAgentAuthoringBundle [-Name] <String> [[-ApiName] <String>] [[-Spe
 
 Writes files into the project, so it asks for confirmation and supports -WhatIf. The CLI requires -Name (the agent label) and either -Spec (an agent spec file made by the agent plugin) or -NoSpec to generate a blank bundle; both are checked before the CLI is called. -OutputDir is where the bundle goes (the CLI default is the project's authoring bundle folder). Returns the CLI result, which includes the paths written. Needs the @salesforce/plugin-agent plugin, a recent version, and Agentforce enabled in the org.
 
+Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below one): the CLI refuses this command anywhere else.
+
 #### Parameters
 
 - `-Name` (String, required): Name (label) of the authoring bundle; if not specified, you're prompted for the name. Passed to sf as --name. Required.
@@ -746,6 +750,8 @@ New-SalesforceAgentSpec [[-Role] <String>] [[-CompanyName] <String>] [[-CompanyD
 #### Description
 
 Runs sf agent generate agent-spec. The model of your org uses the role and company details to propose the agent's topics; edit the file afterwards, then create the agent with New-SalesforceAgent. Give the details as parameters and the cmdlet returns the CLI result. With -FullInterview the CLI asks for every property, so it is interactive: it needs a terminal, and you should run it as a plain command (an assigned or piped result hides the questions). To improve an existing spec, give it as -Spec.
+
+Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below one): the CLI refuses this command anywhere else.
 
 #### Parameters
 
@@ -807,6 +813,8 @@ New-SalesforceAgentTemplate [-AgentFile] <String> [-AgentVersion] <Int32> [-Sour
 #### Description
 
 Runs sf agent generate template. It reads the agent from the project and the org it came from, and writes a template that you can put in a second-generation managed package so others can install it. It writes local files and reads the source org.
+
+Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below one): the CLI refuses this command anywhere else.
 
 #### Parameters
 
@@ -960,6 +968,8 @@ Publish-SalesforceAgentAuthoringBundle [-ApiName] <String> [-SkipRetrieve] [-Con
 
 Changes the org, so it asks for confirmation and supports -WhatIf. Returns the CLI result (the published agent). By default the CLI retrieves the published agent metadata afterwards; -SkipRetrieve turns that off. Validate first with Test-SalesforceAgentAuthoringBundle.
 
+Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below one): the CLI refuses this command anywhere else.
+
 #### Parameters
 
 - `-ApiName` (String, required): API name of the authoring bundle you want to publish; if not specified, the command provides a list that you can choose from. Passed to sf as --api-name. Required.
@@ -1010,6 +1020,8 @@ Test-SalesforceAgentAuthoringBundle [-ApiName] <String> [-ThrowOnInvalid] [[-Tar
 #### Description
 
 Read-only. Returns Valid, ApiName and Diagnostics (Message, Line, Column, Severity). Invalid Agent Script is returned as Valid = $false with its diagnostics, not thrown, so a script can print or filter them; add -ThrowOnInvalid to fail a CI step (error id PsfdxAgentValidationFailed, with the result as the target object). Failures that are not validation problems, such as an unknown org, always throw.
+
+Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below one): the CLI refuses this command anywhere else.
 
 #### Parameters
 
@@ -1101,6 +1113,8 @@ Get-SalesforceAgentPreviewSessions [<CommonParameters>]
 
 Runs sf agent preview sessions and returns one object per known programmatic preview session (its ID and the agent). It reads local session records, so it needs no org.
 
+Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below one): the CLI refuses this command anywhere else.
+
 #### Salesforce CLI
 
 - `sf agent preview sessions`
@@ -1142,6 +1156,8 @@ Get-SalesforceAgentTraces [[-Agent] <String>] [[-SessionId] <String>] [[-Since] 
 #### Description
 
 Runs sf agent trace list. Trace files record how an agent handled each turn of a preview. It reads local files and needs no org.
+
+Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below one): the CLI refuses this command anywhere else.
 
 #### Parameters
 
@@ -1190,6 +1206,8 @@ Invoke-SalesforceAgentPreview [[-ApiName] <String>] [[-AuthoringBundle] <String>
 #### Description
 
 Runs sf agent preview, the CLI version of the Preview panel in Agentforce Builder: you type utterances and read the answers. It is interactive, so it needs a terminal, and you should run it as a plain command (an assigned or piped result hides the conversation). Without -ApiName or -AuthoringBundle the CLI lets you pick an agent. For a conversation driven by a script use Start-SalesforceAgentPreview.
+
+Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below one): the CLI refuses this command anywhere else.
 
 #### Parameters
 
@@ -1244,6 +1262,8 @@ Read-SalesforceAgentTrace [-SessionId] <String> [[-Format] <String>] [[-Dimensio
 
 Runs sf agent trace read. -Format picks how much you get: summary (the default), detail, or raw. With -Format detail, -Dimension narrows it to one kind of question. A turn is one utterance and response, counted from 1. It reads local files and needs no org.
 
+Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below one): the CLI refuses this command anywhere else.
+
 #### Parameters
 
 - `-SessionId` (String, required): ID of the preview session to read. Passed to sf as --session-id. Required.
@@ -1292,6 +1312,8 @@ Remove-SalesforceAgentTrace [[-Agent] <String>] [[-SessionId] <String>] [[-Older
 #### Description
 
 Runs sf agent trace delete for the traces that match -Agent, -SessionId and -OlderThan. At least one filter is needed, so a call cannot delete every trace by accident. This cannot be undone. Asks for confirmation and supports -WhatIf; -NoPrompt skips the question. psfdx confirms first, so it always passes --no-prompt and the CLI does not ask a second time. It only touches local files.
+
+Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below one): the CLI refuses this command anywhere else.
 
 #### Parameters
 
@@ -1344,6 +1366,8 @@ Send-SalesforceAgentPreviewMessage [-Utterance] <String> [[-SessionId] <String>]
 
 Runs sf agent preview send. This is a programmatic preview session: each step is its own command, so a script or another tool can drive the conversation. Give the session with -SessionId, or the agent with -ApiName or -AuthoringBundle if there is only one open session for it. The message is passed as one argument, so special characters need no escaping. On Windows the CLI's .cmd launcher cannot take a double quote or a line break in an argument, so leave those out there.
 
+Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below one): the CLI refuses this command anywhere else.
+
 #### Parameters
 
 - `-Utterance` (String, required): What to say to the agent. Passed to sf as --utterance. Required.
@@ -1393,6 +1417,8 @@ Start-SalesforceAgentPreview [[-ApiName] <String>] [[-AuthoringBundle] <String>]
 #### Description
 
 Runs sf agent preview start and returns the session, with the session ID that Send-SalesforceAgentPreviewMessage, Stop-SalesforceAgentPreview and Get-SalesforceAgentTrace* use. This is a programmatic preview session: each step is its own command, so a script or another tool can drive the conversation. Give -ApiName for a published agent or -AuthoringBundle for a local Agent Script agent. For a conversation you type yourself use Invoke-SalesforceAgentPreview.
+
+Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below one): the CLI refuses this command anywhere else.
 
 #### Parameters
 
@@ -1445,6 +1471,8 @@ Stop-SalesforceAgentPreview [[-SessionId] <String>] [-All] [[-ApiName] <String>]
 #### Description
 
 Runs sf agent preview end. Give the session with -SessionId, the agent with -ApiName or -AuthoringBundle, or -All to end every session. Asks for confirmation and supports -WhatIf; -NoPrompt skips the question. psfdx confirms first, so it always passes --no-prompt and the CLI does not ask a second time.
+
+Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below one): the CLI refuses this command anywhere else.
 
 #### Parameters
 
@@ -1857,7 +1885,7 @@ Get-SalesforceMcpAssets [-McpServerId] <String> [[-TargetOrg] <String>] [<Common
 
 #### Description
 
-Runs sf agent mcp asset list: the assets that are allowed in the catalog. Use Get-SalesforceMcpServerLiveAssets for what the server offers right now. This CLI command is a preview, so its flags and output can change in a later release. It only reads.
+Runs sf agent mcp asset list and returns one object per asset that is allowed in the catalog. Use Get-SalesforceMcpServerLiveAssets for what the server offers right now. This CLI command is a preview, so its flags and output can change in a later release. It only reads.
 
 #### Parameters
 
@@ -1951,7 +1979,7 @@ Get-SalesforceMcpServerLiveAssets [-McpServerId] <String> [[-TargetOrg] <String>
 
 #### Description
 
-Runs sf agent mcp fetch, which connects to the server and returns the tools, prompts and resources it advertises. Compare it with Get-SalesforceMcpAssets, then change the allowed set with Set-SalesforceMcpAssets. This CLI command is a preview, so its flags and output can change in a later release. It does not change the catalog.
+Runs sf agent mcp fetch, which connects to the server and returns one object per tool, prompt or resource it advertises. It works only for an external MCP server; the CLI refuses a standard (platform) one. Compare it with Get-SalesforceMcpAssets, then change the allowed set with Set-SalesforceMcpAssets. This CLI command is a preview, so its flags and output can change in a later release. It does not change the catalog.
 
 #### Parameters
 

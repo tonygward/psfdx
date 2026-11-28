@@ -374,6 +374,51 @@ Describe 'psfdx-agentforce full sf agent parity (issue 255)' {
             }
         }
 
+        Context 'list cmdlets return one object per item, not the wrapper the CLI puts around the list' {
+            BeforeEach {
+                Mock Invoke-Salesforce {
+                    $joined = $Arguments -join '|'
+                    if ($joined -eq 'plugins|--core|--json') { return '{"status":0,"result":[{"name":"@salesforce/plugin-agent"}]}' }
+                    if ($joined -like 'agent|adl|list|*') { return '{"status":0,"result":{"libraries":[{"libraryId":"1JD1","masterLabel":"Policies"},{"libraryId":"1JD2","masterLabel":"Knowledge"}],"totalSize":2}}' }
+                    if ($joined -like 'agent|adl|file|list|*') { return '{"status":0,"result":{"files":[{"fileId":"1Jc1","fileName":"a.pdf","status":"INDEXED"}],"totalSize":1,"currentPageUrl":"/files?offset=0"}}' }
+                    if ($joined -like 'agent|mcp|list|*') { return '{"status":0,"result":{"mcpServers":[{"id":"platform.sobject-all","label":"SObject All"},{"id":"ext.orders","label":"Orders"}]}}' }
+                    if ($joined -like 'agent|mcp|asset|list|*') { return '{"status":0,"result":{"assets":[{"id":"createSobjectRecord","kind":"MCP_TOOL"},{"id":"deleteSobjectRecord","kind":"MCP_TOOL"}]}}' }
+                    if ($joined -like 'agent|mcp|fetch|*') { return '{"status":0,"result":{"assets":[]}}' }
+                    throw "unexpected command $joined"
+                }
+            }
+
+            It 'Get-SalesforceAgentDataLibraries returns each library' {
+                $result = @(Get-SalesforceAgentDataLibraries -TargetOrg dev)
+                $result.Count | Should -Be 2
+                $result[0].libraryId | Should -Be '1JD1'
+                $result[1].masterLabel | Should -Be 'Knowledge'
+                $result[0].PSObject.Properties['libraries'] | Should -BeNullOrEmpty
+            }
+            It 'Get-SalesforceAgentDataLibraryFiles returns each file' {
+                $result = @(Get-SalesforceAgentDataLibraryFiles -LibraryId 1JD1)
+                $result.Count | Should -Be 1
+                $result[0].fileName | Should -Be 'a.pdf'
+            }
+            It 'Get-SalesforceMcpServers returns each server' {
+                $result = @(Get-SalesforceMcpServers)
+                $result.Count | Should -Be 2
+                @($result | Where-Object id -eq 'ext.orders').label | Should -Be 'Orders'
+            }
+            It 'Get-SalesforceMcpAssets returns each asset' {
+                $result = @(Get-SalesforceMcpAssets -McpServerId platform.sobject-all)
+                $result.Count | Should -Be 2
+                $result[1].id | Should -Be 'deleteSobjectRecord'
+            }
+            It 'Get-SalesforceMcpServerLiveAssets returns nothing for an empty list' {
+                @(Get-SalesforceMcpServerLiveAssets -McpServerId ext.orders).Count | Should -Be 0
+            }
+            It 'passes a result that is not wrapped through unchanged' {
+                @(Get-SalesforceAgentResultItems -Result ([pscustomobject]@{ id = 'x' }) -Property 'assets')[0].id | Should -Be 'x'
+                @(Get-SalesforceAgentResultItems -Result $null -Property 'assets').Count | Should -Be 0
+            }
+        }
+
         Context 'what the interactive cmdlets ask the CLI, and that they need a terminal' {
             It 'Invoke-SalesforceAgentPreview runs interactively, without --json' {
                 Invoke-SalesforceAgentPreview -ApiName Svc_Agent -ContextVariables @{ order = '1' } -ApexDebug -UseLiveActions -OutputDir out -TargetOrg dev

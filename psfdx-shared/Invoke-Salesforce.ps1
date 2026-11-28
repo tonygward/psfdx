@@ -468,6 +468,17 @@ function Invoke-Salesforce {
         if ($text) {
             try { $null = $text | ConvertFrom-Json -ErrorAction Stop; $isJson = $true } catch { $isJson = $false }
         }
+        if (-not $isJson -and $exitCode -eq 127) {
+            # The CLI exits with 127 and prints "<command> is not a sf command" to stderr (not captured here) when it
+            # does not know the command: usually the installed CLI or plugin is older than the command psfdx runs.
+            $commandWords = New-Object System.Collections.Generic.List[string]
+            foreach ($argument in $rawArguments) {
+                if ([string]::IsNullOrEmpty($argument) -or $argument.StartsWith('-')) { break }
+                $commandWords.Add($argument)
+            }
+            $commandName = 'sf ' + ($commandWords -join ' ')
+            throw "The installed Salesforce CLI does not have the command '$($commandName.Trim())' (exit code 127). It is probably older than this command: update it with Update-SalesforceCli (or 'sf update'), or install the plugin that provides the command, then try again."
+        }
         if (-not $isJson) {
             $detail = Get-SalesforceRedactedJson -Json $text
             if ($detail.Length -gt 500) { $detail = $detail.Substring(0, 500) + '...' }

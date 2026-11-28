@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- psfdx-agentforce: Breaking: `Get-SalesforceAgentDataLibraries`, `Get-SalesforceAgentDataLibraryFiles`, `Get-SalesforceMcpServers`, `Get-SalesforceMcpAssets` and `Get-SalesforceMcpServerLiveAssets` return one object per library, file, server or asset, as their help always said, instead of one object holding the list (`libraries`, `files`, `mcpServers` or `assets`). `Where-Object`, `Select-Object` and `.Count` now work on the result directly. A script that read `.libraries`, `.mcpServers` or a similar property needs to drop it. `Get-SalesforceAgentDataLibraryFiles` no longer returns the total and next-page link: page with `-Offset` and `-PageSize`.
+- psfdx-agentforce: the help of the preview, trace, authoring bundle and agent creation cmdlets says that they only run inside a Salesforce DX project, and `Get-SalesforceMcpServerLiveAssets` says that it only works for an external MCP server. The README no longer says that preview, authoring bundle and agent creation commands are not wrapped.
+- psfdx-shared: when the installed Salesforce CLI does not have a command a cmdlet runs (for example `Get-SalesforceDebugLogging` or `Get-SalesforceApexCompileStatus` with an older CLI), the error names the command and says to update the CLI with `Update-SalesforceCli`, instead of only "exited with code 127 and returned no JSON result".
+
 ## 0.8.70 - 2026-11-28
 
 - psfdx-logs: `Enable-SalesforceDebugLogging` supports `-WhatIf` and `-Confirm`, so you can see the trace flag it would create in the org without creating it.
