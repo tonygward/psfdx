@@ -387,6 +387,35 @@ Describe 'Scratch org deletion safety' {
             }
         }
 
+        Context 'Get-SalesforceScratchOrgs' {
+            It 'keeps expiry and Dev Hub details but never the access token' {
+                Mock Invoke-Salesforce { '{"status":0,"result":{"nonScratchOrgs":[],"scratchOrgs":[{"orgId":"00D1","username":"s@x.com","alias":"so1","lastUsed":"2026-11-27T10:00:00.000Z","accessToken":"00Dtok","expirationDate":"2026-12-04","isExpired":false,"devHubUsername":"hub@x.com","edition":"Developer","status":"Active","namespace":null}]}}' }
+                $row = @(Get-SalesforceScratchOrgs)[0]
+                $row.expirationDate | Should -Be '2026-12-04'
+                $row.isExpired | Should -BeFalse
+                $row.devHubUsername | Should -Be 'hub@x.com'
+                $row.edition | Should -Be 'Developer'
+                $row.PSObject.Properties.Match('namespace').Count | Should -Be 1 -Because 'a null the CLI reported is kept'
+                $row.PSObject.Properties.Match('accessToken').Count | Should -Be 0
+                Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'org|list|--all|--json' }
+            }
+
+            It 'returns the most recently used scratch org with -Last' {
+                Mock Invoke-Salesforce { '{"status":0,"result":{"scratchOrgs":[{"username":"old@x.com","lastUsed":"2026-11-01T00:00:00.000Z"},{"username":"new@x.com","lastUsed":"2026-11-27T00:00:00.000Z"}]}}' }
+                (Get-SalesforceScratchOrgs -Last).username | Should -Be 'new@x.com'
+            }
+
+            It 'returns nothing when there are no scratch orgs' {
+                Mock Invoke-Salesforce { '{"status":0,"result":{"nonScratchOrgs":[]}}' }
+                @(Get-SalesforceScratchOrgs).Count | Should -Be 0
+            }
+
+            It 'throws a CLI failure instead of returning nothing' {
+                Mock Invoke-Salesforce { '{"status":1,"message":"boom"}' }
+                { Get-SalesforceScratchOrgs } | Should -Throw -ExpectedMessage '*boom*'
+            }
+        }
+
         Context 'Remove-SalesforceScratchOrgs' {
             BeforeEach {
                 Mock Get-SalesforceScratchOrgs { @([pscustomobject]@{ username = 'a@x.com' }, [pscustomobject]@{ username = 'b@x.com' }) }

@@ -8,6 +8,16 @@
 - psfdx-metadata: New `Get-SalesforceFlows` lists flows with their active version number and API version, the latest version's status, and whether an unactivated draft is newer than the active version. `-ActiveOnly` keeps active flows.
 - psfdx-metadata: New `Get-SalesforceDeploySummary` turns a deployment or validation report into one flat object with the status, counts, failed components, failed tests and classes below 75% coverage. It summarises a failed deployment instead of throwing, and keeps the complete result in `Details`.
 
+## 0.8.66 - 2026-11-28
+
+- psfdx-metadata: `Describe-SalesforceFields` returns every property of each field (custom, nillable, referenceTo, relationshipName, calculated, picklistValues and more) instead of only name, label, type and byteLength. The default table looks the same, but `Export-Csv` now writes every column, so select the columns you want first.
+- psfdx-metadata: `Describe-SalesforceMetadataTypes -Detailed` returns each type's directory, suffix, folder and child types. A CLI failure now throws instead of returning an empty list.
+- psfdx, psfdx-org: `Get-SalesforceConnections` and `Get-SalesforceScratchOrgs` also return the non-secret details the CLI reports, such as a scratch org's expiry date, Dev Hub and edition, or an org's API version and whether it is a sandbox. Access tokens are still never returned. `Get-SalesforceScratchOrgs` now throws on a CLI failure instead of returning nothing.
+
+## 0.8.65 - 2026-11-28
+
+- psfdx-development: `Get-SalesforceCodeCoverage -Aggregate` returns each Apex class and trigger's combined coverage from `ApexCodeCoverageAggregate`, calculated from covered and uncovered lines rather than averaging test percentages, with its Id, type and namespace. `-Threshold 75` lists only those below 75%, and `-IncludeMissing` adds classes and triggers that have no coverage data. Classes with no executable lines have no percentage instead of 0%. Without `-Aggregate` the per-test output is unchanged.
+
 ## 0.8.64 - 2026-11-28
 
 - psfdx: `Get-SalesforceLimits` adds `Used` (max minus remaining) and `UsedPercent` (0 to 100, as a number) to every limit, and `-Threshold 80` returns only the limits that are at least 80% used. Unlimited or unknown limits get empty values instead of a guess. The original `name`, `max` and `remaining` values are unchanged.

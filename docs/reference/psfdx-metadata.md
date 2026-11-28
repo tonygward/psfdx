@@ -122,7 +122,7 @@ Describe-SalesforceFields [-ObjectName] <String> [[-TargetOrg] <String>] [-UseTo
 
 #### Description
 
-Describes the object with Describe-SalesforceObject and returns name, label, type and byteLength for each field, sorted by name.
+Describes the object with Describe-SalesforceObject and returns the complete describe of each field, sorted by name: every property the API returns, including custom, nillable, referenceTo, relationshipName, calculated, calculatedFormula, length, precision, scale, unique, externalId, picklistValues, createable and updateable. False, null and empty values are kept as the API sent them. A namespaced field keeps its prefix in name (ns__Field__c). The default table still shows name, label, type and byteLength; use Select-Object or Format-List * to see the rest. Earlier versions returned only those four properties, so Export-Csv now writes every property: select the columns you want first.
 
 #### Parameters
 
@@ -163,17 +163,18 @@ Lists the metadata types enabled in an org.
 #### Syntax
 
 ```powershell
-Describe-SalesforceMetadataTypes [[-TargetOrg] <String>] [[-OutputFile] <String>] [<CommonParameters>]
+Describe-SalesforceMetadataTypes [[-TargetOrg] <String>] [[-OutputFile] <String>] [-Detailed] [<CommonParameters>]
 ```
 
 #### Description
 
-Runs sf org list metadata-types and returns just the type names (the xmlName of each type), for example ApexClass. Returns an empty array when the org reports none.
+Runs sf org list metadata-types and returns the type names (the xmlName of each type), for example ApexClass. With -Detailed it returns the complete object for each type instead: xmlName, directoryName, suffix, inFolder, metaFile and childXmlNames. Returns an empty array when the org reports none. A CLI failure, such as a missing authorization, throws instead of returning an empty list.
 
 #### Parameters
 
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
-- `-OutputFile` (String): Path of a file for the CLI to write the full result to (the type names with their suffix, directory and whether they have folders). Passed to sf as --output-file. The folder it goes in must exist. The cmdlet still returns the type names.
+- `-OutputFile` (String): Path of a file for the CLI to write the full result to (the type names with their suffix, directory and whether they have folders). Passed to sf as --output-file. The folder it goes in must exist. The cmdlet still returns the type names, or the full objects with -Detailed.
+- `-Detailed` (switch): Optional switch. Return the complete object for each metadata type (xmlName, directoryName, suffix, inFolder, metaFile, childXmlNames) instead of only its name. Applied by psfdx; no CLI flag.
 
 #### Salesforce CLI
 

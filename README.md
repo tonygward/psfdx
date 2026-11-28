@@ -176,7 +176,7 @@ Included in the `psfdx` package.
 | `Disconnect-Salesforce` | Logout from Salesforce org (asks for confirmation, supports `-WhatIf`). `-ClientApp` logs out of one client app login. |
 | `Connect-SalesforceJwt` | JWT-based authentication. |
 | `Open-Salesforce` | Open org in a browser or get URL. `-Path` opens a page, `-SourceFile` opens a project file's component. |
-| `Get-SalesforceConnections` | List connected orgs (excluding scratch orgs). |
+| `Get-SalesforceConnections` | List connected orgs (excluding scratch orgs), with their non-secret details; access tokens are never returned. |
 | `Repair-SalesforceConnections` | Clean up stale connections. |
 
 ### Aliases
@@ -325,13 +325,13 @@ The three interactive cmdlets refuse to run in a session without a terminal, suc
 | :--- | :--- |
 | `Describe-SalesforceObjects` | List Objects for a target org; `-Category` all, standard or custom. |
 | `Describe-SalesforceObject` | Describe a specific Object (supports tooling API). |
-| `Describe-SalesforceFields` | List fields for an Object. |
+| `Describe-SalesforceFields` | List the fields of an object with their complete describe (custom, nillable, referenceTo, calculated and more); the default table shows name, label, type and byteLength. |
 | `Get-SalesforceFieldInventory` | A flat field inventory for one or more objects: API name, type, custom, nillable, lookup targets, formula and namespace. `-CustomOnly` keeps custom fields. |
 | `Get-SalesforceFlows` | Flows with their active version, its API version, the latest version's status and whether a newer draft exists. `-ActiveOnly` keeps active flows. |
 | `Compare-SalesforceFields` | Compare the fields of objects in two orgs: missing fields and changed type, length, requiredness, lookups, formulas and picklist values. Read-only. |
 | `Compare-SalesforcePermissions` | Compare the object and field permissions that named permission sets and profiles grant in two orgs. Read-only; not a user's effective access. |
 | `Compare-SalesforceMetadata` | Compare the components of chosen metadata types in two orgs; `-IncludeContent` also compares their normalised content. Read-only. |
-| `Describe-SalesforceMetadataTypes` | List available metadata types. `-OutputFile` also writes the CLI's full result to a file. |
+| `Describe-SalesforceMetadataTypes` | List available metadata types. `-Detailed` returns each type's directory, suffix, folder and child types. `-OutputFile` also writes the CLI's full result to a file. |
 | `Get-SalesforceMetadataComponents` | List the components of one metadata type in an org, with `-Folder` for folder types (`sf org list metadata`). |
 
 ### Utilities
@@ -514,7 +514,7 @@ Included in the `psfdx` package.
 | `Start-SalesforceApexTest` | Start an Apex test run without waiting and return its `TestRunId` (`sf apex run test`). |
 | `Get-SalesforceApexTestResult` | Get a run's structured results by `-TestRunId`: summary, per-test outcome and run time, optional coverage (`sf apex get test`). `-ResultFormat` junit, tap or human returns the CLI text instead. |
 | `Wait-SalesforceApexTest` | Poll a run until it finishes or `-TimeoutMinutes` pass. |
-| `Get-SalesforceCodeCoverage` | Compute coverage per class/test method. |
+| `Get-SalesforceCodeCoverage` | Coverage per class and test method; `-Aggregate` gives each class and trigger's combined coverage (name, Id, type, namespace, line counts, percentage), and `-Threshold` lists those below a percentage. |
 | `Test-SalesforceFlow` | Run Flow tests (`sf flow run test`). Asynchronous by default, returning a `TestRunId`; `-Synchronous` waits for results. Failed tests and a command that could not run are different errors. |
 | `Get-SalesforceFlowTestResult` | Get the results of a Flow test run by `-TestRunId` (`sf flow get test`). |
 | `Test-SalesforceLogic` | Run Flow and Apex tests together (`sf logic run test`, beta in the CLI), by class, test, suite or `-TestCategory`. |
@@ -594,7 +594,7 @@ Included in the `psfdx` package. It was `psfdx-sandbox` before; the sandbox cmdl
 
 | Cmdlet | Description |
 | :--- | :--- |
-| `Get-SalesforceScratchOrgs` | List scratch orgs. |
+| `Get-SalesforceScratchOrgs` | List scratch orgs with their expiry date, Dev Hub and edition; access tokens are never returned. |
 | `New-SalesforceScratchOrg` | Create scratch org. `-Async` returns before the org is ready. |
 | `Resume-SalesforceScratchOrg` | Resume a scratch org creation by `-JobId` (2SR...) or `-UseMostRecent`. Returns the org with `Completed`. Assign permission sets afterwards with `Grant-SalesforcePermissionSet`. |
 | `Remove-SalesforceScratchOrg` | Delete a scratch org (asks for confirmation, supports `-WhatIf`). |

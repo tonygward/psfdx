@@ -2816,7 +2816,8 @@ function Describe-SalesforceFields {
     Lists the fields of an object.
 
     .DESCRIPTION
-    Describes the object with Describe-SalesforceObject and returns name, label, type and byteLength for each field, sorted by name.
+    Describes the object with Describe-SalesforceObject and returns the complete describe of each field, sorted by name: every property the API returns, including custom, nillable, referenceTo, relationshipName, calculated, calculatedFormula, length, precision, scale, unique, externalId, picklistValues, createable and updateable. False, null and empty values are kept as the API sent them. A namespaced field keeps its prefix in name (ns__Field__c).
+    The default table still shows name, label, type and byteLength; use Select-Object or Format-List * to see the rest. Earlier versions returned only those four properties, so Export-Csv now writes every property: select the columns you want first.
 
     SALESFORCE CLI
         This cmdlet does not run an sf command.
@@ -2835,6 +2836,10 @@ function Describe-SalesforceFields {
     Describe-SalesforceFields -ObjectName Account -TargetOrg dev1
     The fields of Account.
 
+    .EXAMPLE
+    Describe-SalesforceFields -ObjectName Account -TargetOrg dev1 | Where-Object custom | Select-Object name, type, nillable, referenceTo, calculated
+    The custom fields of Account with their type, whether they can be empty, what a lookup points to, and whether they are formulas.
+
     .LINK
     https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md
 
@@ -2848,9 +2853,14 @@ function Describe-SalesforceFields {
         [Parameter(Mandatory = $false)][switch] $UseToolingApi
     )
     $result = Describe-SalesforceObject -Name $ObjectName -TargetOrg $TargetOrg -UseToolingApi:$UseToolingApi
-    $result = $result.fields
-    $result = $result | Select-Object name, label, type, byteLength | Sort-Object name
-    return $result
+    $fields = @($result.fields | Where-Object { $null -ne $_ } | Sort-Object name)
+    # Keep the complete field describe; only the default table view is narrowed to the four columns earlier versions returned.
+    $display = New-Object System.Management.Automation.PSPropertySet('DefaultDisplayPropertySet', [string[]]@('name', 'label', 'type', 'byteLength'))
+    $standardMembers = [System.Management.Automation.PSMemberInfo[]]@($display)
+    foreach ($field in $fields) {
+        $field | Add-Member -MemberType MemberSet -Name PSStandardMembers -Value $standardMembers -Force
+    }
+    return $fields
 }
 
 #endregion
@@ -3542,7 +3552,7 @@ function Describe-SalesforceMetadataTypes {
     Lists the metadata types enabled in an org.
 
     .DESCRIPTION
-    Runs sf org list metadata-types and returns just the type names (the xmlName of each type), for example ApexClass. Returns an empty array when the org reports none.
+    Runs sf org list metadata-types and returns the type names (the xmlName of each type), for example ApexClass. With -Detailed it returns the complete object for each type instead: xmlName, directoryName, suffix, inFolder, metaFile and childXmlNames. Returns an empty array when the org reports none. A CLI failure, such as a missing authorization, throws instead of returning an empty list.
 
     SALESFORCE CLI
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
@@ -3555,11 +3565,18 @@ function Describe-SalesforceMetadataTypes {
     Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 
     .PARAMETER OutputFile
-    Path of a file for the CLI to write the full result to (the type names with their suffix, directory and whether they have folders). Passed to sf as --output-file. The folder it goes in must exist. The cmdlet still returns the type names.
+    Path of a file for the CLI to write the full result to (the type names with their suffix, directory and whether they have folders). Passed to sf as --output-file. The folder it goes in must exist. The cmdlet still returns the type names, or the full objects with -Detailed.
+
+    .PARAMETER Detailed
+    Optional switch. Return the complete object for each metadata type (xmlName, directoryName, suffix, inFolder, metaFile, childXmlNames) instead of only its name. Applied by psfdx; no CLI flag.
 
     .EXAMPLE
     Describe-SalesforceMetadataTypes -TargetOrg dev1
     Every metadata type the org supports.
+
+    .EXAMPLE
+    Describe-SalesforceMetadataTypes -TargetOrg dev1 -Detailed | Where-Object inFolder | Select-Object xmlName, directoryName
+    The metadata types that live in folders, such as Report and EmailTemplate.
 
     .LINK
     https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html
@@ -3576,7 +3593,8 @@ function Describe-SalesforceMetadataTypes {
     [CmdletBinding()]
     Param(
         [Parameter(Mandatory = $false)][string] $TargetOrg,
-        [Parameter(Mandatory = $false)][string] $OutputFile
+        [Parameter(Mandatory = $false)][string] $OutputFile,
+        [Parameter(Mandatory = $false)][switch] $Detailed
     )
     $arguments = @('org', 'list', 'metadata-types')
     if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) {
@@ -3590,11 +3608,13 @@ function Describe-SalesforceMetadataTypes {
     $arguments += '--json'
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
     $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
-    $result = $result | ConvertFrom-Json
-    $metadataObjects = $result.result.metadataObjects
+    $details = Show-SalesforceResult -Result $result
+    $metadataObjects = $null
+    if (($null -ne $details) -and ($null -ne $details.PSObject.Properties['metadataObjects'])) { $metadataObjects = $details.metadataObjects }
     if (-not $metadataObjects) {
         return @()
     }
+    if ($Detailed) { return @($metadataObjects | Where-Object { $null -ne $_ }) }
     return $metadataObjects |
         ForEach-Object { $_.xmlName } |
         Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
