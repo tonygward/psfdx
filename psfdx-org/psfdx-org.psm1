@@ -751,7 +751,7 @@ function Get-SalesforceScratchOrgs {
     Lists the scratch orgs this computer knows about.
 
     .DESCRIPTION
-    Runs sf org list --all and returns the scratch orgs (orgId, instanceUrl, username, connectedStatus, isDevHub, lastUsed, alias). With -Last only the most recently used one is returned.
+    Runs sf org list --all and returns the scratch orgs. Every object has orgId, instanceUrl, username, connectedStatus, isDevHub, lastUsed and alias, plus any of these the CLI reports: expirationDate, isExpired, createdDate, createdBy, devHubUsername, devHubId, edition, status, orgName, namespace, signupUsername, aliases, instanceApiVersion, isDefaultUsername and similar non-secret details. Only these named properties are copied, so the access token in the CLI result is never returned. A CLI failure throws instead of returning nothing. With -Last only the most recently used one is returned.
 
     SALESFORCE CLI
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
@@ -796,9 +796,12 @@ function Get-SalesforceScratchOrgs {
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
     $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
 
-    $result = $result | ConvertFrom-Json
-    $result = $result.result.scratchOrgs
-    $result = $result | Select-Object orgId, instanceUrl, username, connectedStatus, isDevHub, lastUsed, alias
+    $details = Show-SalesforceResult -Result $result
+    $result = @()
+    if (($null -ne $details) -and ($null -ne $details.PSObject.Properties['scratchOrgs'])) {
+        # Only named non-secret fields are copied (an allowlist in psfdx-shared), so tokens are never passed on.
+        $result = @($details.scratchOrgs | Select-SalesforceOrgListProperty)
+    }
     if ($Last) {
         $result = $result | Sort-Object lastUsed -Descending | Select-Object -First 1
     }

@@ -393,7 +393,7 @@ Get-SalesforceScratchOrgs [-SkipConnectionStatus] [-Last] [<CommonParameters>]
 
 #### Description
 
-Runs sf org list --all and returns the scratch orgs (orgId, instanceUrl, username, connectedStatus, isDevHub, lastUsed, alias). With -Last only the most recently used one is returned.
+Runs sf org list --all and returns the scratch orgs. Every object has orgId, instanceUrl, username, connectedStatus, isDevHub, lastUsed and alias, plus any of these the CLI reports: expirationDate, isExpired, createdDate, createdBy, devHubUsername, devHubId, edition, status, orgName, namespace, signupUsername, aliases, instanceApiVersion, isDefaultUsername and similar non-secret details. Only these named properties are copied, so the access token in the CLI result is never returned. A CLI failure throws instead of returning nothing. With -Last only the most recently used one is returned.
 
 #### Parameters
 

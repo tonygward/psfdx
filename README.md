@@ -176,7 +176,7 @@ Included in the `psfdx` package.
 | `Disconnect-Salesforce` | Logout from Salesforce org (asks for confirmation, supports `-WhatIf`). `-ClientApp` logs out of one client app login. |
 | `Connect-SalesforceJwt` | JWT-based authentication. |
 | `Open-Salesforce` | Open org in a browser or get URL. `-Path` opens a page, `-SourceFile` opens a project file's component. |
-| `Get-SalesforceConnections` | List connected orgs (excluding scratch orgs). |
+| `Get-SalesforceConnections` | List connected orgs (excluding scratch orgs), with their non-secret details; access tokens are never returned. |
 | `Repair-SalesforceConnections` | Clean up stale connections. |
 
 ### Aliases
@@ -324,8 +324,8 @@ The three interactive cmdlets refuse to run in a session without a terminal, suc
 | :--- | :--- |
 | `Describe-SalesforceObjects` | List Objects for a target org; `-Category` all, standard or custom. |
 | `Describe-SalesforceObject` | Describe a specific Object (supports tooling API). |
-| `Describe-SalesforceFields` | List fields for an Object. |
-| `Describe-SalesforceMetadataTypes` | List available metadata types. `-OutputFile` also writes the CLI's full result to a file. |
+| `Describe-SalesforceFields` | List the fields of an object with their complete describe (custom, nillable, referenceTo, calculated and more); the default table shows name, label, type and byteLength. |
+| `Describe-SalesforceMetadataTypes` | List available metadata types. `-Detailed` returns each type's directory, suffix, folder and child types. `-OutputFile` also writes the CLI's full result to a file. |
 | `Get-SalesforceMetadataComponents` | List the components of one metadata type in an org, with `-Folder` for folder types (`sf org list metadata`). |
 
 ### Utilities
@@ -588,7 +588,7 @@ Included in the `psfdx` package. It was `psfdx-sandbox` before; the sandbox cmdl
 
 | Cmdlet | Description |
 | :--- | :--- |
-| `Get-SalesforceScratchOrgs` | List scratch orgs. |
+| `Get-SalesforceScratchOrgs` | List scratch orgs with their expiry date, Dev Hub and edition; access tokens are never returned. |
 | `New-SalesforceScratchOrg` | Create scratch org. `-Async` returns before the org is ready. |
 | `Resume-SalesforceScratchOrg` | Resume a scratch org creation by `-JobId` (2SR...) or `-UseMostRecent`. Returns the org with `Completed`. Assign permission sets afterwards with `Grant-SalesforcePermissionSet`. |
 | `Remove-SalesforceScratchOrg` | Delete a scratch org (asks for confirmation, supports `-WhatIf`). |

@@ -518,7 +518,7 @@ Get-SalesforceConnections [-ShowVerboseDetails] [<CommonParameters>]
 
 #### Description
 
-Runs sf org list and returns one object per org (orgId, instanceUrl, username, connectedStatus, isDevHub, lastUsed, alias). Scratch orgs are not included here; use Get-SalesforceScratchOrgs for those.
+Runs sf org list and returns one object per org. Every object has orgId, instanceUrl, username, connectedStatus, isDevHub, lastUsed and alias (empty when the CLI leaves one out), plus any of these the CLI reports: aliases, orgName, namespacePrefix, instanceApiVersion, isDefaultUsername, isDefaultDevHubUsername, defaultMarker, isSandbox, isScratch, loginUrl, oauthMethod, tracksSource and similar non-secret details. Only these named properties are copied, so the access token and other credentials in the CLI result are never returned. Scratch orgs are not included here; use Get-SalesforceScratchOrgs for those.
 
 #### Parameters
 
