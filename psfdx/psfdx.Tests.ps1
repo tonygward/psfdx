@@ -259,6 +259,59 @@ Describe 'Get-SalesforceLimits' {
             Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'org|list|limits|--target-org|me|--json' }
             $r[0].name | Should -Be 'DailyApiRequests'
         }
+
+        It 'keeps the CLI values and adds Used and UsedPercent as numbers' {
+            Mock Invoke-Salesforce { '{"status":0,"result":[{"name":"DailyApiRequests","max":15000,"remaining":2999},{"name":"DataStorageMB","max":3,"remaining":2}]}' }
+            $r = @(Get-SalesforceLimits -TargetOrg me)
+            $r.Count | Should -Be 2
+            $r[0].name | Should -Be 'DailyApiRequests'
+            $r[0].max | Should -Be 15000
+            $r[0].remaining | Should -Be 2999
+            $r[0].Used | Should -Be 12001
+            $r[0].UsedPercent | Should -Be 80.01
+            $r[0].UsedPercent | Should -BeOfType [decimal]
+            $r[1].UsedPercent | Should -Be 33.33 -Because 'percentages are rounded to two decimal places'
+        }
+
+        It 'leaves Used and UsedPercent empty when max is zero, missing or not a number, rather than guessing' {
+            Mock Invoke-Salesforce { '{"status":0,"result":[{"name":"Zero","max":0,"remaining":0},{"name":"NoMax","remaining":5},{"name":"Text","max":"n/a","remaining":1},{"name":"NoRemaining","max":10}]}' }
+            $r = @(Get-SalesforceLimits)
+            $r.Count | Should -Be 4
+            foreach ($limit in $r) {
+                $limit.Used | Should -BeNullOrEmpty -Because $limit.name
+                $limit.UsedPercent | Should -BeNullOrEmpty -Because $limit.name
+            }
+        }
+
+        It 'returns only limits at or above -Threshold, inclusive, and drops unknown utilisation' {
+            Mock Invoke-Salesforce { '{"status":0,"result":[{"name":"Exactly80","max":100,"remaining":20},{"name":"Below","max":100,"remaining":21},{"name":"Full","max":10,"remaining":0},{"name":"Unknown","max":0,"remaining":0}]}' }
+            $r = @(Get-SalesforceLimits -Threshold 80)
+            ($r.name -join ',') | Should -Be 'Exactly80,Full'
+            @(Get-SalesforceLimits -Threshold 0).name | Should -Not -Contain 'Unknown'
+            @(Get-SalesforceLimits -Threshold 0).Count | Should -Be 3
+        }
+
+        It 'parses numeric strings with the invariant culture' {
+            Mock Invoke-Salesforce { '{"status":0,"result":[{"name":"Str","max":"200","remaining":"50"}]}' }
+            $r = @(Get-SalesforceLimits)
+            $r[0].Used | Should -Be 150
+            $r[0].UsedPercent | Should -Be 75
+        }
+
+        It 'rejects a threshold outside 0 to 100 before running sf' {
+            Mock Invoke-Salesforce { '{"status":0,"result":[]}' }
+            { Get-SalesforceLimits -Threshold 101 } | Should -Throw
+            { Get-SalesforceLimits -Threshold -1 } | Should -Throw
+            Assert-MockCalled Invoke-Salesforce -Times 0
+        }
+
+        It 'still lets Get-SalesforceDataStorage add InUse and Usage' {
+            Mock Invoke-Salesforce { '{"status":0,"result":[{"name":"DataStorageMB","max":200,"remaining":50}]}' }
+            $r = Get-SalesforceDataStorage -TargetOrg me
+            $r.InUse | Should -Be 150
+            $r.Used | Should -Be 150
+            $r.Usage | Should -Not -BeNullOrEmpty
+        }
     }
 }
 

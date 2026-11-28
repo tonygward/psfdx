@@ -191,7 +191,7 @@ Included in the `psfdx` package.
 
 | Cmdlet | Description |
 | :--- | :--- |
-| `Get-SalesforceLimits` | Retrieve org limits (API, storage, etc.). |
+| `Get-SalesforceLimits` | Retrieve org limits (API, storage, etc.) with `Used` and `UsedPercent`; `-Threshold` returns only limits at or above a utilisation percentage. |
 | `Get-SalesforceDataStorage` | Calculate data storage usage and percent. |
 | `Get-SalesforceApiUsage` | Calculate API usage percent. |
 
