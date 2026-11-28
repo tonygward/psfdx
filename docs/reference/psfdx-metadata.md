@@ -2,7 +2,7 @@
 
 Generated from the commands' own help by `site/Update-ModuleReference.ps1`: do not edit it by hand. The same reference is on the website: <https://psfdx.com/modules/psfdx-metadata/>. It is part of the `psfdx` package; see the [installation guide](https://github.com/tonygward/psfdx/blob/main/docs/install.md).
 
-39 commands. Every command also takes the common parameters, such as `-Verbose`.
+42 commands. Every command also takes the common parameters, such as `-Verbose`.
 
 ## Commands
 
@@ -10,7 +10,9 @@ Generated from the commands' own help by `site/Update-ModuleReference.ps1`: do n
 
 **Source and tracking**: [ConvertTo-SalesforceMdapiFormat](#convertto-salesforcemdapiformat), [ConvertTo-SalesforceSourceFormat](#convertto-salesforcesourceformat), [Enable-SalesforceSourceBehavior](#enable-salesforcesourcebehavior), [Get-SalesforceIgnoredFiles](#get-salesforceignoredfiles), [Remove-SalesforceSource](#remove-salesforcesource), [Remove-SalesforceSourceTracking](#remove-salesforcesourcetracking), [Reset-SalesforceSourceTracking](#reset-salesforcesourcetracking)
 
-**Deployments**: [Deploy-SalesforceComponent](#deploy-salesforcecomponent), [Deploy-SalesforceMetadata](#deploy-salesforcemetadata), [Get-SalesforceDeployPreview](#get-salesforcedeploypreview), [Get-SalesforceDeployStatus](#get-salesforcedeploystatus), [Resume-SalesforceDeploy](#resume-salesforcedeploy), [Start-SalesforceQuickDeploy](#start-salesforcequickdeploy), [Stop-SalesforceDeploy](#stop-salesforcedeploy), [Test-SalesforceDeploy](#test-salesforcedeploy)
+**Deployments**: [Deploy-SalesforceComponent](#deploy-salesforcecomponent), [Deploy-SalesforceMetadata](#deploy-salesforcemetadata), [Get-SalesforceDeployPreview](#get-salesforcedeploypreview), [Get-SalesforceDeployStatus](#get-salesforcedeploystatus), [Get-SalesforceDeploySummary](#get-salesforcedeploysummary), [Resume-SalesforceDeploy](#resume-salesforcedeploy), [Start-SalesforceQuickDeploy](#start-salesforcequickdeploy), [Stop-SalesforceDeploy](#stop-salesforcedeploy), [Test-SalesforceDeploy](#test-salesforcedeploy)
+
+**Other commands**: [Get-SalesforceFieldInventory](#get-salesforcefieldinventory), [Get-SalesforceFlows](#get-salesforceflows)
 
 **Retrieval**: [Get-SalesforceRetrievePreview](#get-salesforceretrievepreview), [Retrieve-SalesforceComponent](#retrieve-salesforcecomponent), [Retrieve-SalesforceField](#retrieve-salesforcefield), [Retrieve-SalesforceMetadata](#retrieve-salesforcemetadata), [Retrieve-SalesforceOrg](#retrieve-salesforceorg), [Retrieve-SalesforcePackage](#retrieve-salesforcepackage), [Retrieve-SalesforceValidationRule](#retrieve-salesforcevalidationrule)
 
@@ -928,6 +930,57 @@ Status of the last deployment.
 - <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
 - <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
 
+### Get-SalesforceDeploySummary
+
+#### Synopsis
+
+Summarises a deployment or validation in one flat object: status, counts, component failures, test failures and coverage gaps.
+
+#### Syntax
+
+```powershell
+Get-SalesforceDeploySummary [-JobId <String>] [-UseMostRecent] [-Wait <Int32>] [-TargetOrg <String>] [<CommonParameters>]
+Get-SalesforceDeploySummary -InputObject <PSObject> [<CommonParameters>]
+```
+
+#### Description
+
+Runs sf project deploy report for a job ID, or the most recent job with -UseMostRecent, and returns one flat object: JobId, Status, Success, IsComplete, CheckOnly, TestLevel, RunTestsEnabled, StartDate, CompletedDate, ComponentsDeployed, ComponentErrors, ComponentsTotal, TestsCompleted, TestErrors, TestsTotal, ComponentFailures, TestFailures, CoverageWarnings, LowCoverage, ErrorMessage and Details. A failed deployment is summarised, not thrown: the CLI reports it with a non-zero status, and this cmdlet reads the deployment result from that report. It throws only when the report has no deployment result, for example when the job ID is unknown or the org is not authorized. ComponentFailures has ComponentType, FullName, FileName, LineNumber, ColumnNumber, ProblemType and Problem for each failed component. TestFailures has ClassName, MethodName, Message and StackTrace for each failed test. CoverageWarnings has Name and Message for each coverage warning the org reported. LowCoverage lists the classes and triggers in the test result's coverage below 75 percent, with Name, Type, LinesCovered, LinesNotCovered and CoveragePercent. IsComplete is false while the job is still queued or running; the counts are then the ones reported so far. TestLevel is filled only when the report includes one; the deployment result usually does not, so it is often $null (RunTestsEnabled says whether tests ran). Details is the CLI's complete deployment result, unchanged. You can also pipe in a result you already have, such as the output of Get-SalesforceDeployStatus; then no command runs.
+
+#### Parameters
+
+- `-JobId` (String): ID of the deployment or validation job (0Af...). Give this or -UseMostRecent. Passed to sf as --job-id.
+- `-UseMostRecent` (switch): Optional switch. Summarise the most recent deployment instead of a given job. Adds --use-most-recent.
+- `-Wait` (Int32): Optional. Minutes for the CLI to wait for the job to finish before reporting. Passed to sf as --wait.
+- `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+- `-InputObject` (PSObject, required): A deployment result you already have (from the pipeline). When given, no command runs. Not a CLI flag.
+
+#### Salesforce CLI
+
+- `sf project deploy report`
+
+#### Examples
+
+```powershell
+PS> Get-SalesforceDeploySummary -JobId 0Af000000000001AAA -TargetOrg prod
+```
+
+The status, failures and coverage gaps of one deployment.
+
+#### Remarks
+
+- To see the examples, type: "Get-Help Get-SalesforceDeploySummary -Examples"
+- For more information, type: "Get-Help Get-SalesforceDeploySummary -Detailed"
+- For technical information, type: "Get-Help Get-SalesforceDeploySummary -Full"
+- For online help, type: "Get-Help Get-SalesforceDeploySummary -Online"
+
+#### Related Links
+
+- <https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html>
+- <https://github.com/salesforcecli/plugin-deploy-retrieve>
+- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
+- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
+
 ### Resume-SalesforceDeploy
 
 #### Synopsis
@@ -1148,6 +1201,101 @@ Validate against production with all local tests.
 
 - <https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html>
 - <https://github.com/salesforcecli/plugin-deploy-retrieve>
+- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
+- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
+
+## Other commands
+
+### Get-SalesforceFieldInventory
+
+#### Synopsis
+
+Lists the fields of one or more objects as a flat inventory: API name, type, custom, nillable, lookup target, formula and namespace.
+
+#### Syntax
+
+```powershell
+Get-SalesforceFieldInventory [-ObjectName] <String[]> [-CustomOnly] [[-TargetOrg] <String>] [<CommonParameters>]
+```
+
+#### Description
+
+Describes each object with Describe-SalesforceObject and returns one flat object per field, sorted by object and field name, with ObjectName, Name, Label, Type, Length, Precision, Scale, Custom, Nillable, ReferenceTo, RelationshipName, Calculated, Formula, NamespacePrefix, Unique, ExternalId, Createable, Updateable and DefaultedOnCreate. Every value is copied from the field describe. A property the describe does not include is $null, never a guess. ReferenceTo is always an array (empty for a field that is not a lookup). NamespacePrefix is read from the API name: a name such as acme__Score__c has the prefix acme, because a field's own name cannot contain a double underscore; standard fields and local custom fields have none. -CustomOnly keeps only custom fields. Use Describe-SalesforceFields when you need every property of the describe.
+
+#### Parameters
+
+- `-ObjectName` (String[], required): API names of the objects, for example Account or Invoice__c. Required. Each object is described once.
+- `-CustomOnly` (switch): Optional switch. Return only custom fields (custom is true).
+- `-TargetOrg` (String): Username or alias of the org. If omitted, the Salesforce CLI uses the default target org.
+
+#### Salesforce CLI
+
+No direct Salesforce CLI command.
+
+#### Examples
+
+```powershell
+PS> Get-SalesforceFieldInventory -ObjectName Account -CustomOnly -TargetOrg dev1 | Format-Table Name, Type, Nillable, ReferenceTo, Calculated
+```
+
+The custom fields of Account.
+
+#### Remarks
+
+- To see the examples, type: "Get-Help Get-SalesforceFieldInventory -Examples"
+- For more information, type: "Get-Help Get-SalesforceFieldInventory -Detailed"
+- For technical information, type: "Get-Help Get-SalesforceFieldInventory -Full"
+- For online help, type: "Get-Help Get-SalesforceFieldInventory -Online"
+
+#### Related Links
+
+- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
+- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
+
+### Get-SalesforceFlows
+
+#### Synopsis
+
+Lists the flows in an org with their active version, API version and whether a newer draft exists.
+
+#### Syntax
+
+```powershell
+Get-SalesforceFlows [-ActiveOnly] [[-Name] <String>] [[-TargetOrg] <String>] [<CommonParameters>]
+```
+
+#### Description
+
+Queries the Tooling API objects FlowDefinition and Flow (the flow versions) and returns one object per flow definition: Name (the API name), Label, NamespacePrefix, ProcessType, IsActive, ActiveVersionNumber, ActiveVersionApiVersion, LatestVersionNumber, LatestVersionStatus, HasNewerDraft, DefinitionId, ActiveVersionId, LatestVersionId and VersionDataComplete. IsActive is true when the definition has an active version. An inactive flow has no ActiveVersionNumber or ActiveVersionApiVersion ($null, not 0). LatestVersionStatus is the status of the newest version as Salesforce reports it (Active, Draft, InvalidDraft or Obsolete). HasNewerDraft is true when the newest version is a draft that is not the active one. ProcessType (Flow, AutoLaunchedFlow, Workflow for record-triggered and process flows, and so on) comes from the active version, or from the latest version of an inactive flow. VersionDataComplete is false when a version the definition points to was not returned by the query; the values that would come from it are then $null. -ActiveOnly keeps only active flows. -Name keeps one flow by API name (ignoring case).
+
+#### Parameters
+
+- `-ActiveOnly` (switch): Optional switch. Return only flows that have an active version.
+- `-Name` (String): Optional. The API name (DeveloperName) of one flow. The filter runs in PowerShell, after the query, and ignores case.
+- `-TargetOrg` (String): Username or alias of the org. If omitted, the Salesforce CLI uses the default target org. Passed to sf as --target-org.
+
+#### Salesforce CLI
+
+- `sf data query`
+
+#### Examples
+
+```powershell
+PS> Get-SalesforceFlows -ActiveOnly -TargetOrg dev1 | Format-Table Name, ProcessType, ActiveVersionNumber, ActiveVersionApiVersion
+```
+
+The active flows, their active version and its API version.
+
+#### Remarks
+
+- To see the examples, type: "Get-Help Get-SalesforceFlows -Examples"
+- For more information, type: "Get-Help Get-SalesforceFlows -Detailed"
+- For technical information, type: "Get-Help Get-SalesforceFlows -Full"
+- For online help, type: "Get-Help Get-SalesforceFlows -Online"
+
+#### Related Links
+
+- <https://developer.salesforce.com/docs/atlas.en-us.api_tooling.meta/api_tooling/tooling_api_objects_flowdefinition.htm>
 - <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
 - <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
 

@@ -273,6 +273,7 @@ Included in the `psfdx` package.
 | `Test-SalesforceDeploy` | Validate a deployment without saving it (check-only); use `-Manifest`, `-SourceDir` or `-InputDir` (a Metadata API directory or `.zip`); returns a job ID for quick deploy. Tests always run (`NoTests` is not allowed); `-Metadata` validates named components, and the destructive-changes and `-CoverageFormatters`/`-Junit`/`-ResultsDir` options match `Deploy-SalesforceMetadata`; `-TestLevel` is `SpecificTests`, `ReferencedTests`, `TestsInFolder`, `TestsInOrg` (default), `TestsInOrgAndPackages` or `RelevantTests`. |
 | `Start-SalesforceQuickDeploy` | Quick deploy a validated deployment by `-JobId` or `-UseMostRecent` (asks for confirmation). |
 | `Get-SalesforceDeployStatus` | Report the status of a deployment by `-JobId` or `-UseMostRecent`. |
+| `Get-SalesforceDeploySummary` | One flat summary of a deployment or validation: status, counts, component failures, test failures and coverage gaps. Summarises failed jobs instead of throwing. |
 | `Resume-SalesforceDeploy` | Resume watching a deployment that is still running, by `-JobId` or `-UseMostRecent`. The org comes from the cached deployment, so there is no `-TargetOrg`. |
 | `Get-SalesforceDeployPreview` | Read-only preview of what a deploy would send, with conflicts, deletes and ignored files, from `sf project deploy preview`. Needs a source-tracked org. Narrow with `-SourceDir`, `-Manifest` or `-Metadata`. |
 | `Get-SalesforceRetrievePreview` | Read-only preview of what a retrieve would bring down and any conflicts, from `sf project retrieve preview`. Needs a source-tracked org. |
@@ -325,6 +326,8 @@ The three interactive cmdlets refuse to run in a session without a terminal, suc
 | `Describe-SalesforceObjects` | List Objects for a target org; `-Category` all, standard or custom. |
 | `Describe-SalesforceObject` | Describe a specific Object (supports tooling API). |
 | `Describe-SalesforceFields` | List fields for an Object. |
+| `Get-SalesforceFieldInventory` | A flat field inventory for one or more objects: API name, type, custom, nillable, lookup targets, formula and namespace. `-CustomOnly` keeps custom fields. |
+| `Get-SalesforceFlows` | Flows with their active version, its API version, the latest version's status and whether a newer draft exists. `-ActiveOnly` keeps active flows. |
 | `Describe-SalesforceMetadataTypes` | List available metadata types. `-OutputFile` also writes the CLI's full result to a file. |
 | `Get-SalesforceMetadataComponents` | List the components of one metadata type in an org, with `-Folder` for folder types (`sf org list metadata`). |
 
