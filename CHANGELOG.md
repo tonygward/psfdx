@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- psfdx-development: `Get-SalesforceCodeCoverage -Aggregate` returns each Apex class and trigger's combined coverage from `ApexCodeCoverageAggregate`, calculated from covered and uncovered lines rather than averaging test percentages, with its Id, type and namespace. `-Threshold 75` lists only those below 75%, and `-IncludeMissing` adds classes and triggers that have no coverage data. Classes with no executable lines have no percentage instead of 0%. Without `-Aggregate` the per-test output is unchanged.
+
 ## 0.8.63 - 2026-11-28
 
 - psfdx: Salesforce commands check for Salesforce CLI v2 or newer on first use. Set `PSFDX_CLI_INSTALL` to `Prompt` or `Install` to opt in to installing a missing CLI with npm.
