@@ -434,6 +434,11 @@ public static class FakeSf {
             { Invoke-Salesforce -FilePath $script:fake -Arguments @('--json', '--fake-exit=1') } | Should -Throw -ExpectedMessage '*returned no JSON result*'
         }
 
+        It 'in JSON mode exit code 127 (a command the CLI does not have) names the command and says to update the CLI' {
+            { Invoke-Salesforce -FilePath $script:fake -Arguments @('apex', 'trace', 'list', '--target-org', 'dev', '--json', '--fake-exit=127') } |
+                Should -Throw -ExpectedMessage "*does not have the command 'sf apex trace list' (exit code 127)*Update-SalesforceCli*"
+        }
+
         It 'does not execute injected commands' {
             $marker = Join-Path $TestDrive 'pwned.txt'
             $payload = "x; New-Item -ItemType File -Path '$marker'; `$(New-Item -ItemType File -Path '$marker')"

@@ -606,7 +606,7 @@ Included in the `psfdx` package. It was `psfdx-sandbox` before; the sandbox cmdl
 
 Included in the `psfdx` package.
 
-Needs the Salesforce CLI agent plugin (`@salesforce/plugin-agent`, bundled with recent CLI versions; otherwise `sf plugins install @salesforce/plugin-agent`). Each cmdlet stops with install guidance if it is missing. Beta and developer-preview commands (authoring bundles, preview, agent creation) are not wrapped. See [docs/agentforce-parity.md](docs/agentforce-parity.md).
+Needs the Salesforce CLI agent plugin (`@salesforce/plugin-agent`, bundled with recent CLI versions; otherwise `sf plugins install @salesforce/plugin-agent`). Each cmdlet stops with install guidance if it is missing. Commands the CLI marks beta or preview (authoring bundles, agent preview, agent creation, the MCP server commands) are wrapped too, and their help says so: their flags and output can change in a later CLI release. The preview, trace, authoring bundle and agent creation commands only run inside a Salesforce DX project. The list cmdlets (`Get-SalesforceAgentDataLibraries`, `Get-SalesforceAgentDataLibraryFiles`, `Get-SalesforceMcpServers`, `Get-SalesforceMcpAssets`, `Get-SalesforceMcpServerLiveAssets`) return one object per item. See [docs/agentforce-parity.md](docs/agentforce-parity.md).
 
 | Cmdlet | Description |
 | :--- | :--- |
