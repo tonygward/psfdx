@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.68 - 2026-11-28
+
 - psfdx-metadata: New `Get-SalesforceFieldInventory` lists the fields of one or more objects as flat rows (API name, type, custom, nillable, lookup targets, formula, namespace), with `-CustomOnly`.
 - psfdx-metadata: New `Get-SalesforceFlows` lists flows with their active version number and API version, the latest version's status, and whether an unactivated draft is newer than the active version. `-ActiveOnly` keeps active flows.
 - psfdx-metadata: New `Get-SalesforceDeploySummary` turns a deployment or validation report into one flat object with the status, counts, failed components, failed tests and classes below 75% coverage. It summarises a failed deployment instead of throwing, and keeps the complete result in `Details`.
