@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.64 - 2026-11-28
+
 - psfdx: `Get-SalesforceLimits` adds `Used` (max minus remaining) and `UsedPercent` (0 to 100, as a number) to every limit, and `-Threshold 80` returns only the limits that are at least 80% used. Unlimited or unknown limits get empty values instead of a guess. The original `name`, `max` and `remaining` values are unchanged.
 
 ## 0.8.63 - 2026-11-28
