@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.70 - 2026-11-28
+
 - psfdx-logs: `Enable-SalesforceDebugLogging` supports `-WhatIf` and `-Confirm`, so you can see the trace flag it would create in the org without creating it.
 - psfdx-development: `Set-SalesforceTargetOrg`, `Remove-SalesforceTargetOrg`, `Set-SalesforceTargetDevHub`, `Remove-SalesforceTargetDevHub`, `Install-SalesforceJest` and `Install-SalesforceLwcDevServer` support `-WhatIf` and `-Confirm`. Nothing changes when you run them without these switches.
 
