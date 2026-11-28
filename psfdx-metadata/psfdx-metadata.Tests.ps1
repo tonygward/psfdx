@@ -1601,6 +1601,11 @@ Describe 'Compare-SalesforceFields' {
             Assert-MockCalled Get-SalesforceFieldInventory -Times 1 -ParameterFilter { $ObjectName -eq 'Invoice__c' -and $TargetOrg -eq 'prod' }
         }
 
+        It 'does not confuse one picklist value containing a comma with two values' {
+            ConvertTo-SalesforceComparableValue -Value @('A, B') | Should -Not -Be (ConvertTo-SalesforceComparableValue -Value @('A', 'B'))
+            ConvertTo-SalesforceComparableValue -Value @('B', 'A') | Should -Be (ConvertTo-SalesforceComparableValue -Value @('A', 'B'))
+        }
+
         It 'matches field names ignoring case and picklist values as a set' {
             @(Compare-SalesforceFields -SourceOrg uat -TargetOrg prod -ObjectName Invoice__c | Where-Object { $_.FieldName -like 'status*' }).Count | Should -Be 0
         }
@@ -1691,7 +1696,10 @@ Describe 'Compare-SalesforceMetadata' {
         }
 
         It 'flags a type an org cannot list instead of skipping it' {
-            $row = @(Compare-SalesforceMetadata -SourceOrg uat -TargetOrg prod -MetadataType Report)[0]
+            $rows = @(Compare-SalesforceMetadata -SourceOrg uat -TargetOrg prod -MetadataType Report)
+            $rows.Count | Should -Be 2 -Because 'each org that cannot list the type gets a row'
+            $row = $rows[0]
+            $rows[1].TargetValue | Should -Be 'prod'
             $row.Difference | Should -Be 'Unsupported'
             $row.Detail | Should -BeLike '*requires a folder*'
             $row.SourceValue | Should -Be 'uat'
@@ -1726,6 +1734,42 @@ Describe 'Compare-SalesforceMetadata' {
             $rows[0].SourceValue | Should -Not -Be $rows[0].TargetValue
             Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments[0..5] -join '|') -eq 'project|retrieve|start|--metadata|ApexClass|--target-metadata-dir' -and ($Arguments[7..10] -join '|') -eq '--unzip|--target-org|uat|--json' }
             foreach ($folder in $script:folders) { Test-Path -LiteralPath $folder | Should -BeFalse -Because 'temporary folders are deleted' }
+        }
+
+        It 'reports a file added to a shared bundle, attributes bundle files to the bundle, and hashes binary files exactly' {
+            Mock Get-SalesforceMetadataComponents { @([pscustomobject]@{ fullName = 'Card' }, [pscustomobject]@{ fullName = 'Logo' }) }
+            Mock Invoke-Salesforce {
+                $folder = $Arguments[6]
+                $root = Join-Path $folder 'unpackaged'
+                $card = Join-Path (Join-Path $root 'aura') 'Card'
+                $resources = Join-Path $root 'staticresources'
+                New-Item -ItemType Directory -Path $card, $resources -Force | Out-Null
+                Set-Content -LiteralPath (Join-Path $root 'package.xml') -Value '<Package/>'
+                [System.IO.File]::WriteAllText((Join-Path $card 'Card.cmp'), '<aura:component/>')
+                if ($Arguments[9] -eq 'uat') {
+                    [System.IO.File]::WriteAllText((Join-Path $card 'CardController.js'), '({ a: function() {} })')
+                    [System.IO.File]::WriteAllText((Join-Path $card 'Card.css'), '.THIS { color: red; }')
+                    [System.IO.File]::WriteAllBytes((Join-Path $resources 'Logo.resource'), [byte[]](0x89, 0x50, 0xC3, 0x28, 0x00, 0x01))
+                } else {
+                    [System.IO.File]::WriteAllText((Join-Path $card 'CardController.js'), '({ b: function() {} })')
+                    [System.IO.File]::WriteAllBytes((Join-Path $resources 'Logo.resource'), [byte[]](0x89, 0x50, 0xC3, 0x29, 0x00, 0x01))
+                }
+                '{"status":0,"result":{"success":true}}'
+            }
+            $rows = @(Compare-SalesforceMetadata -SourceOrg uat -TargetOrg prod -MetadataType AuraDefinitionBundle -IncludeContent | Where-Object Difference -eq 'ContentChanged')
+            (($rows | ForEach-Object { [string]$_.FullName + ':' + $_.Detail }) -join ',') | Should -Be 'Card:aura/Card/Card.css,Card:aura/Card/CardController.js,Logo:staticresources/Logo.resource'
+            ($rows | Where-Object Detail -eq 'aura/Card/Card.css').TargetValue | Should -BeNullOrEmpty -Because 'the file exists only in the source org'
+        }
+
+        It 'resolves the owner of files in folders and bundles from the listed names' {
+            $names = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+            foreach ($n in 'Sales/Pipeline', 'Card', 'AccountService') { [void]$names.Add($n) }
+            (Resolve-SalesforceComponentOwner -Path 'reports/Sales/Pipeline.report' -Names $names).FullName | Should -Be 'Sales/Pipeline'
+            (Resolve-SalesforceComponentOwner -Path 'aura/Card/CardHelper.js' -Names $names).FullName | Should -Be 'Card'
+            (Resolve-SalesforceComponentOwner -Path 'classes/AccountService.cls-meta.xml' -Names $names).FullName | Should -Be 'AccountService'
+            $unknown = Resolve-SalesforceComponentOwner -Path 'classes/Other.cls' -Names $names
+            $unknown.Resolved | Should -BeFalse
+            $unknown.FullName | Should -BeNullOrEmpty
         }
 
         It 'reports a type that cannot be retrieved for content as RetrieveFailed' {

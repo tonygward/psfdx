@@ -3129,7 +3129,9 @@ function ConvertTo-SalesforceComparableValue {
     Param([Parameter(Mandatory = $false)][AllowNull()] $Value)
     if ($null -eq $Value) { return $null }
     if (($Value -is [System.Collections.IEnumerable]) -and -not ($Value -is [string])) {
-        return ((@($Value | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_ }) | Sort-Object) -join ', ')
+        # Each item is a JSON string, so a value that contains the separator cannot look like two values ("A, B" versus "A" and "B").
+        $items = @(@($Value | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_ }) | Sort-Object -CaseSensitive)
+        return '[' + ((@($items | ForEach-Object { ConvertTo-Json -InputObject $_ -Compress })) -join ',') + ']'
     }
     if ($Value -is [bool]) { return $Value.ToString().ToLowerInvariant() }
     return [string]::Format([System.Globalization.CultureInfo]::InvariantCulture, '{0}', $Value)
@@ -3521,17 +3523,26 @@ function Compare-SalesforceMetadata {
             if ($failed) { continue }
             $commonNames = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
             foreach ($name in $common) { [void]$commonNames.Add($name) }
-            foreach ($path in @(@($files['Source'].Keys) | Where-Object { $files['Target'].ContainsKey($_) } | Sort-Object)) {
-                if ($files['Source'][$path] -eq $files['Target'][$path]) { continue }
-                $fullName = Get-SalesforceComponentNameFromFile -Path $path
-                if (-not $commonNames.Contains($fullName)) { continue }
-                $rows.Add((& $newRow $type $fullName $null 'ContentChanged' $path $files['Source'][$path] $files['Target'][$path]))
+            # Every file on either side: a file added to or removed from a component in both orgs is a content difference too.
+            $paths = New-Object 'System.Collections.Generic.SortedSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+            foreach ($path in @($files['Source'].Keys) + @($files['Target'].Keys)) { [void]$paths.Add($path) }
+            foreach ($path in $paths) {
+                $sourceHash = $null
+                if ($files['Source'].ContainsKey($path)) { $sourceHash = $files['Source'][$path] }
+                $targetHash = $null
+                if ($files['Target'].ContainsKey($path)) { $targetHash = $files['Target'][$path] }
+                if ($sourceHash -eq $targetHash) { continue }
+                $owner = Resolve-SalesforceComponentOwner -Path $path -Names $commonNames
+                # A file of a component that exists in one org only is already reported as MissingInSource or MissingInTarget.
+                if ($owner.Resolved -and -not $owner.Common) { continue }
+                $rows.Add((& $newRow $type $owner.FullName $null 'ContentChanged' $path $sourceHash $targetHash))
             }
         } finally {
             if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
         }
     }
-    return @($rows | Sort-Object -Property MetadataType, @{ Expression = { [string]$_.FullName } }, Difference, @{ Expression = { [string]$_.Detail } })
+    # The last key keeps the source org's row before the target org's when the rest are equal (Sort-Object is not stable on Windows PowerShell 5.1).
+    return @($rows | Sort-Object -Property MetadataType, @{ Expression = { [string]$_.FullName } }, Difference, @{ Expression = { [string]$_.Detail } }, @{ Expression = { if ($null -ne $_.SourceValue) { 0 } else { 1 } } })
 }
 
 # SHA-256 of each retrieved file after normalising line endings, trailing spaces and blank lines, keyed by its path relative to the
@@ -3550,23 +3561,61 @@ function Get-SalesforceRetrievedFileHash {
         if ($manifest) { $manifestPath = $manifest.FullName }
         foreach ($file in @(Get-ChildItem -LiteralPath $rootFull -Recurse -File | Where-Object { $_.FullName -ne $manifestPath })) {
             $relative = $file.FullName.Substring($rootFull.Length).TrimStart('\', '/').Replace('\', '/')
-            $text = [System.IO.File]::ReadAllText($file.FullName)
-            $lines = @($text.Replace("`r`n", "`n").Replace("`r", "`n").Split("`n") | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
-            $bytes = [System.Text.Encoding]::UTF8.GetBytes(($lines -join "`n"))
+            $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
+            $text = ConvertFrom-SalesforceTextBytes -Bytes $bytes
+            if ($null -ne $text) {
+                # Text is normalised; a binary file (not valid UTF-8, or containing NUL bytes) is hashed exactly as it is.
+                $lines = @($text.Replace("`r`n", "`n").Replace("`r", "`n").Split("`n") | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
+                $bytes = [System.Text.Encoding]::UTF8.GetBytes(($lines -join "`n"))
+            }
             $hashes[$relative] = 'sha256:' + (([System.BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '').ToLowerInvariant())
         }
     } finally { $sha.Dispose() }
     return $hashes
 }
 
+# The text of a file, or $null when it is binary: not valid UTF-8, or containing a NUL byte.
+function ConvertFrom-SalesforceTextBytes {
+    [CmdletBinding()]
+    Param([Parameter(Mandatory = $true)][AllowEmptyCollection()][byte[]] $Bytes)
+    if ([Array]::IndexOf($Bytes, [byte]0) -ge 0) { return $null }
+    try { return (New-Object System.Text.UTF8Encoding($false, $true)).GetString($Bytes) } catch { return $null }
+}
+
+# The component a retrieved file belongs to. A Metadata API path is <folder>/<file> for most types (classes/AccountService.cls),
+# <folder>/<bundle>/<file> for bundles (aura/Card/CardController.js belongs to Card) and <folder>/<subfolder>/<file> for types in
+# folders (reports/Sales/Pipeline.report is Sales/Pipeline). The candidates are tried against the names listed in both orgs; Resolved
+# says whether one matched, and Common whether that component is in both orgs. An unmatched file keeps no name rather than a guess.
+function Resolve-SalesforceComponentOwner {
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)][string] $Path,
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()] $Names
+    )
+    $parts = @($Path -split '/' | Where-Object { $_ })
+    $candidates = New-Object System.Collections.Generic.List[string]
+    if ($parts.Count -ge 3) {
+        $candidates.Add($parts[1])
+        $candidates.Add((Get-SalesforceComponentNameFromFile -Path (($parts[1..($parts.Count - 1)]) -join '/') -KeepFolders))
+    }
+    $candidates.Add((Get-SalesforceComponentNameFromFile -Path $Path))
+    foreach ($candidate in $candidates) {
+        if ($Names.Contains($candidate)) { return [pscustomobject]@{ FullName = $candidate; Resolved = $true; Common = $true } }
+    }
+    return [pscustomobject]@{ FullName = $null; Resolved = $false; Common = $false }
+}
+
 # The component name in a Metadata API file path: classes/AccountService.cls-meta.xml and classes/AccountService.cls give AccountService.
+# With -KeepFolders the folders before the file name are kept (Sales/Pipeline.report gives Sales/Pipeline).
 function Get-SalesforceComponentNameFromFile {
     [CmdletBinding()]
-    Param([Parameter(Mandatory = $true)][string] $Path)
-    $leaf = ($Path -split '/')[-1]
+    Param([Parameter(Mandatory = $true)][string] $Path, [Parameter(Mandatory = $false)][switch] $KeepFolders)
+    $parts = @($Path -split '/')
+    $leaf = $parts[-1]
     if ($leaf.EndsWith('-meta.xml', [System.StringComparison]::OrdinalIgnoreCase)) { $leaf = $leaf.Substring(0, $leaf.Length - '-meta.xml'.Length) }
     $dot = $leaf.LastIndexOf('.')
     if ($dot -gt 0) { $leaf = $leaf.Substring(0, $dot) }
+    if ($KeepFolders -and $parts.Count -gt 1) { return ((@($parts[0..($parts.Count - 2)]) + $leaf) -join '/') }
     return $leaf
 }
 
