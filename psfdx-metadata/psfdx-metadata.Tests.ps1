@@ -1562,3 +1562,221 @@ Describe 'Get-SalesforceDeploySummary' {
         }
     }
 }
+
+Describe 'Compare-SalesforceFields' {
+    InModuleScope 'psfdx-metadata' {
+        BeforeEach {
+            Mock Get-SalesforceFieldInventory {
+                $base = @{ Precision = $null; Scale = $null; Custom = $true; ReferenceTo = @(); RelationshipName = $null; Calculated = $false; Formula = $null; Unique = $false; ExternalId = $false; NamespacePrefix = $null; PicklistValues = @() }
+                $make = { param($values) $row = @{} + $base; foreach ($k in $values.Keys) { $row[$k] = $values[$k] }; [pscustomobject]$row }
+                if ($ObjectName -eq 'Gone__c' -and $TargetOrg -eq 'prod') { throw "sObject type 'Gone__c' is not supported. (INVALID_TYPE)" }
+                if ($ObjectName -eq 'Locked__c' -and $TargetOrg -eq 'prod') { throw 'No authorization information found for prod.' }
+                if ($TargetOrg -eq 'uat') {
+                    @(
+                        (& $make @{ Name = 'Status__c'; Type = 'picklist'; Length = 255; Nillable = $true; PicklistValues = @('New', 'Open', 'Closed') }),
+                        (& $make @{ Name = 'Notes__c'; Type = 'textarea'; Length = 32768; Nillable = $true }),
+                        (& $make @{ Name = 'OnlyInUat__c'; Type = 'text'; Length = 80; Nillable = $true })
+                    )
+                } else {
+                    @(
+                        (& $make @{ Name = 'status__C'; Type = 'picklist'; Length = 255; Nillable = $true; PicklistValues = @('Closed', 'New', 'Open') }),
+                        (& $make @{ Name = 'Notes__c'; Type = 'textarea'; Length = 255; Nillable = $false }),
+                        (& $make @{ Name = 'OnlyInProd__c'; Type = 'number'; Length = 0; Nillable = $true })
+                    )
+                }
+            }
+        }
+
+        It 'reports missing and changed fields as sorted structured rows' {
+            $rows = @(Compare-SalesforceFields -SourceOrg uat -TargetOrg prod -ObjectName Invoice__c)
+            (($rows | ForEach-Object { $_.FieldName + ':' + $_.Difference + ':' + $_.Property }) -join ',') | Should -Be 'Notes__c:Changed:Length,Notes__c:Changed:Nillable,OnlyInProd__c:MissingInSource:Type,OnlyInUat__c:MissingInTarget:Type'
+            $length = $rows | Where-Object Property -eq 'Length'
+            $length.SourceValue | Should -Be '32768'
+            $length.TargetValue | Should -Be '255'
+            ($rows | Where-Object Property -eq 'Nillable').SourceValue | Should -Be 'true'
+            ($rows | Where-Object FieldName -eq 'OnlyInUat__c').SourceValue | Should -Be 'text'
+            $rows[0].SourceOrg | Should -Be 'uat'
+            $rows[0].TargetOrg | Should -Be 'prod'
+            Assert-MockCalled Get-SalesforceFieldInventory -Times 1 -ParameterFilter { $ObjectName -eq 'Invoice__c' -and $TargetOrg -eq 'uat' }
+            Assert-MockCalled Get-SalesforceFieldInventory -Times 1 -ParameterFilter { $ObjectName -eq 'Invoice__c' -and $TargetOrg -eq 'prod' }
+        }
+
+        It 'does not confuse one picklist value containing a comma with two values' {
+            ConvertTo-SalesforceComparableValue -Value @('A, B') | Should -Not -Be (ConvertTo-SalesforceComparableValue -Value @('A', 'B'))
+            ConvertTo-SalesforceComparableValue -Value @('B', 'A') | Should -Be (ConvertTo-SalesforceComparableValue -Value @('A', 'B'))
+        }
+
+        It 'matches field names ignoring case and picklist values as a set' {
+            @(Compare-SalesforceFields -SourceOrg uat -TargetOrg prod -ObjectName Invoice__c | Where-Object { $_.FieldName -like 'status*' }).Count | Should -Be 0
+        }
+
+        It 'reports an object that does not exist in one org as a difference' {
+            $row = Compare-SalesforceFields -SourceOrg uat -TargetOrg prod -ObjectName Gone__c
+            $row.Difference | Should -Be 'ObjectMissingInTarget'
+            $row.FieldName | Should -BeNullOrEmpty
+        }
+
+        It 'throws an access failure with the org name instead of reporting a missing object' {
+            { Compare-SalesforceFields -SourceOrg uat -TargetOrg prod -ObjectName Locked__c } | Should -Throw -ExpectedMessage '*target org prod*No authorization information*'
+        }
+
+        It 'returns nothing for identical orgs' {
+            @(Compare-SalesforceFields -SourceOrg prod -TargetOrg prod -ObjectName Invoice__c).Count | Should -Be 0
+        }
+    }
+}
+
+Describe 'Compare-SalesforcePermissions' {
+    InModuleScope 'psfdx-metadata' {
+        BeforeEach {
+            Mock Invoke-Salesforce {
+                $query = $Arguments[3]
+                $org = $Arguments[5]
+                $records = '[]'
+                if ($query -like '*FROM PermissionSet WHERE*') {
+                    if ($org -eq 'uat') { $records = '[{"Id":"0PS000000000001AAA","Name":"Sales_Ops","IsOwnedByProfile":false,"Profile":null},{"Id":"0PS000000000002AAA","Name":"X00e1","IsOwnedByProfile":true,"Profile":{"Name":"Standard User"}},{"Id":"0PS000000000003AAA","Name":"Only_Uat","IsOwnedByProfile":false,"Profile":null}]' }
+                    else { $records = '[{"Id":"0PS000000000009AAA","Name":"Sales_Ops","IsOwnedByProfile":false,"Profile":null},{"Id":"0PS000000000008AAA","Name":"X00e2","IsOwnedByProfile":true,"Profile":{"Name":"standard user"}}]' }
+                } elseif ($query -like '*FROM ObjectPermissions*') {
+                    if ($org -eq 'uat') { $records = '[{"ParentId":"0PS000000000001AAA","SobjectType":"Opportunity","PermissionsRead":true,"PermissionsCreate":true,"PermissionsEdit":true,"PermissionsDelete":false,"PermissionsViewAllRecords":false,"PermissionsModifyAllRecords":false}]' }
+                    else { $records = '[{"ParentId":"0PS000000000009AAA","SobjectType":"Opportunity","PermissionsRead":true,"PermissionsCreate":false,"PermissionsEdit":true,"PermissionsDelete":false,"PermissionsViewAllRecords":false,"PermissionsModifyAllRecords":false}]' }
+                } elseif ($query -like '*FROM FieldPermissions*') {
+                    if ($org -eq 'uat') { $records = '[{"ParentId":"0PS000000000002AAA","SobjectType":"Opportunity","Field":"Opportunity.Amount","PermissionsRead":true,"PermissionsEdit":true}]' }
+                }
+                '{"status":0,"result":{"records":' + $records + ',"totalSize":0,"done":true}}'
+            }
+        }
+
+        It 'reports changed object and field permissions and a permission set missing from one org' {
+            $rows = @(Compare-SalesforcePermissions -SourceOrg uat -TargetOrg prod -PermissionSet Sales_Ops, Only_Uat -Profile 'Standard User')
+            (($rows | ForEach-Object { $_.Scope + '/' + $_.Name + '/' + $_.Kind + '/' + $_.FieldName + '/' + $_.Permission + '/' + $_.Difference }) -join ',') |
+                Should -Be 'PermissionSet/Only_Uat/Container///MissingInTarget,PermissionSet/Sales_Ops/Object//Create/Changed,Profile/Standard User/Field/Opportunity.Amount/Edit/Changed,Profile/Standard User/Field/Opportunity.Amount/Read/Changed'
+            $create = $rows | Where-Object Permission -eq 'Create'
+            $create.ObjectName | Should -Be 'Opportunity'
+            $create.SourceValue | Should -BeTrue
+            $create.TargetValue | Should -BeFalse -Because 'prod grants no Create'
+            ($rows | Where-Object { $_.Kind -eq 'Field' -and $_.Permission -eq 'Read' }).TargetValue | Should -BeFalse -Because 'no FieldPermissions record means no access'
+        }
+
+        It 'queries only the named permission sets and profiles, with SOQL literals and the object filter' {
+            Compare-SalesforcePermissions -SourceOrg uat -TargetOrg prod -PermissionSet "O'Brien_Set" -Profile 'Standard User' -ObjectName Opportunity | Out-Null
+            $expected = "data|query|--query|SELECT Id, Name, IsOwnedByProfile, Profile.Name FROM PermissionSet WHERE (IsOwnedByProfile = false AND Name IN ('O\'Brien_Set')) OR (IsOwnedByProfile = true AND Profile.Name IN ('Standard User'))|--target-org|uat|--result-format|json"
+            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq $expected }
+            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -like "data|query|--query|SELECT ParentId, SobjectType, PermissionsRead*FROM ObjectPermissions WHERE ParentId IN (*'0PS000000000002AAA'*) AND SobjectType IN ('Opportunity')|--target-org|uat|*" }
+        }
+
+        It 'needs at least one permission set or profile' {
+            { Compare-SalesforcePermissions -SourceOrg uat -TargetOrg prod } | Should -Throw -ExpectedMessage '*-PermissionSet, -Profile or both*'
+            Assert-MockCalled Invoke-Salesforce -Times 0
+        }
+
+        It 'throws a query failure with the org name' {
+            Mock Invoke-Salesforce { '{"status":1,"message":"No authorization information found for prod."}' }
+            { Compare-SalesforcePermissions -SourceOrg uat -TargetOrg prod -PermissionSet Sales_Ops } | Should -Throw -ExpectedMessage '*source org uat*No authorization information*'
+        }
+    }
+}
+
+Describe 'Compare-SalesforceMetadata' {
+    InModuleScope 'psfdx-metadata' {
+        BeforeEach {
+            Clear-SalesforceMetadataTypeCache
+            Mock Describe-SalesforceMetadataTypes { @() }
+            Mock Get-SalesforceMetadataComponents {
+                if ($MetadataType -eq 'Report') { throw 'INVALID_TYPE: Report requires a folder (not supported without --folder)' }
+                if ($TargetOrg -eq 'locked') { throw 'No authorization information found for locked.' }
+                if ($TargetOrg -eq 'uat') { @([pscustomobject]@{ fullName = 'AccountService'; namespacePrefix = $null }, [pscustomobject]@{ fullName = 'NewService'; namespacePrefix = $null }) }
+                else { @([pscustomobject]@{ fullName = 'accountservice'; namespacePrefix = $null }, [pscustomobject]@{ fullName = 'OldService'; namespacePrefix = 'acme' }) }
+            }
+        }
+
+        It 'reports components missing from either org, matching names ignoring case' {
+            $rows = @(Compare-SalesforceMetadata -SourceOrg uat -TargetOrg prod -MetadataType ApexClass)
+            (($rows | ForEach-Object { $_.FullName + ':' + $_.Difference }) -join ',') | Should -Be 'NewService:MissingInTarget,OldService:MissingInSource'
+            ($rows | Where-Object FullName -eq 'OldService').NamespacePrefix | Should -Be 'acme'
+        }
+
+        It 'flags a type an org cannot list instead of skipping it' {
+            $rows = @(Compare-SalesforceMetadata -SourceOrg uat -TargetOrg prod -MetadataType Report)
+            $rows.Count | Should -Be 2 -Because 'each org that cannot list the type gets a row'
+            $row = $rows[0]
+            $rows[1].TargetValue | Should -Be 'prod'
+            $row.Difference | Should -Be 'Unsupported'
+            $row.Detail | Should -BeLike '*requires a folder*'
+            $row.SourceValue | Should -Be 'uat'
+        }
+
+        It 'throws an access failure instead of reporting missing components' {
+            { Compare-SalesforceMetadata -SourceOrg uat -TargetOrg locked -MetadataType ApexClass } | Should -Throw -ExpectedMessage '*target org locked*'
+        }
+
+        It 'compares normalised content with -IncludeContent and removes its temporary folders' {
+            $script:folders = New-Object System.Collections.Generic.List[string]
+            Mock Invoke-Salesforce {
+                $folder = $Arguments[6]
+                $script:folders.Add($folder)
+                $classes = Join-Path (Join-Path $folder 'unpackaged') 'classes'
+                New-Item -ItemType Directory -Path $classes -Force | Out-Null
+                Set-Content -LiteralPath (Join-Path (Join-Path $folder 'unpackaged') 'package.xml') -Value '<Package/>'
+                if ($Arguments[9] -eq 'uat') {
+                    [System.IO.File]::WriteAllText((Join-Path $classes 'AccountService.cls'), "public class AccountService {`r`n    void a() {}   `r`n}`r`n")
+                    [System.IO.File]::WriteAllText((Join-Path $classes 'AccountService.cls-meta.xml'), "<ApexClass><apiVersion>62.0</apiVersion></ApexClass>")
+                } else {
+                    [System.IO.File]::WriteAllText((Join-Path $classes 'AccountService.cls'), "public class AccountService {`n    void a() {}`n`n}`n")
+                    [System.IO.File]::WriteAllText((Join-Path $classes 'AccountService.cls-meta.xml'), "<ApexClass><apiVersion>64.0</apiVersion></ApexClass>")
+                }
+                '{"status":0,"result":{"success":true}}'
+            }
+            $rows = @(Compare-SalesforceMetadata -SourceOrg uat -TargetOrg prod -MetadataType ApexClass -IncludeContent | Where-Object Difference -eq 'ContentChanged')
+            $rows.Count | Should -Be 1 -Because 'line endings, trailing spaces and blank lines are normalised, the API version is not'
+            $rows[0].FullName | Should -Be 'AccountService'
+            $rows[0].Detail | Should -Be 'classes/AccountService.cls-meta.xml'
+            $rows[0].SourceValue | Should -BeLike 'sha256:*'
+            $rows[0].SourceValue | Should -Not -Be $rows[0].TargetValue
+            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments[0..5] -join '|') -eq 'project|retrieve|start|--metadata|ApexClass|--target-metadata-dir' -and ($Arguments[7..10] -join '|') -eq '--unzip|--target-org|uat|--json' }
+            foreach ($folder in $script:folders) { Test-Path -LiteralPath $folder | Should -BeFalse -Because 'temporary folders are deleted' }
+        }
+
+        It 'reports a file added to a shared bundle, attributes bundle files to the bundle, and hashes binary files exactly' {
+            Mock Get-SalesforceMetadataComponents { @([pscustomobject]@{ fullName = 'Card' }, [pscustomobject]@{ fullName = 'Logo' }) }
+            Mock Invoke-Salesforce {
+                $folder = $Arguments[6]
+                $root = Join-Path $folder 'unpackaged'
+                $card = Join-Path (Join-Path $root 'aura') 'Card'
+                $resources = Join-Path $root 'staticresources'
+                New-Item -ItemType Directory -Path $card, $resources -Force | Out-Null
+                Set-Content -LiteralPath (Join-Path $root 'package.xml') -Value '<Package/>'
+                [System.IO.File]::WriteAllText((Join-Path $card 'Card.cmp'), '<aura:component/>')
+                if ($Arguments[9] -eq 'uat') {
+                    [System.IO.File]::WriteAllText((Join-Path $card 'CardController.js'), '({ a: function() {} })')
+                    [System.IO.File]::WriteAllText((Join-Path $card 'Card.css'), '.THIS { color: red; }')
+                    [System.IO.File]::WriteAllBytes((Join-Path $resources 'Logo.resource'), [byte[]](0x89, 0x50, 0xC3, 0x28, 0x00, 0x01))
+                } else {
+                    [System.IO.File]::WriteAllText((Join-Path $card 'CardController.js'), '({ b: function() {} })')
+                    [System.IO.File]::WriteAllBytes((Join-Path $resources 'Logo.resource'), [byte[]](0x89, 0x50, 0xC3, 0x29, 0x00, 0x01))
+                }
+                '{"status":0,"result":{"success":true}}'
+            }
+            $rows = @(Compare-SalesforceMetadata -SourceOrg uat -TargetOrg prod -MetadataType AuraDefinitionBundle -IncludeContent | Where-Object Difference -eq 'ContentChanged')
+            (($rows | ForEach-Object { [string]$_.FullName + ':' + $_.Detail }) -join ',') | Should -Be 'Card:aura/Card/Card.css,Card:aura/Card/CardController.js,Logo:staticresources/Logo.resource'
+            ($rows | Where-Object Detail -eq 'aura/Card/Card.css').TargetValue | Should -BeNullOrEmpty -Because 'the file exists only in the source org'
+        }
+
+        It 'resolves the owner of files in folders and bundles from the listed names' {
+            $names = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+            foreach ($n in 'Sales/Pipeline', 'Card', 'AccountService') { [void]$names.Add($n) }
+            (Resolve-SalesforceComponentOwner -Path 'reports/Sales/Pipeline.report' -Names $names).FullName | Should -Be 'Sales/Pipeline'
+            (Resolve-SalesforceComponentOwner -Path 'aura/Card/CardHelper.js' -Names $names).FullName | Should -Be 'Card'
+            (Resolve-SalesforceComponentOwner -Path 'classes/AccountService.cls-meta.xml' -Names $names).FullName | Should -Be 'AccountService'
+            $unknown = Resolve-SalesforceComponentOwner -Path 'classes/Other.cls' -Names $names
+            $unknown.Resolved | Should -BeFalse
+            $unknown.FullName | Should -BeNullOrEmpty
+        }
+
+        It 'reports a type that cannot be retrieved for content as RetrieveFailed' {
+            Mock Invoke-Salesforce { '{"status":1,"message":"Entity type ApexClass is not available for retrieve."}' }
+            $row = @(Compare-SalesforceMetadata -SourceOrg uat -TargetOrg prod -MetadataType ApexClass -IncludeContent | Where-Object Difference -eq 'RetrieveFailed')[0]
+            $row.Detail | Should -BeLike '*not available for retrieve*'
+            $row.SourceValue | Should -Be 'uat'
+        }
+    }
+}
