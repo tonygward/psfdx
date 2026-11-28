@@ -853,7 +853,7 @@ Shows Apex code coverage recorded in an org: per test method, or combined per cl
 #### Syntax
 
 ```powershell
-Get-SalesforceCodeCoverage [[-ApexClassOrTrigger] <String>] [-Aggregate] [[-Threshold] <Double>] [-IncludeMissing] [[-TargetOrg] <String>] [<CommonParameters>]
+Get-SalesforceCodeCoverage [[-ApexClassOrTrigger] <String>] [[-TargetOrg] <String>] [-Aggregate] [[-Threshold] <Double>] [-IncludeMissing] [<CommonParameters>]
 ```
 
 #### Description
@@ -869,10 +869,10 @@ With -Aggregate it queries ApexCodeCoverageAggregate, the org's combined coverag
 #### Parameters
 
 - `-ApexClassOrTrigger` (String): Optional. Keep only rows for this class or trigger (or, without -Aggregate, this test class). The filter runs in PowerShell, after the query.
+- `-TargetOrg` (String): Username or alias of the org to query. If omitted, the Salesforce CLI uses the default target org.
 - `-Aggregate` (switch): Optional switch. Return the combined coverage of each class and trigger (ApexCodeCoverageAggregate) instead of per-test-method rows.
 - `-Threshold` (Double): Optional, with -Aggregate only. A percentage from 0 to 100. Returns only classes and triggers whose CoveragePercent is below this value (strictly less than). See the description for rows with no executable lines or no coverage data.
 - `-IncludeMissing` (switch): Optional switch, with -Aggregate only. Also return classes and triggers that have no aggregate coverage row, with Status NoCoverageData. Test classes have no coverage row, so they appear too.
-- `-TargetOrg` (String): Username or alias of the org to query. If omitted, the Salesforce CLI uses the default target org.
 
 #### Salesforce CLI
 
