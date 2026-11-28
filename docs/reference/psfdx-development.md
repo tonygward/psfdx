@@ -848,22 +848,31 @@ PS> $r = Get-SalesforceApexTestResult -TestRunId 707xx0000000001 -CodeCoverage -
 
 #### Synopsis
 
-Shows per-test Apex code coverage as recorded in an org.
+Shows Apex code coverage recorded in an org: per test method, or combined per class and trigger with -Aggregate.
 
 #### Syntax
 
 ```powershell
-Get-SalesforceCodeCoverage [[-ApexClassOrTrigger] <String>] [[-TargetOrg] <String>] [<CommonParameters>]
+Get-SalesforceCodeCoverage [[-ApexClassOrTrigger] <String>] [[-TargetOrg] <String>] [-Aggregate] [[-Threshold] <Double>] [-IncludeMissing] [<CommonParameters>]
 ```
 
 #### Description
 
-Queries the Tooling API object ApexCodeCoverage with Select-SalesforceRecords and returns one object per class, trigger and test method with the percentage covered, the covered and uncovered line counts, and CodeCoverageOK (true at 75 percent or more). -ApexClassOrTrigger filters the result in PowerShell after the query.
+Without -Aggregate (the default, unchanged from earlier versions) it queries the Tooling API object ApexCodeCoverage and returns one object per class or trigger and test method: ApexClassOrTrigger, ApexTestClass, TestMethodName, CodeCoverage (a percentage string), CodeCoverageOK (true at 75 percent or more), NumLinesCovered and NumLinesUncovered. These are the lines one test method covered, so averaging them does not give a class's coverage.
+
+With -Aggregate it queries ApexCodeCoverageAggregate, the org's combined coverage from every test run, and joins it to ApexClass and ApexTrigger. It returns one object per class or trigger with Name, Id, Type (ApexClass or ApexTrigger), NamespacePrefix, NumLinesCovered, NumLinesUncovered, NumLines, CoveragePercent and Status. CoveragePercent is NumLinesCovered divided by NumLines, as a number from 0 to 100 rounded to two decimal places; it is never an average of test percentages. Status is Covered; NoExecutableLines when NumLines is 0 (CoveragePercent is then $null, not 0 or 100); or NoCoverageData when there is no aggregate row because no test has run the class or trigger, or it is a test class. NoCoverageData rows are returned only with -IncludeMissing, and their counts and CoveragePercent are $null.
+
+-Threshold (with -Aggregate) returns only classes and triggers below that percentage: CoveragePercent strictly less than the value, so exactly 75 passes a threshold of 75. NoExecutableLines rows are never returned by -Threshold. NoCoverageData rows are returned by -Threshold when -IncludeMissing is given, because Salesforce counts them as uncovered.
+
+-ApexClassOrTrigger filters the result in PowerShell after the query, ignoring case: by class, trigger or test class name per test, or by class or trigger name with -Aggregate.
 
 #### Parameters
 
-- `-ApexClassOrTrigger` (String): Keep only rows where this name is the class or trigger, or the test class. The filter runs in PowerShell, after the query.
+- `-ApexClassOrTrigger` (String): Optional. Keep only rows for this class or trigger (or, without -Aggregate, this test class). The filter runs in PowerShell, after the query.
 - `-TargetOrg` (String): Username or alias of the org to query. If omitted, the Salesforce CLI uses the default target org.
+- `-Aggregate` (switch): Optional switch. Return the combined coverage of each class and trigger (ApexCodeCoverageAggregate) instead of per-test-method rows.
+- `-Threshold` (Double): Optional, with -Aggregate only. A percentage from 0 to 100. Returns only classes and triggers whose CoveragePercent is below this value (strictly less than). See the description for rows with no executable lines or no coverage data.
+- `-IncludeMissing` (switch): Optional switch, with -Aggregate only. Also return classes and triggers that have no aggregate coverage row, with Status NoCoverageData. Test classes have no coverage row, so they appear too.
 
 #### Salesforce CLI
 
@@ -872,10 +881,10 @@ No direct Salesforce CLI command.
 #### Examples
 
 ```powershell
-PS> Get-SalesforceCodeCoverage -ApexClassOrTrigger MyService -TargetOrg dev1
+PS> Get-SalesforceCodeCoverage -Aggregate -Threshold 75 -TargetOrg dev1 | Sort-Object CoveragePercent | Select-Object Name, Type, CoveragePercent, NumLinesUncovered
 ```
 
-Coverage rows for MyService.
+Classes and triggers below 75 percent coverage, lowest first.
 
 #### Remarks
 
@@ -886,6 +895,7 @@ Coverage rows for MyService.
 
 #### Related Links
 
+- <https://developer.salesforce.com/docs/atlas.en-us.api_tooling.meta/api_tooling/tooling_api_objects_apexcodecoverageaggregate.htm>
 - <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
 - <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
 

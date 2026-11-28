@@ -1771,24 +1771,51 @@ function Get-SalesforceCliApexTestArguments {
 function Get-SalesforceCodeCoverage {
     <#
     .SYNOPSIS
-    Shows per-test Apex code coverage as recorded in an org.
+    Shows Apex code coverage recorded in an org: per test method, or combined per class and trigger with -Aggregate.
 
     .DESCRIPTION
-    Queries the Tooling API object ApexCodeCoverage with Select-SalesforceRecords and returns one object per class, trigger and test method with the percentage covered, the covered and uncovered line counts, and CodeCoverageOK (true at 75 percent or more). -ApexClassOrTrigger filters the result in PowerShell after the query.
+    Without -Aggregate (the default, unchanged from earlier versions) it queries the Tooling API object ApexCodeCoverage and returns one object per class or trigger and test method: ApexClassOrTrigger, ApexTestClass, TestMethodName, CodeCoverage (a percentage string), CodeCoverageOK (true at 75 percent or more), NumLinesCovered and NumLinesUncovered. These are the lines one test method covered, so averaging them does not give a class's coverage.
+
+    With -Aggregate it queries ApexCodeCoverageAggregate, the org's combined coverage from every test run, and joins it to ApexClass and ApexTrigger. It returns one object per class or trigger with Name, Id, Type (ApexClass or ApexTrigger), NamespacePrefix, NumLinesCovered, NumLinesUncovered, NumLines, CoveragePercent and Status. CoveragePercent is NumLinesCovered divided by NumLines, as a number from 0 to 100 rounded to two decimal places; it is never an average of test percentages. Status is Covered; NoExecutableLines when NumLines is 0 (CoveragePercent is then $null, not 0 or 100); or NoCoverageData when there is no aggregate row because no test has run the class or trigger, or it is a test class. NoCoverageData rows are returned only with -IncludeMissing, and their counts and CoveragePercent are $null.
+
+    -Threshold (with -Aggregate) returns only classes and triggers below that percentage: CoveragePercent strictly less than the value, so exactly 75 passes a threshold of 75. NoExecutableLines rows are never returned by -Threshold. NoCoverageData rows are returned by -Threshold when -IncludeMissing is given, because Salesforce counts them as uncovered.
+
+    -ApexClassOrTrigger filters the result in PowerShell after the query, ignoring case: by class, trigger or test class name per test, or by class or trigger name with -Aggregate.
 
     SALESFORCE CLI
         This cmdlet does not run an sf command.
         It is built on other psfdx cmdlets: Select-SalesforceRecords. They run the sf commands; this cmdlet adds PowerShell logic on top.
+        It queries ApexCodeCoverage through the Tooling API, or ApexCodeCoverageAggregate, ApexClass and ApexTrigger with -Aggregate.
 
     .PARAMETER ApexClassOrTrigger
-    Keep only rows where this name is the class or trigger, or the test class. The filter runs in PowerShell, after the query.
+    Optional. Keep only rows for this class or trigger (or, without -Aggregate, this test class). The filter runs in PowerShell, after the query.
+
+    .PARAMETER Aggregate
+    Optional switch. Return the combined coverage of each class and trigger (ApexCodeCoverageAggregate) instead of per-test-method rows.
+
+    .PARAMETER Threshold
+    Optional, with -Aggregate only. A percentage from 0 to 100. Returns only classes and triggers whose CoveragePercent is below this value (strictly less than). See the description for rows with no executable lines or no coverage data.
+
+    .PARAMETER IncludeMissing
+    Optional switch, with -Aggregate only. Also return classes and triggers that have no aggregate coverage row, with Status NoCoverageData. Test classes have no coverage row, so they appear too.
 
     .PARAMETER TargetOrg
     Username or alias of the org to query. If omitted, the Salesforce CLI uses the default target org.
 
     .EXAMPLE
+    Get-SalesforceCodeCoverage -Aggregate -Threshold 75 -TargetOrg dev1 | Sort-Object CoveragePercent | Select-Object Name, Type, CoveragePercent, NumLinesUncovered
+    Classes and triggers below 75 percent coverage, lowest first.
+
+    .EXAMPLE
+    Get-SalesforceCodeCoverage -Aggregate -ApexClassOrTrigger MyService -TargetOrg dev1
+    The combined coverage of MyService from every test.
+
+    .EXAMPLE
     Get-SalesforceCodeCoverage -ApexClassOrTrigger MyService -TargetOrg dev1
-    Coverage rows for MyService.
+    Coverage of MyService by each test method.
+
+    .LINK
+    https://developer.salesforce.com/docs/atlas.en-us.api_tooling.meta/api_tooling/tooling_api_objects_apexcodecoverageaggregate.htm
 
     .LINK
     https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md
@@ -1799,8 +1826,27 @@ function Get-SalesforceCodeCoverage {
     [CmdletBinding()]
     Param(
         [Parameter(Mandatory = $false)][string] $ApexClassOrTrigger = $null,
-        [Parameter(Mandatory = $false)][string] $TargetOrg
+        [Parameter(Mandatory = $false)][string] $TargetOrg,
+        # New parameters go after TargetOrg, so existing positional calls (Name, then TargetOrg) bind as before.
+        [Parameter(Mandatory = $false)][switch] $Aggregate,
+        [Parameter(Mandatory = $false)][ValidateRange(0, 100)][double] $Threshold,
+        [Parameter(Mandatory = $false)][switch] $IncludeMissing
     )
+    if (-not $Aggregate) {
+        if ($PSBoundParameters.ContainsKey('Threshold')) { throw '-Threshold needs -Aggregate: per-test-method percentages are not the coverage of a class or trigger.' }
+        if ($IncludeMissing) { throw '-IncludeMissing needs -Aggregate.' }
+    }
+    if ($Aggregate) {
+        $rows = @(Get-SalesforceAggregateCodeCoverage -IncludeMissing:$IncludeMissing -TargetOrg $TargetOrg)
+        if (-not [string]::IsNullOrEmpty($ApexClassOrTrigger)) {
+            $rows = @($rows | Where-Object { [string]::Equals([string]$_.Name, $ApexClassOrTrigger, [System.StringComparison]::OrdinalIgnoreCase) })
+        }
+        if ($PSBoundParameters.ContainsKey('Threshold')) {
+            $rows = @($rows | Where-Object { ($_.Status -eq 'NoCoverageData') -or (($_.Status -eq 'Covered') -and ($_.CoveragePercent -lt $Threshold)) })
+        }
+        return $rows
+    }
+
     $query = "SELECT ApexTestClass.Name, TestMethodName, ApexClassOrTrigger.Name, NumLinesUncovered, NumLinesCovered, Coverage "
     $query += "FROM ApexCodeCoverage "
     $results = Select-SalesforceRecords -Query $query -TargetOrg $TargetOrg -UseToolingApi
@@ -1831,6 +1877,75 @@ function Get-SalesforceCodeCoverage {
     }
 
     return $values
+}
+
+# Joins ApexCodeCoverageAggregate to ApexClass and ApexTrigger and works out each one's coverage from its line counts.
+function Get-SalesforceAggregateCodeCoverage {
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $false)][switch] $IncludeMissing,
+        [Parameter(Mandatory = $false)][string] $TargetOrg
+    )
+    $aggregates = @(Select-SalesforceRecords -Query 'SELECT ApexClassOrTriggerId, ApexClassOrTrigger.Name, NumLinesCovered, NumLinesUncovered FROM ApexCodeCoverageAggregate' -TargetOrg $TargetOrg -UseToolingApi | Where-Object { $null -ne $_ })
+    $classes = @(Select-SalesforceRecords -Query 'SELECT Id, Name, NamespacePrefix FROM ApexClass' -TargetOrg $TargetOrg -UseToolingApi | Where-Object { $null -ne $_ })
+    $triggers = @(Select-SalesforceRecords -Query 'SELECT Id, Name, NamespacePrefix FROM ApexTrigger' -TargetOrg $TargetOrg -UseToolingApi | Where-Object { $null -ne $_ })
+
+    # Ids are compared on their first 15 characters, so the 15- and 18-character forms of one Id match.
+    # 15-character Ids are case-sensitive, so the keys are compared ordinally (a PowerShell @{} would ignore case).
+    $units = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::Ordinal)
+    foreach ($class in $classes) { $units[([string]$class.Id).Substring(0, 15)] = @{ Record = $class; Type = 'ApexClass' } }
+    foreach ($trigger in $triggers) { $units[([string]$trigger.Id).Substring(0, 15)] = @{ Record = $trigger; Type = 'ApexTrigger' } }
+
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
+    $rows = New-Object System.Collections.Generic.List[object]
+    foreach ($aggregate in $aggregates) {
+        $id = [string]$aggregate.ApexClassOrTriggerId
+        if ($id.Length -lt 15) { continue }
+        $key = $id.Substring(0, 15)
+        [void]$seen.Add($key)
+        $unit = $null
+        if ($units.ContainsKey($key)) { $unit = $units[$key] }
+        $name = $null
+        if ($aggregate.ApexClassOrTrigger) { $name = $aggregate.ApexClassOrTrigger.Name }
+        $namespace = $null
+        $type = $null
+        if ($unit) {
+            $type = $unit.Type
+            $namespace = $unit.Record.NamespacePrefix
+            if (-not $name) { $name = $unit.Record.Name }
+        } elseif ($key.StartsWith('01p')) {
+            $type = 'ApexClass'
+        } elseif ($key.StartsWith('01q')) {
+            $type = 'ApexTrigger'
+        }
+        $covered = [long]$aggregate.NumLinesCovered
+        $uncovered = [long]$aggregate.NumLinesUncovered
+        $lines = $covered + $uncovered
+        $percent = $null
+        $status = 'NoExecutableLines'
+        if ($lines -gt 0) {
+            $percent = [math]::Round(([decimal]$covered * 100) / [decimal]$lines, 2)
+            $status = 'Covered'
+        }
+        $rows.Add([pscustomobject][ordered]@{
+            Name = $name; Id = $id; Type = $type; NamespacePrefix = $namespace
+            NumLinesCovered = $covered; NumLinesUncovered = $uncovered; NumLines = $lines
+            CoveragePercent = $percent; Status = $status
+        })
+    }
+    if ($IncludeMissing) {
+        foreach ($key in @($units.Keys)) {
+            if ($seen.Contains($key)) { continue }
+            $unit = $units[$key]
+            $rows.Add([pscustomobject][ordered]@{
+                Name = $unit.Record.Name; Id = [string]$unit.Record.Id; Type = $unit.Type; NamespacePrefix = $unit.Record.NamespacePrefix
+                NumLinesCovered = $null; NumLinesUncovered = $null; NumLines = $null
+                CoveragePercent = $null; Status = 'NoCoverageData'
+            })
+        }
+    }
+    # A stable order: namespace, then name, then type.
+    return @($rows | Sort-Object -Property @{ Expression = { [string]$_.NamespacePrefix } }, @{ Expression = { [string]$_.Name } }, @{ Expression = { [string]$_.Type } })
 }
 
 function Watch-SalesforceApex {

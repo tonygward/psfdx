@@ -5,6 +5,14 @@
 - psfdx-metadata: `Retrieve-SalesforceComponent`, `Retrieve-SalesforceField` and `Retrieve-SalesforceValidationRule` return the CLI's result as an object (status, success and each retrieved file's name, type, state and path) instead of text, and throw when the retrieve fails. Outside a Salesforce DX project they now stop before calling the CLI and explain how to fix it.
 - psfdx-metadata, psfdx-development, psfdx-devops: the `-TestLevel` help of every deploy, validate and test cmdlet now lists exactly the values it accepts and says what happens when you leave it out. `Test-SalesforceDeploy` no longer suggests `NoTests`, which it never accepted.
 
+## 0.8.65 - 2026-11-28
+
+- psfdx-development: `Get-SalesforceCodeCoverage -Aggregate` returns each Apex class and trigger's combined coverage from `ApexCodeCoverageAggregate`, calculated from covered and uncovered lines rather than averaging test percentages, with its Id, type and namespace. `-Threshold 75` lists only those below 75%, and `-IncludeMissing` adds classes and triggers that have no coverage data. Classes with no executable lines have no percentage instead of 0%. Without `-Aggregate` the per-test output is unchanged.
+
+## 0.8.64 - 2026-11-28
+
+- psfdx: `Get-SalesforceLimits` adds `Used` (max minus remaining) and `UsedPercent` (0 to 100, as a number) to every limit, and `-Threshold 80` returns only the limits that are at least 80% used. Unlimited or unknown limits get empty values instead of a guess. The original `name`, `max` and `remaining` values are unchanged.
+
 ## 0.8.63 - 2026-11-28
 
 - psfdx: Salesforce commands check for Salesforce CLI v2 or newer on first use. Set `PSFDX_CLI_INSTALL` to `Prompt` or `Install` to opt in to installing a missing CLI with npm.
