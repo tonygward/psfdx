@@ -5,37 +5,59 @@ description: Use PSFDX PowerShell commands to query Salesforce, inspect orgs and
 
 # PSFDX
 
-Use PowerShell, the Salesforce CLI (`sf` on PATH), and the `psfdx` PowerShell Gallery package. Check availability with `Get-Command sf` and `Get-Module -ListAvailable psfdx`. With the user's approval to install software, run `Install-Module psfdx -Scope CurrentUser` after installing the [Salesforce CLI](https://developer.salesforce.com/tools/salesforcecli). Then run `Import-Module psfdx` to load the suite.
+PSFDX wraps the Salesforce CLI (`sf`) in PowerShell commands that return objects. Run `Import-Module psfdx` once per session. If `Get-Module -ListAvailable psfdx` finds nothing, ask before installing: install the [Salesforce CLI](https://developer.salesforce.com/tools/salesforcecli), then `Install-Module psfdx -Scope CurrentUser`.
 
-Use an existing authorized org. If sign-in is needed, ask the user to authenticate interactively with `Connect-Salesforce -Sandbox` for a sandbox, or consult `Get-Help Connect-Salesforce -Full` for another supported login flow. Never ask the user to paste tokens, auth URLs, passwords or client secrets into chat. Keep credentials out of commands, logs and exported results.
+Use an org the user has already authorized. If sign-in is needed, ask the user to run `Connect-Salesforce -Sandbox` (or `-CustomUrl` for My Domain) themselves. Never ask for tokens, auth URLs, passwords or client secrets in chat, and keep them out of commands, logs and output.
 
-## Discover commands
+## Everyday tasks
 
-1. List command names and modules with `Get-Command -Module 'psfdx*' | Select-Object Name, Source`. Narrow the list by task before requesting help.
-2. Open `Get-Help <command> -Full`, or `Get-Help <command> -Examples`. Inspect parameter sets with `(Get-Command <command>).ParameterSets`. Prefer the installed command's metadata when it differs from a newer reference.
-3. For offline lookup, read only the relevant file under [references](references/README.md). For example, use [psfdx-data](references/psfdx-data.md) for SOQL, records and bulk data, or [psfdx-metadata](references/psfdx-metadata.md) for deploy and retrieve. Find the remaining modules in the index. If the `references` folder is missing, use `Get-Help` or the [website reference](https://psfdx.com/modules/) instead.
+Pass `-TargetOrg <alias>` to every org command. Replace `my-sandbox`, object names and IDs with the user's.
+
+| Task | Command |
+| --- | --- |
+| Confirm which org an alias is (no secrets in the result) | `Get-SalesforceOrgDetails -TargetOrg my-sandbox` |
+| Check it is a sandbox | `Select-SalesforceRecords -Query 'SELECT IsSandbox, OrganizationType FROM Organization' -TargetOrg my-sandbox` |
+| Run SOQL (add `-UseToolingApi` for Tooling objects) | `Select-SalesforceRecords -Query 'SELECT Id, Name FROM Account LIMIT 10' -TargetOrg my-sandbox` |
+| List custom objects | `Describe-SalesforceObjects -Category custom -TargetOrg my-sandbox` |
+| Field inventory (type, nillable, lookups, formulas, namespace) | `Get-SalesforceFieldInventory -ObjectName Account -CustomOnly -TargetOrg my-sandbox` |
+| Every describe property of each field | `Describe-SalesforceFields -ObjectName Account -TargetOrg my-sandbox` |
+| Limits that are nearly used up | `Get-SalesforceLimits -Threshold 80 -TargetOrg my-sandbox` |
+| Classes and triggers below 75% coverage | `Get-SalesforceCodeCoverage -Aggregate -Threshold 75 -TargetOrg my-sandbox` |
+| Run Apex tests and wait for the result | `Test-SalesforceApex -ClassName AccountServiceTest -CodeCoverage -TargetOrg my-sandbox` |
+| Active flows and their versions | `Get-SalesforceFlows -ActiveOnly -TargetOrg my-sandbox` |
+| Components of a metadata type | `Get-SalesforceMetadataComponents -MetadataType ApexClass -TargetOrg my-sandbox` |
+| Retrieve a component into the current project | `Retrieve-SalesforceComponent -Type ApexClass -Name AccountService -TargetOrg my-sandbox` |
+| Preview what a deployment would change | `Get-SalesforceDeployPreview -SourceDir force-app -TargetOrg my-sandbox` |
+| Validate a deployment without deploying | `Test-SalesforceDeploy -SourceDir force-app -TestLevel TestsInOrg -TargetOrg my-sandbox` |
+| Summarise a deployment or validation | `Get-SalesforceDeploySummary -JobId 0Af000000000001AAA -TargetOrg my-sandbox` |
+| Compare fields, permissions or metadata between orgs | `Compare-SalesforceFields -SourceOrg uat -TargetOrg prod -ObjectName Account` |
+| Active users | `Get-SalesforceUsers -ActiveOnly -TargetOrg my-sandbox` |
+
+Results are objects: filter and shape them with `Where-Object`, `Select-Object`, `Sort-Object` and `Group-Object` instead of parsing text. A query with no rows returns nothing (wrap it in `@()` to count), and a failed command throws the CLI's message. `Compare-SalesforcePermissions` and `Compare-SalesforceMetadata` take the same `-SourceOrg` and `-TargetOrg`.
+
+For anything not in the table, find the command with `Get-Command -Module 'psfdx*' -Noun '*Flow*'` (change the noun), then read `Get-Help <command> -Examples`. Offline references for each module are in [references](references/README.md), for example [psfdx-metadata](references/psfdx-metadata.md); if that folder is missing, use `Get-Help` or the [website reference](https://psfdx.com/modules/). Prefer the installed command's help when it differs from a reference.
 
 ## Verify the org and get approval
 
-Pass an explicit target alias or username to every org-scoped command. Confirm it resolves to the user's intended org before running the workflow:
+Confirm the alias resolves to the org the user means before running anything else:
 
 ```powershell
 Get-SalesforceOrgDetails -TargetOrg my-sandbox | Select-Object id, username, instanceUrl
 ```
 
-`Get-SalesforceOrgDetails` removes the access token, refresh token, authorization URL and other secrets from its result. Never pass `-IncludeToken`, and never run `sf org display` or `sf org display --verbose` directly: their output contains the access token. An alias alone does not establish that the org is a sandbox.
+`Get-SalesforceOrgDetails` removes the access token, refresh token, authorization URL and other secrets from its result. Never pass `-IncludeToken`, and never run `sf org display` or `sf org display --verbose` directly: their output contains the access token. An alias alone does not establish that the org is a sandbox; check `IsSandbox` as in the table.
 
-Obtain explicit approval before destructive operations or any production deployment. State the target org, objects or components, and expected effect. Use `-WhatIf` or a validation-only deployment when supported and appropriate. Never use confirmation-suppressing flags to replace user approval.
+Get explicit approval before anything destructive and before any deployment to production. Say which org, which components and what will change. Prefer `Get-SalesforceDeployPreview`, `Test-SalesforceDeploy` or `-WhatIf` first. Never use `-NoPrompt`, `-Confirm:$false` or similar flags in place of the user's approval.
 
 ## Read-only workflows
 
-Run a bounded query against the confirmed alias and select only the fields required:
+Run a bounded query against the confirmed alias and select only the fields needed:
 
 ```powershell
 Select-SalesforceRecords -Query 'SELECT Id, Name FROM Account LIMIT 10' -TargetOrg my-sandbox
 ```
 
-For a grouped summary, keep the results as PowerShell objects and project only the fields needed by the next step. This example groups a sample of accounts by industry:
+For a grouped summary, keep the results as objects and project only what the next step needs. This groups a sample of accounts by industry:
 
 ```powershell
 Select-SalesforceRecords -Query 'SELECT Industry FROM Account WHERE Industry != null LIMIT 100' -TargetOrg my-sandbox |
@@ -44,4 +66,4 @@ Select-SalesforceRecords -Query 'SELECT Industry FROM Account WHERE Industry != 
     Sort-Object Count -Descending
 ```
 
-Report that the summary is limited to the returned sample. If a command fails, preserve the actionable error and check the target, permissions and parameters before retrying.
+Say when a summary covers only the returned sample. If a command fails, keep the actionable error and check the target, permissions and parameters before retrying.

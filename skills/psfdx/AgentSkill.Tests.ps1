@@ -85,6 +85,56 @@ Describe 'PSFDX agent skill examples' {
     }
 }
 
+Describe 'PSFDX agent skill commands match the installed command metadata' {
+    BeforeAll {
+        . (Join-Path $root 'modules.ps1')
+        foreach ($module in @(Get-PsfdxModules | Where-Object { $_ -notin @(Get-PsfdxInternalModules) })) {
+            Import-Module (Join-Path (Join-Path $root $module) "$module.psd1") -Force -DisableNameChecking 3>$null
+        }
+        # Every piece of PowerShell in the skill: the fenced examples and each inline code span.
+        $snippets = @($examples) + @([regex]::Matches(($skill -replace '(?ms)^```.*?^```', ''), '`([^`]+)`') | ForEach-Object { $_.Groups[1].Value })
+        $script:skillCalls = New-Object System.Collections.Generic.List[object]
+        foreach ($snippet in $snippets) {
+            $ast = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
+            foreach ($call in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true)) {
+                $name = $call.GetCommandName()
+                if ($name -match '\A[A-Za-z]+-Salesforce[A-Za-z]*\z') { $script:skillCalls.Add($call) }
+            }
+        }
+    }
+
+    It 'covers at least fifteen everyday tasks with real commands' {
+        @($script:skillCalls | ForEach-Object { $_.GetCommandName() } | Sort-Object -Unique).Count | Should -BeGreaterOrEqual 15
+        ([regex]::Matches($skill, '(?m)^\| [^|]+ \| `[A-Za-z]+-Salesforce')).Count | Should -BeGreaterOrEqual 15
+    }
+
+    It 'uses only commands that exist, parameters they have, and values their parameters accept' {
+        foreach ($call in $script:skillCalls) {
+            $name = $call.GetCommandName()
+            $command = Get-Command -Name $name -ErrorAction SilentlyContinue
+            $command | Should -Not -BeNullOrEmpty -Because "SKILL.md uses $name"
+            $elements = @($call.CommandElements)
+            for ($i = 1; $i -lt $elements.Count; $i++) {
+                if ($elements[$i] -isnot [System.Management.Automation.Language.CommandParameterAst]) { continue }
+                $parameterName = $elements[$i].ParameterName
+                $parameter = $command.Parameters.Values | Where-Object { $_.Name -eq $parameterName -or $_.Aliases -contains $parameterName } | Select-Object -First 1
+                $parameter | Should -Not -BeNullOrEmpty -Because "$name has no -$parameterName (in: $($call.Extent.Text))"
+                $set = $parameter.Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] } | Select-Object -First 1
+                $next = $null
+                if ($i + 1 -lt $elements.Count) { $next = $elements[$i + 1] }
+                if ($set -and ($next -is [System.Management.Automation.Language.StringConstantExpressionAst])) {
+                    @($set.ValidValues | Where-Object { [string]::Equals($_, $next.Value, [System.StringComparison]::OrdinalIgnoreCase) }).Count | Should -Be 1 -Because "-$parameterName of $name accepts $($set.ValidValues -join ', '), not $($next.Value)"
+                }
+            }
+        }
+    }
+
+    It 'keeps discovery as a fallback after the task table' {
+        $skill.IndexOf('## Everyday tasks') | Should -BeLessThan $skill.IndexOf('Get-Command -Module')
+        $skill | Should -Match 'Get-Help <command> -Examples'
+    }
+}
+
 Describe 'PSFDX agent skill content' {
     It 'never tells the agent to run a command whose output contains the access token' {
         foreach ($example in $examples) {
