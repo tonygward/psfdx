@@ -284,6 +284,7 @@ function Set-SalesforceTargetOrg {
     if ($Global) { $arguments += '--global' }
     $arguments += '--json'
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+    $commonParams.Remove('WhatIf'); $commonParams.Remove('Confirm')
     $scope = if ($Global) { 'global Salesforce CLI config' } else { 'local project config' }
     if (-not $PSCmdlet.ShouldProcess($scope, "Set target-org to $Value")) { return }
     $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
@@ -381,6 +382,7 @@ function Remove-SalesforceTargetOrg {
     if ($Global) { $arguments += '--global' }
     $arguments += '--json'
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+    $commonParams.Remove('WhatIf'); $commonParams.Remove('Confirm')
     $scope = if ($Global) { 'global Salesforce CLI config' } else { 'local project config' }
     if (-not $PSCmdlet.ShouldProcess($scope, "Unset target-org")) { return }
     $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
@@ -475,6 +477,7 @@ function Set-SalesforceTargetDevHub {
     if ($Global) { $arguments += '--global' }
     $arguments += '--json'
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+    $commonParams.Remove('WhatIf'); $commonParams.Remove('Confirm')
     $scope = if ($Global) { 'global Salesforce CLI config' } else { 'local project config' }
     if (-not $PSCmdlet.ShouldProcess($scope, "Set target-dev-hub to $Value")) { return }
     $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
@@ -573,6 +576,7 @@ function Remove-SalesforceTargetDevHub {
     if ($Global) { $arguments += '--global' }
     $arguments += '--json'
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+    $commonParams.Remove('WhatIf'); $commonParams.Remove('Confirm')
     $scope = if ($Global) { 'global Salesforce CLI config' } else { 'local project config' }
     if (-not $PSCmdlet.ShouldProcess($scope, "Unset target-dev-hub")) { return }
     $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
@@ -3391,6 +3395,7 @@ function Install-SalesforceLwcDevServer {
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Low')]
     Param()
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+    $commonParams.Remove('WhatIf'); $commonParams.Remove('Confirm')
     if (-not $PSCmdlet.ShouldProcess('Salesforce CLI', 'Install plugin @salesforce/plugin-lightning-dev')) { return }
     Invoke-Salesforce -FilePath 'sf' -Arguments @('plugins', 'install', '@salesforce/plugin-lightning-dev') @commonParams
 }
@@ -3524,6 +3529,7 @@ function Install-SalesforceJest {
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Low')]
     Param()
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+    $commonParams.Remove('WhatIf'); $commonParams.Remove('Confirm')
     if (-not $PSCmdlet.ShouldProcess('current folder', 'Install @salesforce/sfdx-lwc-jest as a dev dependency')) { return }
     if (Get-Command yarn -ErrorAction SilentlyContinue) {
         Invoke-Salesforce -FilePath 'yarn' -Arguments @('add', '-D', '@salesforce/sfdx-lwc-jest') @commonParams

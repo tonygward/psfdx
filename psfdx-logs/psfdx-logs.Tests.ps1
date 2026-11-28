@@ -314,6 +314,21 @@ Describe 'Enable-SalesforceDebugLogging by name' {
             Assert-MockCalled Invoke-Salesforce -ModuleName 'psfdx-data' -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'data|query|--query|SELECT Id FROM ApexTrigger WHERE Name = ''AccountTrigger'' LIMIT 2|--result-format|json' }
             Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'apex|trace|create|--traced-entity-id|0XX000000000001AAA|--debug-level|X|--json' }
         }
+        It 'looks up <Set> with -WhatIf without creating a trace flag' -TestCases @(
+            @{ Set = 'Username'; Params = @{ Username = 'me@example.com' } }
+            @{ Set = 'ApexClass'; Params = @{ ApexClass = 'AccountService' } }
+            @{ Set = 'ApexTrigger'; Params = @{ ApexTrigger = 'AccountTrigger' } }
+        ) {
+            param($Set, $Params)
+            Enable-SalesforceDebugLogging @Params -DebugLevel 'X' -WhatIf | Out-Null
+            Assert-MockCalled Invoke-Salesforce -ModuleName 'psfdx-data' -Times 1 -Exactly
+            Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
+        }
+        It 'accepts -Confirm:$false with a name lookup' {
+            Enable-SalesforceDebugLogging -ApexClass 'AccountService' -DebugLevel 'X' -Confirm:$false | Out-Null
+            Assert-MockCalled Invoke-Salesforce -ModuleName 'psfdx-data' -Times 1 -Exactly
+            Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'apex|trace|create|--traced-entity-id|0XX000000000001AAA|--debug-level|X|--json' }
+        }
         It 'escapes single quotes in the name' {
             Enable-SalesforceDebugLogging -Username "o'brien@example.com" -DebugLevel 'X' | Out-Null
             Assert-MockCalled Invoke-Salesforce -ModuleName 'psfdx-data' -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'data|query|--query|SELECT Id FROM User WHERE Username = ''o\''brien@example.com'' LIMIT 2|--result-format|json' }

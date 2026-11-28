@@ -520,6 +520,7 @@ function Enable-SalesforceDebugLogging {
         [Parameter(Mandatory = $false)][string] $TargetOrg
     )
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+    $commonParams.Remove('WhatIf'); $commonParams.Remove('Confirm')
 
     if ($PSCmdlet.ParameterSetName -ne 'Id') {
         switch ($PSCmdlet.ParameterSetName) {

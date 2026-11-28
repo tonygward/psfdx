@@ -1309,6 +1309,9 @@ Describe 'psfdx-development local changes honour -WhatIf' {
             Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
             & $Name @Params | Out-Null
             Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq $Expected }
+            # -Confirm must not be forwarded to Invoke-Salesforce, which has no ShouldProcess.
+            & $Name @Params -Confirm:$false | Out-Null
+            Assert-MockCalled Invoke-Salesforce -Times 2 -Exactly -ParameterFilter { ($Arguments -join '|') -eq $Expected }
         }
     }
 }
