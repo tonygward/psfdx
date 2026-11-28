@@ -26,6 +26,7 @@ psfdx is a set of cross-platform PowerShell modules that wrap the Salesforce CLI
 | `scripts/release/` | Version bump, release zip, Gallery bundle, and the shared "does this change ship / need tests" rule (`changes.mjs`) |
 | `scripts/matrix/` | The merge gate and prompt archiving |
 | `scripts/parity/` | The Salesforce CLI to psfdx parity report generator ([docs/cli-parity.md](docs/cli-parity.md)) |
+| `scripts/eval/` | The AI evaluation benchmark: PSFDX skill versus raw `sf`, run by a person with a model and a sandbox ([docs/ai-evaluation.md](docs/ai-evaluation.md)) |
 | `site/` | The public website (psfdx.com): static HTML and CSS, built by `site/build.mjs`, deployed by Cloudflare Pages ([site/README.md](site/README.md)). Not part of the product; it never releases |
 | `tools/matrix/` | Matrix, the Node orchestrator that runs board work |
 | `tools/matrix-linux/` | The container, proxy and launcher Matrix runs in |
