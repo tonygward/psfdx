@@ -73,12 +73,17 @@ Installs the LWC Jest test runner into the current project.
 #### Syntax
 
 ```powershell
-Install-SalesforceJest [<CommonParameters>]
+Install-SalesforceJest [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 #### Description
 
 Runs yarn add -D @salesforce/sfdx-lwc-jest when yarn is on the PATH, otherwise npm install -D @salesforce/sfdx-lwc-jest. This downloads and runs code from the package registry. Node.js is required.
+
+#### Parameters
+
+- `-WhatIf` (switch): 
+- `-Confirm` (switch): 
 
 #### Salesforce CLI
 
@@ -524,7 +529,7 @@ Clears the default Dev Hub setting.
 #### Syntax
 
 ```powershell
-Remove-SalesforceTargetDevHub [-Global] [<CommonParameters>]
+Remove-SalesforceTargetDevHub [-Global] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 #### Description
@@ -534,6 +539,8 @@ Runs sf config unset target-dev-hub, locally or with -Global for the whole compu
 #### Parameters
 
 - `-Global` (switch): Clear the global setting instead of the one for the current project. Adds --global.
+- `-WhatIf` (switch): 
+- `-Confirm` (switch): 
 
 #### Salesforce CLI
 
@@ -570,7 +577,7 @@ Clears the default target org setting.
 #### Syntax
 
 ```powershell
-Remove-SalesforceTargetOrg [-Global] [<CommonParameters>]
+Remove-SalesforceTargetOrg [-Global] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 #### Description
@@ -580,6 +587,8 @@ Runs sf config unset target-org, locally or with -Global for the whole computer.
 #### Parameters
 
 - `-Global` (switch): Clear the global setting instead of the one for the current project. Adds --global.
+- `-WhatIf` (switch): 
+- `-Confirm` (switch): 
 
 #### Salesforce CLI
 
@@ -616,7 +625,7 @@ Sets the default Dev Hub.
 #### Syntax
 
 ```powershell
-Set-SalesforceTargetDevHub [-Value] <String> [-Global] [<CommonParameters>]
+Set-SalesforceTargetDevHub [-Value] <String> [-Global] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 #### Description
@@ -627,6 +636,8 @@ Runs sf config set target-dev-hub=&lt;value&gt;, for the current project or with
 
 - `-Value` (String, required): Username or alias of the Dev Hub org. Required.
 - `-Global` (switch): Set it for the whole computer instead of the current project. Adds --global.
+- `-WhatIf` (switch): 
+- `-Confirm` (switch): 
 
 #### Salesforce CLI
 
@@ -663,7 +674,7 @@ Sets the default target org.
 #### Syntax
 
 ```powershell
-Set-SalesforceTargetOrg [-Value] <String> [-Global] [<CommonParameters>]
+Set-SalesforceTargetOrg [-Value] <String> [-Global] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 #### Description
@@ -674,6 +685,8 @@ Runs sf config set target-org=&lt;value&gt;, for the current project or with -Gl
 
 - `-Value` (String, required): Username or alias of the org to use by default. Required.
 - `-Global` (switch): Set it for the whole computer instead of the current project. Adds --global.
+- `-WhatIf` (switch): 
+- `-Confirm` (switch): 
 
 #### Salesforce CLI
 
@@ -2014,12 +2027,17 @@ Installs the Salesforce CLI plugin that provides the LWC local dev server.
 #### Syntax
 
 ```powershell
-Install-SalesforceLwcDevServer [<CommonParameters>]
+Install-SalesforceLwcDevServer [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 #### Description
 
 Runs sf plugins install @salesforce/plugin-lightning-dev. Start-SalesforceLwcDevServer stops with a message pointing here until the plugin is installed.
+
+#### Parameters
+
+- `-WhatIf` (switch): 
+- `-Confirm` (switch): 
 
 #### Salesforce CLI
 

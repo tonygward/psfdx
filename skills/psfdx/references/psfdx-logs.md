@@ -108,10 +108,10 @@ Turns on debug logging for a user, Apex class or Apex trigger by creating a trac
 #### Syntax
 
 ```powershell
-Enable-SalesforceDebugLogging -TracedEntityId <String> -DebugLevel <String> [-LogType <String>] [-Duration <Int32>] [-TargetOrg <String>] [<CommonParameters>]
-Enable-SalesforceDebugLogging -Username <String> -DebugLevel <String> [-LogType <String>] [-Duration <Int32>] [-TargetOrg <String>] [<CommonParameters>]
-Enable-SalesforceDebugLogging -ApexClass <String> -DebugLevel <String> [-LogType <String>] [-Duration <Int32>] [-TargetOrg <String>] [<CommonParameters>]
-Enable-SalesforceDebugLogging -ApexTrigger <String> -DebugLevel <String> [-LogType <String>] [-Duration <Int32>] [-TargetOrg <String>] [<CommonParameters>]
+Enable-SalesforceDebugLogging -TracedEntityId <String> -DebugLevel <String> [-LogType <String>] [-Duration <Int32>] [-TargetOrg <String>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Enable-SalesforceDebugLogging -Username <String> -DebugLevel <String> [-LogType <String>] [-Duration <Int32>] [-TargetOrg <String>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Enable-SalesforceDebugLogging -ApexClass <String> -DebugLevel <String> [-LogType <String>] [-Duration <Int32>] [-TargetOrg <String>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Enable-SalesforceDebugLogging -ApexTrigger <String> -DebugLevel <String> [-LogType <String>] [-Duration <Int32>] [-TargetOrg <String>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 #### Description
@@ -128,6 +128,8 @@ Runs sf apex trace create. Identify what to trace with one of -TracedEntityId, -
 - `-LogType` (String): Type of trace flag to create. Passed to sf as --log-type. Valid values: DEVELOPER_LOG, USER_DEBUG.
 - `-Duration` (Int32): Duration, in minutes, before the trace flag expires. Maximum is 1440 (24 hours). Passed to sf as --duration. Range: 1 to 1440.
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+- `-WhatIf` (switch): 
+- `-Confirm` (switch): 
 
 #### Salesforce CLI
 

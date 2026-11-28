@@ -508,7 +508,7 @@ function Enable-SalesforceDebugLogging {
     .LINK
     https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters
     #>
-    [CmdletBinding(DefaultParameterSetName = 'Id')]
+    [CmdletBinding(DefaultParameterSetName = 'Id', SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
     Param(
         [Parameter(Mandatory = $true, ParameterSetName = 'Id')][string] $TracedEntityId,
         [Parameter(Mandatory = $true, ParameterSetName = 'Username')][string] $Username,
@@ -546,6 +546,7 @@ function Enable-SalesforceDebugLogging {
     if ($Duration) { $arguments += @('--duration', $Duration) }
     if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
     $arguments += '--json'
+    if (-not $PSCmdlet.ShouldProcess($TracedEntityId, 'Create a debug log trace flag')) { return }
     $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
     return Show-SalesforceResult -Result $result
 }

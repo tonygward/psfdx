@@ -1290,6 +1290,29 @@ Describe 'Code Analyzer' {
     }
 }
 
+Describe 'psfdx-development local changes honour -WhatIf' {
+    InModuleScope 'psfdx-development' {
+        BeforeEach {
+            Mock Invoke-Salesforce { '{"status":0,"result":{"successes":[{"name":"target-org"}]}}' }
+            Mock Get-Command { [pscustomobject]@{ Name = 'yarn' } } -ParameterFilter { $Name -eq 'yarn' }
+        }
+        It '<Name> runs nothing with -WhatIf and runs once without it' -TestCases @(
+            @{ Name = 'Set-SalesforceTargetOrg'; Params = @{ Value = 'dev1' }; Expected = 'config|set|target-org=dev1|--json' }
+            @{ Name = 'Set-SalesforceTargetDevHub'; Params = @{ Value = 'hub'; Global = $true }; Expected = 'config|set|target-dev-hub=hub|--global|--json' }
+            @{ Name = 'Remove-SalesforceTargetOrg'; Params = @{}; Expected = 'config|unset|target-org|--json' }
+            @{ Name = 'Remove-SalesforceTargetDevHub'; Params = @{ Global = $true }; Expected = 'config|unset|target-dev-hub|--global|--json' }
+            @{ Name = 'Install-SalesforceJest'; Params = @{}; Expected = 'add|-D|@salesforce/sfdx-lwc-jest' }
+            @{ Name = 'Install-SalesforceLwcDevServer'; Params = @{}; Expected = 'plugins|install|@salesforce/plugin-lightning-dev' }
+        ) {
+            param($Name, $Params, $Expected)
+            & $Name @Params -WhatIf | Out-Null
+            Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
+            & $Name @Params | Out-Null
+            Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq $Expected }
+        }
+    }
+}
+
 Describe 'psfdx-development sf org parity (issue 248)' {
     InModuleScope 'psfdx-development' {
         BeforeEach {
