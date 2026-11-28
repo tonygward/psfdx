@@ -730,6 +730,22 @@ Describe 'psfdx-development SOQL regression' {
                 Assert-MockCalled Invoke-Salesforce -Times 0 -ModuleName 'psfdx-data'
             }
 
+            It 'keeps classes whose 15-character Ids differ only by letter case apart' {
+                $script:AggregateJson = '{"status":0,"result":{"records":[{"attributes":{"type":"ApexCodeCoverageAggregate"},"ApexClassOrTriggerId":"01p00000000000aAAA","ApexClassOrTrigger":{"attributes":{"type":"Name"},"Name":"Lower"},"NumLinesCovered":1,"NumLinesUncovered":1}],"totalSize":1,"done":true}}'
+                $script:ClassJson = '{"status":0,"result":{"records":[{"attributes":{"type":"ApexClass"},"Id":"01p00000000000aAAA","Name":"Lower","NamespacePrefix":"low"},{"attributes":{"type":"ApexClass"},"Id":"01p00000000000AAAA","Name":"Upper","NamespacePrefix":"up"}],"totalSize":2,"done":true}}'
+                $script:TriggerJson = '{"status":0,"result":{"records":[],"totalSize":0,"done":true}}'
+                $rows = @(Get-SalesforceCodeCoverage -Aggregate -IncludeMissing)
+                $rows.Count | Should -Be 2
+                ($rows | Where-Object Name -eq 'Lower').NamespacePrefix | Should -Be 'low'
+                ($rows | Where-Object Name -eq 'Upper').Status | Should -Be 'NoCoverageData'
+            }
+
+            It 'keeps the existing positional order: name, then target org' {
+                $row = Get-SalesforceCodeCoverage 'ServiceA' 'me' -Aggregate
+                $row.Name | Should -Be 'ServiceA'
+                Assert-MockCalled Invoke-Salesforce -Times 1 -ModuleName 'psfdx-data' -ParameterFilter { ($Arguments -join '|') -like '*FROM ApexCodeCoverageAggregate|--target-org|me|*' }
+            }
+
             It 'surfaces a query failure instead of returning empty coverage' {
                 Mock Invoke-Salesforce -ModuleName 'psfdx-data' { $script:NoAuth }
                 { Get-SalesforceCodeCoverage -Aggregate -TargetOrg 'nobody@example.com' } | Should -Throw -ExpectedMessage '*No authorization information found*'

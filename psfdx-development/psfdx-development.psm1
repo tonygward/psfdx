@@ -1826,10 +1826,11 @@ function Get-SalesforceCodeCoverage {
     [CmdletBinding()]
     Param(
         [Parameter(Mandatory = $false)][string] $ApexClassOrTrigger = $null,
+        [Parameter(Mandatory = $false)][string] $TargetOrg,
+        # New parameters go after TargetOrg, so existing positional calls (Name, then TargetOrg) bind as before.
         [Parameter(Mandatory = $false)][switch] $Aggregate,
         [Parameter(Mandatory = $false)][ValidateRange(0, 100)][double] $Threshold,
-        [Parameter(Mandatory = $false)][switch] $IncludeMissing,
-        [Parameter(Mandatory = $false)][string] $TargetOrg
+        [Parameter(Mandatory = $false)][switch] $IncludeMissing
     )
     if (-not $Aggregate) {
         if ($PSBoundParameters.ContainsKey('Threshold')) { throw '-Threshold needs -Aggregate: per-test-method percentages are not the coverage of a class or trigger.' }
@@ -1890,18 +1891,20 @@ function Get-SalesforceAggregateCodeCoverage {
     $triggers = @(Select-SalesforceRecords -Query 'SELECT Id, Name, NamespacePrefix FROM ApexTrigger' -TargetOrg $TargetOrg -UseToolingApi | Where-Object { $null -ne $_ })
 
     # Ids are compared on their first 15 characters, so the 15- and 18-character forms of one Id match.
-    $units = @{}
+    # 15-character Ids are case-sensitive, so the keys are compared ordinally (a PowerShell @{} would ignore case).
+    $units = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::Ordinal)
     foreach ($class in $classes) { $units[([string]$class.Id).Substring(0, 15)] = @{ Record = $class; Type = 'ApexClass' } }
     foreach ($trigger in $triggers) { $units[([string]$trigger.Id).Substring(0, 15)] = @{ Record = $trigger; Type = 'ApexTrigger' } }
 
-    $seen = @{}
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
     $rows = New-Object System.Collections.Generic.List[object]
     foreach ($aggregate in $aggregates) {
         $id = [string]$aggregate.ApexClassOrTriggerId
         if ($id.Length -lt 15) { continue }
         $key = $id.Substring(0, 15)
-        $seen[$key] = $true
-        $unit = $units[$key]
+        [void]$seen.Add($key)
+        $unit = $null
+        if ($units.ContainsKey($key)) { $unit = $units[$key] }
         $name = $null
         if ($aggregate.ApexClassOrTrigger) { $name = $aggregate.ApexClassOrTrigger.Name }
         $namespace = $null
@@ -1931,8 +1934,8 @@ function Get-SalesforceAggregateCodeCoverage {
         })
     }
     if ($IncludeMissing) {
-        foreach ($key in $units.Keys) {
-            if ($seen.ContainsKey($key)) { continue }
+        foreach ($key in @($units.Keys)) {
+            if ($seen.Contains($key)) { continue }
             $unit = $units[$key]
             $rows.Add([pscustomobject][ordered]@{
                 Name = $unit.Record.Name; Id = [string]$unit.Record.Id; Type = $unit.Type; NamespacePrefix = $unit.Record.NamespacePrefix
