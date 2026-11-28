@@ -22,6 +22,23 @@ Both routes install `SKILL.md` and its `references/` folder. The references in `
 
 See [Claude Code skills](https://code.claude.com/docs/en/skills) and the [Agent Skills specification](https://agentskills.io/specification) for loader details.
 
+## What the skill contains
+
+The skill starts with a table of 17 everyday tasks and the PSFDX command for each: checking which org an alias is and whether it is a sandbox, SOQL, objects and fields, limits, code coverage, Apex tests, flows, metadata listing and retrieval, deployment preview, validation and summary, org comparison and users. `Get-Command` and `Get-Help` are the fallback for anything else. It keeps the rules on confirming the target org, credentials and approval for destructive or production changes.
+
+A test parses every command in the skill and checks it against the modules' own metadata: the command exists, each parameter exists, and a literal value is one the parameter accepts. A renamed command or parameter fails the build instead of misleading an agent.
+
+### Size and discovery (estimate)
+
+| | Before (discovery first) | After (task table) |
+| --- | ---: | ---: |
+| `SKILL.md` | 3,582 characters, about 900 tokens | 5,601 characters, about 1,400 tokens |
+| Discovery calls before a listed task | 2: the command list, then `Get-Help -Full` | 0 |
+| Discovery output before the first task | about 25,000 characters (the list of 306 commands, 19,642, plus a median `Get-Help -Full` of 5,537), about 6,300 tokens | none |
+| Discovery output for each later task | a median `Get-Help -Full`, about 1,400 tokens | none |
+
+Tokens are estimated at four characters each, from the help in this repository. This is a static estimate of what the instructions ask an agent to read, not a measured agent run; the evaluation benchmark records real tool calls and tokens.
+
 ## Validation and v1.0
 
 The [fixture tests](../skills/psfdx/AgentSkill.Tests.ps1) run the two read-only examples from the skill and compare them with PowerShell scripts that call raw `sf`, parse its JSON, and check its status explicitly.
