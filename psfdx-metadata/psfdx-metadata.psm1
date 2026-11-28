@@ -400,7 +400,9 @@ function Retrieve-SalesforceComponent {
     Retrieves one metadata component from an org.
 
     .DESCRIPTION
-    Runs sf project retrieve start with --metadata Type, Type:Name or Type:Name.ChildName. The type is checked against the org's metadata types.
+    Runs sf project retrieve start with --metadata Type, Type:Name or Type:Name.ChildName, or with -SourceDir, and returns the CLI's result as an object: status, success, done, the retrieved files (fullName, type, state and filePath of each) and any messages. The type is checked against the org's metadata types. A failed retrieve throws with the CLI's message.
+
+    It must run inside a Salesforce DX project, because the CLI writes the files into the project's package directories. If there is no sfdx-project.json in the current folder or any parent folder, it throws before calling the CLI and says how to fix it: change to a project folder, create one with New-SalesforceProject, or use Retrieve-SalesforceMetadata with a package.xml manifest, which needs no project.
 
     SALESFORCE CLI
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
@@ -439,6 +441,10 @@ function Retrieve-SalesforceComponent {
     .EXAMPLE
     Retrieve-SalesforceComponent -Type ApexClass -Name AccountService -TargetOrg dev1
     Retrieve one class into the project.
+
+    .EXAMPLE
+    (Retrieve-SalesforceComponent -Type ApexClass -Name AccountService -TargetOrg dev1).files | Select-Object fullName, type, state, filePath
+    Retrieve one class and list the files the CLI wrote.
 
     .NOTES
     Changes local files or local Salesforce CLI configuration on this computer.
@@ -504,8 +510,30 @@ function Retrieve-SalesforceComponent {
         $arguments += @('--output-dir', $OutputDir)
     }
     if ($IgnoreConflicts) { $arguments += '--ignore-conflicts' }
+    $arguments += '--json'
+    # Checked after the input, so a wrong -Type or path is reported first.
+    if (-not (Find-SalesforceProjectFile)) {
+        $here = (Get-Location).ProviderPath
+        throw "Retrieve-SalesforceComponent must run inside a Salesforce DX project, but there is no sfdx-project.json in '$here' or any parent folder. Change to your project folder (Set-Location), create a project with New-SalesforceProject, or retrieve into a folder without a project with Retrieve-SalesforceMetadata -Manifest package.xml -OutputDir <folder>."
+    }
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
-    Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
+    $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
+    return Show-SalesforceResult -Result $result
+}
+
+# Returns the path of the sfdx-project.json in the current folder or the nearest parent folder, or $null when there is none.
+function Find-SalesforceProjectFile {
+    [CmdletBinding()]
+    Param()
+    $folder = (Get-Location).ProviderPath
+    while (-not [string]::IsNullOrEmpty($folder)) {
+        $candidate = Join-Path $folder 'sfdx-project.json'
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+        $parent = Split-Path -Path $folder -Parent
+        if ($parent -eq $folder) { break }
+        $folder = $parent
+    }
+    return $null
 }
 
 function Retrieve-SalesforceMetadata {
@@ -849,7 +877,7 @@ function Deploy-SalesforceComponent {
     Number of minutes to wait for command to complete and display results. Passed to sf as --wait.
 
     .PARAMETER TestLevel
-    How tests run. psfdx level names are translated to the CLI's (see the value mapping). Passed to sf as --test-level. Default: NoTests. Valid values: NoTests, SpecificTests, ReferencedTests, TestsInFolder, TestsInOrg, TestsInOrgAndPackages, RelevantTests. Value mapping to the CLI: NoTests = NoTestRun, SpecificTests = RunSpecifiedTests, ReferencedTests = RunSpecifiedTests, TestsInFolder = RunSpecifiedTests, TestsInOrg = RunLocalTests, TestsInOrgAndPackages = RunAllTestsInOrg, RelevantTests = RunRelevantTests.
+    How tests run. psfdx level names are translated to the CLI's (see the value mapping). Passed to sf as --test-level. Default: NoTests. Valid values: NoTests, SpecificTests, ReferencedTests, TestsInFolder, TestsInOrg, TestsInOrgAndPackages, RelevantTests. Value mapping to the CLI: NoTests = NoTestRun, SpecificTests = RunSpecifiedTests, ReferencedTests = RunSpecifiedTests, TestsInFolder = RunSpecifiedTests, TestsInOrg = RunLocalTests, TestsInOrgAndPackages = RunAllTestsInOrg, RelevantTests = RunRelevantTests. Production orgs reject NoTests (NoTestRun), so pass TestsInOrg, SpecificTests or another level when deploying to production. SpecificTests needs -Tests; ReferencedTests and TestsInFolder find the tests from -SourceDir.
 
     .PARAMETER Tests
     Test classes to run for -TestLevel SpecificTests. Passed as one --tests per name.
@@ -1259,7 +1287,7 @@ function Test-SalesforceDeploy {
     Indicates that the metadata zip file points to a directory structure for a single package. Adds --single-package.
 
     .PARAMETER TestLevel
-    Deployment Apex testing level. Passed to sf as --test-level. Default: TestsInOrg. Valid values: SpecificTests, ReferencedTests, TestsInFolder, TestsInOrg, TestsInOrgAndPackages, RelevantTests. Value mapping to the CLI: NoTests = NoTestRun, SpecificTests = RunSpecifiedTests, ReferencedTests = RunSpecifiedTests, TestsInFolder = RunSpecifiedTests, TestsInOrg = RunLocalTests, TestsInOrgAndPackages = RunAllTestsInOrg, RelevantTests = RunRelevantTests.
+    Deployment Apex testing level. Passed to sf as --test-level. Default: TestsInOrg. Valid values: SpecificTests, ReferencedTests, TestsInFolder, TestsInOrg, TestsInOrgAndPackages, RelevantTests. NoTests is not offered, because a validation is a check that tests pass. Value mapping to the CLI: SpecificTests = RunSpecifiedTests, ReferencedTests = RunSpecifiedTests, TestsInFolder = RunSpecifiedTests, TestsInOrg = RunLocalTests, TestsInOrgAndPackages = RunAllTestsInOrg, RelevantTests = RunRelevantTests.
 
     .PARAMETER Tests
     Apex tests to run when --test-level is RunSpecifiedTests.

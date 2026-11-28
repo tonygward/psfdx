@@ -102,6 +102,22 @@ Describe 'PSFDX agent skill content' {
         }
     }
 
+    It 'works when installed: a copy of only the skill folder, as npx skills add makes, has every linked file' {
+        # npx skills add copies skills/psfdx and nothing else from the repository, so test that copy, not the repository.
+        $installed = Join-Path (Join-Path (Join-Path $TestDrive '.claude') 'skills') 'psfdx'
+        New-Item -ItemType Directory -Path $installed -Force | Out-Null
+        Copy-Item -Path (Join-Path $PSScriptRoot '*') -Destination $installed -Recurse -Force
+        $installedSkill = Get-Content -LiteralPath (Join-Path $installed 'SKILL.md') -Raw
+        $links = @([regex]::Matches($installedSkill, '\]\(([^)#\s]+)') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -notmatch '^[a-z]+:' })
+        foreach ($link in $links) {
+            Test-Path -LiteralPath (Join-Path $installed $link) -PathType Leaf | Should -BeTrue -Because "the installed SKILL.md links to $link"
+        }
+        $index = Get-Content -LiteralPath (Join-Path (Join-Path $installed 'references') 'README.md') -Raw
+        foreach ($link in @([regex]::Matches($index, '\]\(([^)#\s]+\.md)\)') | ForEach-Object { $_.Groups[1].Value })) {
+            Test-Path -LiteralPath (Join-Path (Join-Path $installed 'references') $link) -PathType Leaf | Should -BeTrue -Because "the installed reference index links to $link"
+        }
+    }
+
     It 'ships the same command reference as docs/reference' {
         $docs = Join-Path (Join-Path $root 'docs') 'reference'
         $copy = Join-Path $PSScriptRoot 'references'

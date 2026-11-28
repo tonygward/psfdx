@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- psfdx-metadata: `Retrieve-SalesforceComponent`, `Retrieve-SalesforceField` and `Retrieve-SalesforceValidationRule` return the CLI's result as an object (status, success and each retrieved file's name, type, state and path) instead of text, and throw when the retrieve fails. Outside a Salesforce DX project they now stop before calling the CLI and explain how to fix it.
+- psfdx-metadata, psfdx-development, psfdx-devops: the `-TestLevel` help of every deploy, validate and test cmdlet now lists exactly the values it accepts and says what happens when you leave it out. `Test-SalesforceDeploy` no longer suggests `NoTests`, which it never accepted.
+
 ## 0.8.66 - 2026-11-28
 
 - psfdx-metadata: `Describe-SalesforceFields` returns every property of each field (custom, nillable, referenceTo, relationshipName, calculated, picklistValues and more) instead of only name, label, type and byteLength. The default table looks the same, but `Export-Csv` now writes every column, so select the columns you want first.

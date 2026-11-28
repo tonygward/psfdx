@@ -1065,7 +1065,7 @@ Name tests with -ClassName (all tests in the classes), -TestName (Class.method) 
 - `-ClassName` (String[]): Apex test classes to run. Passed as --class-names, one flag per class. Cannot be combined with -TestName or -SuiteName.
 - `-TestName` (String[]): Individual test methods to run, written Class.method. Passed as --tests, one flag per test. Cannot be combined with -ClassName or -SuiteName.
 - `-SuiteName` (String[]): Apex test suites to run. Passed as --suite-names, one flag per suite. Cannot be combined with -ClassName or -TestName.
-- `-TestLevel` (String): Level of tests to run; default is RunLocalTests. Passed to sf as --test-level. Valid values: RunLocalTests, RunAllTestsInOrg, RunSpecifiedTests.
+- `-TestLevel` (String): Optional. Which tests run. Passed to sf as --test-level. Valid values: RunLocalTests, RunAllTestsInOrg, RunSpecifiedTests. When omitted psfdx passes no --test-level and the CLI default applies: the named classes, tests or suites if you give any, otherwise RunLocalTests. Naming classes, tests or suites needs RunSpecifiedTests or no -TestLevel.
 - `-CodeCoverage` (switch): Retrieve code coverage results. Adds --code-coverage.
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 
@@ -1580,7 +1580,7 @@ Code coverage is returned but never judged; there is no coverage threshold.
 - `-FlowName` (String[]): Flows to test (--class-names). Cannot be combined with -TestName or -SuiteName.
 - `-TestName` (String[]): Specific tests in Flow.Test form (--tests).
 - `-SuiteName` (String[]): Test suites to run (--suite-names).
-- `-TestLevel` (String): RunLocalTests (the CLI default), RunAllTestsInOrg or RunSpecifiedTests. Naming flows or tests needs RunSpecifiedTests, which is the default then.
+- `-TestLevel` (String): Optional. Which flow tests run. Passed to sf as --test-level. Valid values: RunLocalTests, RunAllTestsInOrg, RunSpecifiedTests. When omitted psfdx passes no --test-level and the CLI default applies: the named flows, tests or suites if you give any, otherwise RunLocalTests. Naming flows, tests or suites needs RunSpecifiedTests or no -TestLevel.
 - `-Synchronous` (switch): Run flow tests for one flow synchronously; if not specified, tests are run asynchronously. Adds --synchronous.
 - `-ResultFormat` (String): Format of the test results. Passed to sf as --result-format. Default: json. Valid values: human, tap, junit, json.
 - `-Concise` (switch): Display only failed test results; works with human-readable output only. Adds --concise.
@@ -1634,7 +1634,7 @@ Like Test-SalesforceFlow, but -TestName and -ClassName also accept Apex tests, a
 - `-TestName` (String[]): Individual tests to run: Apex as Class.method, flows as FlowName.TestName. Passed as --tests. Use only one of -ClassName, -TestName, -SuiteName and -TestCategory.
 - `-SuiteName` (String[]): Test suites to run. Passed as --suite-names. Use only one of -ClassName, -TestName, -SuiteName and -TestCategory.
 - `-TestCategory` (String[]): Run Apex tests, Flow tests or both, with -TestLevel. Passed as --test-category, one flag per category. Use only one of -ClassName, -TestName, -SuiteName and -TestCategory. Valid values: Apex, Flow.
-- `-TestLevel` (String): Level of tests to run; default is RunLocalTests. Passed to sf as --test-level. Valid values: RunLocalTests, RunAllTestsInOrg, RunSpecifiedTests.
+- `-TestLevel` (String): Optional. Which tests run. Passed to sf as --test-level. Valid values: RunLocalTests, RunAllTestsInOrg, RunSpecifiedTests. When omitted psfdx passes no --test-level and the CLI default applies: the named classes, tests or suites if you give any, otherwise RunLocalTests. Naming classes, tests or suites needs RunSpecifiedTests or no -TestLevel, and -TestCategory needs a -TestLevel.
 - `-Synchronous` (switch): Runs test methods from a single Apex class synchronously; if not specified, tests are run asynchronously. Adds --synchronous.
 - `-WaitMinutes` (Int32): Sets the streaming client socket timeout in minutes; specify a longer wait time if timeouts occur frequently. Passed to sf as --wait. Range: 0 to 1440.
 - `-ResultFormat` (String): Format of the test results. Passed to sf as --result-format. Default: json. Valid values: human, tap, junit, json.

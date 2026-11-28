@@ -701,7 +701,7 @@ Runs sf devops promotion complete. Deploys work items that were merged into the 
 - `-TargetStageId` (String, required): ID of the out-of-sync stage to deploy to. Passed to sf as --target-stage-id. Required.
 - `-WorkItemId` (String[]): IDs of specific work items to deploy. Each is passed to sf as its own --work-item-id. Leave it out to deploy all the undeployed work items of the stage; use it for the first stage of a pipeline, which has no source stage. Passed to sf as --work-item-id.
 - `-DeployAll` (switch): Deploy all the metadata in the branch, not only the changes that are not yet in the stage. Adds --deploy-all.
-- `-TestLevel` (String): Apex test level of the deployment. Valid values: NoTestRun, RunSpecifiedTests, RunLocalTests, RunAllTestsInOrg. NoTestRun is only for development orgs. Passed to sf as --test-level.
+- `-TestLevel` (String): Optional. Apex test level of the deployment. Valid values: NoTestRun, RunSpecifiedTests, RunLocalTests, RunAllTestsInOrg. NoTestRun is only for development orgs. Passed to sf as --test-level. The CLI default applies when omitted.
 - `-Tests` (String[]): Apex tests to run with -TestLevel RunSpecifiedTests. Each is passed to sf as its own --tests. Passed to sf as --tests.
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 - `-WhatIf` (switch): 
@@ -804,7 +804,7 @@ Runs sf devops promote. Give -WorkItemId to promote specific work items, or -Sta
 - `-DeployAll` (switch): Deploy all the metadata in the branch, not only the changes that are not yet in the target stage. Adds --deploy-all.
 - `-Force` (switch): Submit the promotion even if another promotion to the same target stage is in progress. Adds --force.
 - `-SkipValidation` (switch): Skip the check before the promotion that each work item has a pull request. Adds --skip-validation.
-- `-TestLevel` (String): Apex test level of the deployment. Valid values: NoTestRun, RunSpecifiedTests, RunLocalTests, RunAllTestsInOrg. NoTestRun is only for development orgs. Passed to sf as --test-level.
+- `-TestLevel` (String): Optional. Apex test level of the deployment. Valid values: NoTestRun, RunSpecifiedTests, RunLocalTests, RunAllTestsInOrg. NoTestRun is only for development orgs. Passed to sf as --test-level. The CLI default applies when omitted.
 - `-Tests` (String[]): Apex tests to run with -TestLevel RunSpecifiedTests. Each is passed to sf as its own --tests. Passed to sf as --tests.
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 - `-WhatIf` (switch): 
