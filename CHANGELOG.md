@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.69 - 2026-11-28
+
 - psfdx-metadata: New `Compare-SalesforceFields`, `Compare-SalesforcePermissions` and `Compare-SalesforceMetadata` compare two orgs without changing either. They return one structured row per difference (missing in one org, or a changed property with both values), report unsupported types and absent objects as differences, and stop with the org's name on an access failure instead of reporting it as missing. `Get-SalesforceFieldInventory` also returns each picklist's active values.
 
 ## 0.8.68 - 2026-11-28
