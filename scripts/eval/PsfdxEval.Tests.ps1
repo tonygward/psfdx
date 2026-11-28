@@ -156,6 +156,17 @@ Describe 'Transcripts, protocol and redaction' {
         $clean | Should -Not -Match 'AQ8AQKj|5Aep861|abc\.def|keep-out'
         $clean | Should -Match 'a@b\.c'
     }
+
+    It 'removes secret fields from tool output embedded as an escaped JSON string in a stream-json line' {
+        $toolOutput = '{"status":0,"result":{"username":"a@b.c","refreshToken":"5Aep-secret-value","clientSecret":"cs-secret","password":"pw-secret"}}'
+        $line = [pscustomobject]@{ type = 'user'; message = [pscustomobject]@{ content = @([pscustomobject]@{ type = 'tool_result'; content = $toolOutput }) } } | ConvertTo-Json -Compress -Depth 6
+        $line | Should -Match '\\"refreshToken\\"'
+        $clean = Protect-EvalText -Text $line
+        $clean | Should -Not -Match '5Aep-secret-value|cs-secret|pw-secret'
+        $clean | Should -Match 'a@b\.c'
+        { $clean | ConvertFrom-Json -ErrorAction Stop } | Should -Not -Throw -Because 'the line is still valid JSON'
+        (($clean | ConvertFrom-Json).message.content[0].content | ConvertFrom-Json).result.refreshToken | Should -Be '<redacted>'
+    }
 }
 
 Describe 'Summary' {

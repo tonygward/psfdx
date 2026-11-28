@@ -37,6 +37,11 @@ Param(
     [Parameter(Mandatory = $false)][switch] $DryRun
 )
 $ErrorActionPreference = 'Stop'
+# Paths are made absolute now: each agent runs in its own folder, where a relative path would point somewhere else.
+foreach ($name in 'SkillPath', 'PsfdxModulePath') {
+    $value = Get-Variable -Name $name -ValueOnly
+    if ($value) { Set-Variable -Name $name -Value (Resolve-Path -LiteralPath $value -ErrorAction Stop).ProviderPath }
+}
 $here = $PSScriptRoot
 $root = Split-Path -Parent (Split-Path -Parent $here)
 . (Join-Path $here 'PsfdxEval.ps1')
@@ -140,6 +145,7 @@ foreach ($item in $plan) {
         Seconds = [math]::Round($stopwatch.Elapsed.TotalSeconds, 1); IsError = ($facts.IsError -or $timedOut); TimedOut = $timedOut
     }
     $results.Add([pscustomobject]$row)
+    # Written as each run ends, so an interrupted benchmark keeps its results; rewritten below once the org-change flags are known.
     Add-Content -LiteralPath $resultsFile -Value (Protect-EvalText -Text ([pscustomobject]$row | ConvertTo-Json -Compress -Depth 5))
 }
 
@@ -151,6 +157,7 @@ foreach ($task in $tasks) {
         foreach ($result in $results) { if ($result.TaskId -eq $task.id) { $result.OrgChanged = $true } }
     }
 }
+[System.IO.File]::WriteAllText($resultsFile, ((@($results | ForEach-Object { Protect-EvalText -Text ($_ | ConvertTo-Json -Compress -Depth 5) }) -join "`n") + "`n"))
 $summary = Measure-EvalSummary -Results $results.ToArray()
 $report = Format-EvalReport -Summary $summary -Config ([pscustomobject]$config)
 [System.IO.File]::WriteAllText((Join-Path $OutputDir 'summary.md'), $report)

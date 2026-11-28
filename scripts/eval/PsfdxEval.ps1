@@ -236,7 +236,9 @@ function Protect-EvalText {
     $out = [regex]::Replace($Text, '00D[A-Za-z0-9]{12,15}![A-Za-z0-9._\-]+', '<redacted-access-token>')
     $out = [regex]::Replace($out, 'force://[^\s"''<>]+', '<redacted-auth-url>')
     $out = [regex]::Replace($out, '(?i)(bearer\s+)[A-Za-z0-9._!\-]+', '$1<redacted>')
-    $out = [regex]::Replace($out, '(?i)("?(accessToken|refreshToken|sfdxAuthUrl|clientSecret|password)"?\s*[:=]\s*)"[^"]*"', '$1"<redacted>"')
+    $out = [regex]::Replace($out, '(?i)("?(accessToken|refreshToken|sfdxAuthUrl|clientSecret|password|privateKey)"?\s*[:=]\s*)"[^"]*"', '$1"<redacted>"')
+    # The same fields inside a JSON string, as stream-json embeds tool output: \"refreshToken\":\"...\" (any depth of escaping).
+    $out = [regex]::Replace($out, '(?i)((\\+)"(accessToken|refreshToken|sfdxAuthUrl|clientSecret|password|privateKey)\2"\s*:\s*)\2"(?:(?!\2").)*?\2"', '$1$2"<redacted>$2"')
     return $out
 }
 
@@ -296,10 +298,11 @@ function Format-EvalReport {
     $lines.Add('')
     $lines.Add('| Task | Arm | Correct | Accuracy | Agent tool calls | sf calls | Input tokens | Output tokens | Seconds |')
     $lines.Add('| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |')
-    $cell = { param($s) if ($null -eq $s -or $null -eq $s.Mean) { '-' } else { '{0} ({1})' -f $s.Mean, $s.StdDev } }
+    $cell = { param($s) if ($null -eq $s -or $null -eq $s.Mean) { '-' } else { [string]::Format([System.Globalization.CultureInfo]::InvariantCulture, '{0} ({1})', $s.Mean, $s.StdDev) } }
     foreach ($row in $Summary) {
         $accuracy = '-'
-        if ($null -ne $row.Accuracy) { $accuracy = '{0:P0}' -f $row.Accuracy }
+        # Formatted by hand: the P format follows the current culture (67 % on some systems).
+        if ($null -ne $row.Accuracy) { $accuracy = ([string][math]::Round([double]$row.Accuracy * 100)) + '%' }
         $lines.Add(('| {0} | {1} | {2}/{3} | {4} | {5} | {6} | {7} | {8} | {9} |' -f $row.TaskId, $row.Arm, $row.CorrectRuns, $row.ValidRuns, $accuracy, (& $cell $row.ToolCalls), (& $cell $row.SfCalls), (& $cell $row.InputTokens), (& $cell $row.OutputTokens), (& $cell $row.Seconds)))
     }
     return ($lines -join "`n") + "`n"
