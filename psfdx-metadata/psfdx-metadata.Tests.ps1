@@ -558,6 +558,37 @@ Describe 'Describe-SalesforceFields' {
             $out[1].name | Should -Be 'Name'
             Assert-MockCalled Describe-SalesforceObject -Times 1 -ParameterFilter { $Name -eq 'Account' -and $TargetOrg -eq 'me' }
         }
+
+        It 'keeps every property of the field describe, including false, null, nested and namespaced values' {
+            Mock Invoke-Salesforce {
+                '{"status":0,"result":{"name":"Account","fields":[' +
+                '{"name":"acme__Score__c","label":"Score","type":"double","byteLength":0,"custom":true,"nillable":true,"calculated":true,"calculatedFormula":"1+1","referenceTo":[],"precision":18,"scale":2,"defaultValue":null,"picklistValues":[]},' +
+                '{"name":"ParentId","label":"Parent","type":"reference","byteLength":18,"custom":false,"nillable":true,"calculated":false,"referenceTo":["Account"],"relationshipName":"Parent","picklistValues":[]},' +
+                '{"name":"Rating","label":"Rating","type":"picklist","byteLength":120,"custom":false,"nillable":true,"calculated":false,"referenceTo":[],"picklistValues":[{"value":"Hot","active":true,"defaultValue":false}]}' +
+                ']}}'
+            }
+            Mock Describe-SalesforceObject { Show-SalesforceResult -Result (Invoke-Salesforce -FilePath 'sf' -Arguments @('sobject', 'describe')) }
+            $out = @(Describe-SalesforceFields -ObjectName 'Account')
+            ($out.name -join ',') | Should -Be 'acme__Score__c,ParentId,Rating'
+            $score = $out[0]
+            $score.custom | Should -BeTrue
+            $score.calculated | Should -BeTrue
+            $score.calculatedFormula | Should -Be '1+1'
+            $score.scale | Should -Be 2
+            $score.PSObject.Properties.Match('defaultValue').Count | Should -Be 1 -Because 'null values are kept'
+            $parent = $out[1]
+            $parent.custom | Should -BeFalse
+            $parent.calculated | Should -BeFalse
+            @($parent.referenceTo) | Should -Be @('Account')
+            $parent.relationshipName | Should -Be 'Parent'
+            $out[2].picklistValues[0].value | Should -Be 'Hot'
+            $out[2].picklistValues[0].defaultValue | Should -BeFalse
+        }
+
+        It 'shows name, label, type and byteLength in the default table view' {
+            $out = @(Describe-SalesforceFields -ObjectName 'Account')
+            $out[0].PSStandardMembers.DefaultDisplayPropertySet.ReferencedPropertyNames | Should -Be @('name', 'label', 'type', 'byteLength')
+        }
     }
 }
 
@@ -573,6 +604,30 @@ Describe 'Describe-SalesforceMetadataTypes' {
             Mock Invoke-Salesforce { '{"status":0,"result":{}}' }
             $out = Describe-SalesforceMetadataTypes
             @($out).Count | Should -Be 0
+        }
+
+        It 'returns the complete type objects with -Detailed' {
+            Mock Invoke-Salesforce { '{"status":0,"result":{"metadataObjects":[{"xmlName":"Report","directoryName":"reports","suffix":"report","inFolder":true,"metaFile":false,"childXmlNames":[]},{"xmlName":"CustomObject","directoryName":"objects","suffix":"object","inFolder":false,"metaFile":false,"childXmlNames":["CustomField","ValidationRule"]}]}}' }
+            $out = @(Describe-SalesforceMetadataTypes -Detailed)
+            $out.Count | Should -Be 2
+            $out[0].inFolder | Should -BeTrue
+            $out[0].directoryName | Should -Be 'reports'
+            $out[1].inFolder | Should -BeFalse
+            @($out[1].childXmlNames) | Should -Be @('CustomField', 'ValidationRule')
+            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'org|list|metadata-types|--json' }
+        }
+
+        It 'throws a CLI failure instead of returning an empty list' {
+            Mock Invoke-Salesforce { '{"status":1,"name":"NoOrgFound","message":"No authorization information found for nobody."}' }
+            { Describe-SalesforceMetadataTypes -TargetOrg nobody } | Should -Throw -ExpectedMessage '*No authorization information found*'
+        }
+
+        It 'still lets -Type validation fall back to the built-in list when the org cannot be listed' {
+            Clear-SalesforceMetadataTypeCache
+            Mock Invoke-Salesforce { '{"status":1,"message":"No authorization information found."}' }
+            $types = @(Get-SalesforceMetadataTypeValidValues)
+            $types | Should -Contain 'ApexClass'
+            Clear-SalesforceMetadataTypeCache
         }
     }
 }

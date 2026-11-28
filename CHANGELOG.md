@@ -5,6 +5,12 @@
 - psfdx-metadata: `Retrieve-SalesforceComponent`, `Retrieve-SalesforceField` and `Retrieve-SalesforceValidationRule` return the CLI's result as an object (status, success and each retrieved file's name, type, state and path) instead of text, and throw when the retrieve fails. Outside a Salesforce DX project they now stop before calling the CLI and explain how to fix it.
 - psfdx-metadata, psfdx-development, psfdx-devops: the `-TestLevel` help of every deploy, validate and test cmdlet now lists exactly the values it accepts and says what happens when you leave it out. `Test-SalesforceDeploy` no longer suggests `NoTests`, which it never accepted.
 
+## 0.8.66 - 2026-11-28
+
+- psfdx-metadata: `Describe-SalesforceFields` returns every property of each field (custom, nillable, referenceTo, relationshipName, calculated, picklistValues and more) instead of only name, label, type and byteLength. The default table looks the same, but `Export-Csv` now writes every column, so select the columns you want first.
+- psfdx-metadata: `Describe-SalesforceMetadataTypes -Detailed` returns each type's directory, suffix, folder and child types. A CLI failure now throws instead of returning an empty list.
+- psfdx, psfdx-org: `Get-SalesforceConnections` and `Get-SalesforceScratchOrgs` also return the non-secret details the CLI reports, such as a scratch org's expiry date, Dev Hub and edition, or an org's API version and whether it is a sandbox. Access tokens are still never returned. `Get-SalesforceScratchOrgs` now throws on a CLI failure instead of returning nothing.
+
 ## 0.8.65 - 2026-11-28
 
 - psfdx-development: `Get-SalesforceCodeCoverage -Aggregate` returns each Apex class and trigger's combined coverage from `ApexCodeCoverageAggregate`, calculated from covered and uncovered lines rather than averaging test percentages, with its Id, type and namespace. `-Threshold 75` lists only those below 75%, and `-IncludeMissing` adds classes and triggers that have no coverage data. Classes with no executable lines have no percentage instead of 0%. Without `-Aggregate` the per-test output is unchanged.
