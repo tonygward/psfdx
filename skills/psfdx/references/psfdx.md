@@ -1380,16 +1380,17 @@ Shows the org's limits and how much of each is left.
 #### Syntax
 
 ```powershell
-Get-SalesforceLimits [[-TargetOrg] <String>] [<CommonParameters>]
+Get-SalesforceLimits [[-TargetOrg] <String>] [[-Threshold] <Double>] [<CommonParameters>]
 ```
 
 #### Description
 
-Runs sf org list limits and returns one object per limit with its name, max and remaining values.
+Runs sf org list limits and returns one object per limit with the name, max and remaining values the CLI reports, plus two calculated properties: Used is max minus remaining, in the limit's own unit (requests, MB, emails and so on). UsedPercent is Used as a percentage of max (0 to 100, a number rounded to two decimal places, not a string). When max is 0, missing or not a number (an unlimited, disabled or unknown limit), Used and UsedPercent are $null rather than a guess. Use -Threshold to return only the limits whose UsedPercent is at or above a value; limits with no UsedPercent are left out.
 
 #### Parameters
 
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+- `-Threshold` (Double): Optional. A percentage from 0 to 100. Returns only the limits whose UsedPercent is greater than or equal to this value (the boundary is inclusive). Limits with an unknown UsedPercent are not returned. Applied by psfdx; no CLI flag.
 
 #### Salesforce CLI
 
@@ -1398,10 +1399,10 @@ Runs sf org list limits and returns one object per limit with its name, max and 
 #### Examples
 
 ```powershell
-PS> Get-SalesforceLimits -TargetOrg prod | Where-Object remaining -lt 1000
+PS> Get-SalesforceLimits -TargetOrg prod -Threshold 80 | Sort-Object UsedPercent -Descending | Select-Object name, Used, max, UsedPercent
 ```
 
-Limits that are nearly used up.
+Limits that are 80% or more used, highest first.
 
 #### Remarks
 
