@@ -82,7 +82,7 @@ Clear-SalesforceMetadataTypeCache [<CommonParameters>]
 
 #### Description
 
-Does not use the Salesforce CLI. psfdx caches the list of metadata types for the session so -Type can be completed and checked; this removes the cache so the next use asks the org again.
+Does not use the Salesforce CLI. psfdx caches each org's list of metadata types for the session so -Type can be completed and checked (an unknown type gives a warning); this removes the cache for every org so the next use asks the org again.
 
 #### Salesforce CLI
 
@@ -315,7 +315,7 @@ Runs sf org list metadata for a metadata type, for example ApexClass or CustomOb
 
 #### Parameters
 
-- `-MetadataType` (String, required): Metadata type to list, for example ApexClass. Passed to sf as --metadata-type. Required. Tab completion offers the types of the org.
+- `-MetadataType` (String, required): Metadata type to list, for example ApexClass. Passed to sf as --metadata-type. Required. Tab completion offers the org's types and the types the CLI lists; a type in neither gives a warning but is still passed.
 - `-Folder` (String): Folder that holds the components, for types that are stored in folders. Passed to sf as --folder.
 - `-OutputFile` (String): Path of a file for the CLI to write the result to. Passed to sf as --output-file. The folder it goes in must exist. The cmdlet still returns the components.
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
@@ -961,7 +961,7 @@ Runs sf project deploy start with --metadata Type:Name or --source-dir, with opt
 
 #### Parameters
 
-- `-Type` (String): Metadata type, for example ApexClass. Completes from the org's metadata types. Needed unless -SourceDir is given. Passed to sf as --metadata.
+- `-Type` (String): Metadata type, for example ApexClass or RecordType. Completes from the org's metadata types and the types the CLI lists; a type in neither gives a warning but is still passed. Needed unless -SourceDir is given. Passed to sf as --metadata.
 - `-Name` (String): Name of the component. Needs -Type. Passed as --metadata Type:Name.
 - `-SourceDir` (String): Path to the local source files to deploy. Passed to sf as --source-dir.
 - `-IgnoreConflicts` (switch): Ignore conflicts and deploy local files, even if they overwrite changes in the org. Adds --ignore-conflicts.
@@ -1505,13 +1505,13 @@ Retrieve-SalesforceComponent [[-Type] <String>] [[-Name] <String>] [[-ChildName]
 
 #### Description
 
-Runs sf project retrieve start with --metadata Type, Type:Name or Type:Name.ChildName, or with -SourceDir, and returns the CLI's result as an object: status, success, done, the retrieved files (fullName, type, state and filePath of each) and any messages. The type is checked against the org's metadata types. A failed retrieve throws with the CLI's message.
+Runs sf project retrieve start with --metadata Type, Type:Name or Type:Name.ChildName, or with -SourceDir, and returns the CLI's result as an object: status, success, done, the retrieved files (fullName, type, state and filePath of each) and any messages. The type completes from the org's metadata types and the types the CLI lists; a type in neither gives a warning but is still passed to sf. A failed retrieve throws with the CLI's message.
 
 It must run inside a Salesforce DX project, because the CLI writes the files into the project's package directories. If there is no sfdx-project.json in the current folder or any parent folder, it throws before calling the CLI and says how to fix it: change to a project folder, create one with New-SalesforceProject, or use Retrieve-SalesforceMetadata with a package.xml manifest, which needs no project.
 
 #### Parameters
 
-- `-Type` (String): Metadata type, for example ApexClass or CustomField. Required unless you give -SourceDir; completes from the org's metadata types and is checked.
+- `-Type` (String): Metadata type, for example ApexClass or CustomField. Required unless you give -SourceDir; completes from the org's metadata types and the types the CLI lists, and warns (without stopping) for a type in neither.
 - `-Name` (String): Name of the component, for example an object name for a field. Together with -Type it forms --metadata Type:Name.
 - `-ChildName` (String): Metadata component names to retrieve. Wildcards (`*`) supported as long as you use quotes, such as `ApexClass:MyClass*`. Passed to sf as --metadata.
 - `-SourceDir` (String[]): Local source folders or files whose components are retrieved from the org. Each path must exist. Use instead of -Type. Passed as one --source-dir per value.

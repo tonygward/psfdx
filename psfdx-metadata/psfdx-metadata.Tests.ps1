@@ -713,6 +713,49 @@ Describe 'Metadata type valid-set caching' {
             $values | Should -Contain 'ValidationRule'
             $values | Should -Contain 'ApexClass'
         }
+        It 'adds the built-in types to the org''s types, because the org never lists child types' {
+            Clear-SalesforceMetadataTypeCache
+            Mock Invoke-Salesforce { '{"status":0,"result":{"metadataObjects":[{"xmlName":"OrgOnlyType__x"}]}}' }
+            $values = Get-SalesforceMetadataTypeValidValues
+            $values | Should -Contain 'OrgOnlyType__x'
+            $values | Should -Contain 'RecordType'
+            $values | Should -Contain 'Bot'
+        }
+        It 'asks -TargetOrg for its types, not the default org' {
+            Clear-SalesforceMetadataTypeCache
+            Mock Invoke-Salesforce { '{"status":0,"result":{"metadataObjects":[{"xmlName":"ApexClass"}]}}' }
+            Get-SalesforceMetadataTypeValidValues -TargetOrg dev1 | Out-Null
+            Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'org|list|metadata-types|--target-org|dev1|--json' }
+        }
+        It 'caches each org separately' {
+            Clear-SalesforceMetadataTypeCache
+            Mock Invoke-Salesforce { '{"status":0,"result":{"metadataObjects":[{"xmlName":"ApexClass"}]}}' }
+            Get-SalesforceMetadataTypeValidValues -TargetOrg dev1 | Out-Null
+            Get-SalesforceMetadataTypeValidValues -TargetOrg DEV1 | Out-Null
+            Get-SalesforceMetadataTypeValidValues -TargetOrg dev2 | Out-Null
+            Get-SalesforceMetadataTypeValidValues | Out-Null
+            Assert-MockCalled Invoke-Salesforce -Times 3 -Exactly
+            Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'org|list|metadata-types|--json' }
+        }
+    }
+}
+
+Describe 'Built-in metadata type list' {
+    InModuleScope 'psfdx-metadata' {
+        BeforeAll { $script:builtIn = @(Get-SalesforceMetadataTypesDefault) }
+        It 'lists the CLI registry''s top-level types, such as <_>' -ForEach 'ApexClass', 'Bot', 'GenAiPlanner', 'AiAgentDefinition', 'ExperienceBundle', 'Territory2', 'Translations', 'ReportFolder' {
+            $script:builtIn | Should -Contain $_
+        }
+        It 'lists the CLI registry''s child types, such as <_>' -ForEach 'CustomField', 'ValidationRule', 'RecordType', 'ListView', 'WebLink', 'CompactLayout', 'FieldSet', 'CustomLabel', 'WorkflowRule', 'SharingCriteriaRule' {
+            $script:builtIn | Should -Contain $_
+        }
+        It 'leaves out ExperienceContainer, which the CLI registry does not have' {
+            $script:builtIn | Should -Not -Contain 'ExperienceContainer'
+        }
+        It 'has no duplicates or blanks' {
+            @($script:builtIn | Where-Object { [string]::IsNullOrWhiteSpace($_) }).Count | Should -Be 0
+            @($script:builtIn | Sort-Object -Unique).Count | Should -Be $script:builtIn.Count
+        }
     }
 }
 
@@ -729,15 +772,26 @@ Describe 'Metadata -Type validation and completion' {
                 @($attributes | Where-Object { $_ -is [System.Management.Automation.ArgumentCompleterAttribute] }).Count | Should -Be 1
             }
         }
-        It 'Retrieve-SalesforceComponent rejects an unknown type without calling sf' {
-            { Retrieve-SalesforceComponent -Type 'NotAType' } |
-                Should -Throw -ExpectedMessage "Unknown metadata type 'NotAType'*"
-            Assert-MockCalled Invoke-Salesforce -Times 0
+        It 'Retrieve-SalesforceComponent warns about an unknown type and still runs sf with it' {
+            Mock Invoke-Salesforce { '{"status":0,"result":{"done":true,"status":"Succeeded","success":true,"files":[]}}' }
+            Mock Find-SalesforceProjectFile { 'C:/project/sfdx-project.json' }
+            Retrieve-SalesforceComponent -Type 'NotAType' -TargetOrg dev1 -WarningVariable warned -WarningAction SilentlyContinue | Out-Null
+            "$warned" | Should -BeLike "*Metadata type 'NotAType' is not one of*"
+            Assert-MockCalled Get-SalesforceMetadataTypeValidValues -ParameterFilter { $TargetOrg -eq 'dev1' }
+            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'project|retrieve|start|--metadata|NotAType|--target-org|dev1|--json' }
         }
-        It 'Deploy-SalesforceComponent rejects an unknown type without calling sf' {
-            { Deploy-SalesforceComponent -Type 'NotAType' } |
-                Should -Throw -ExpectedMessage "Unknown metadata type 'NotAType'*"
-            Assert-MockCalled Invoke-Salesforce -Times 0
+        It 'Deploy-SalesforceComponent warns about an unknown type and still runs sf with it' {
+            Mock Invoke-Salesforce { '{"status":0,"result":{"done":true,"status":"Succeeded","success":true,"files":[]}}' }
+            Mock Find-SalesforceProjectFile { 'C:/project/sfdx-project.json' }
+            Deploy-SalesforceComponent -Type 'NotAType' -WarningVariable warned -WarningAction SilentlyContinue | Out-Null
+            "$warned" | Should -BeLike "*Metadata type 'NotAType' is not one of*"
+            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -like 'project|deploy|start|--metadata|NotAType|*' }
+        }
+        It 'does not warn about a known type' {
+            Mock Invoke-Salesforce { '{"status":0,"result":{"done":true,"status":"Succeeded","success":true,"files":[]}}' }
+            Mock Find-SalesforceProjectFile { 'C:/project/sfdx-project.json' }
+            Retrieve-SalesforceComponent -Type 'ApexClass' -WarningVariable warned | Out-Null
+            @($warned).Count | Should -Be 0
         }
         It 'accepts a known type case-insensitively, as ValidateSet did' {
             Mock Invoke-Salesforce { '{"status":0,"result":{"done":true,"status":"Succeeded","success":true,"files":[]}}' }
@@ -764,6 +818,19 @@ Describe 'Metadata -Type argument completer' {
             Where-Object { $_ -is [System.Management.Automation.ArgumentCompleterAttribute] }
         $completions = @(& $completer.ScriptBlock $_ 'Type' 'ApexTr' $null @{})
         $completions.CompletionText | Should -Be @('ApexTrigger')
+    }
+    It 'completes child types such as RecordType' {
+        $completer = (Get-Command Retrieve-SalesforceComponent).Parameters['Type'].Attributes |
+            Where-Object { $_ -is [System.Management.Automation.ArgumentCompleterAttribute] }
+        $completions = @(& $completer.ScriptBlock 'Retrieve-SalesforceComponent' 'Type' 'RecordTy' $null @{})
+        $completions.CompletionText | Should -Be @('RecordType')
+    }
+    It 'completes from the org given by -TargetOrg' {
+        & (Get-Module psfdx-metadata) { Clear-SalesforceMetadataTypeCache }
+        $completer = (Get-Command Retrieve-SalesforceComponent).Parameters['Type'].Attributes |
+            Where-Object { $_ -is [System.Management.Automation.ArgumentCompleterAttribute] }
+        & $completer.ScriptBlock 'Retrieve-SalesforceComponent' 'Type' 'Apex' $null @{ TargetOrg = 'dev1' } | Out-Null
+        Assert-MockCalled Describe-SalesforceMetadataTypes -ModuleName 'psfdx-metadata' -ParameterFilter { $TargetOrg -eq 'dev1' }
     }
 }
 
@@ -1098,8 +1165,17 @@ Describe 'psfdx-metadata sf org parity (issue 248)' {
                 Get-SalesforceMetadataComponents -MetadataType Report -Folder 'Sales Reports' -OutputFile $file | Out-Null
                 Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq "org|list|metadata|--metadata-type|Report|--folder|Sales Reports|--output-file|$file|--json" }
             }
-            It 'rejects an unknown metadata type and a missing output folder before running sf' {
-                { Get-SalesforceMetadataComponents -MetadataType NotAType } | Should -Throw -ExpectedMessage '*Unknown metadata type*'
+            It 'lists a child type such as RecordType without a warning' {
+                Get-SalesforceMetadataComponents -MetadataType RecordType -TargetOrg dev1 -WarningVariable warned | Out-Null
+                @($warned).Count | Should -Be 0
+                Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'org|list|metadata|--metadata-type|RecordType|--target-org|dev1|--json' }
+            }
+            It 'warns about an unknown metadata type but still runs sf' {
+                Get-SalesforceMetadataComponents -MetadataType NotAType -WarningVariable warned -WarningAction SilentlyContinue | Out-Null
+                "$warned" | Should -BeLike "*Metadata type 'NotAType' is not one of*"
+                Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'org|list|metadata|--metadata-type|NotAType|--json' }
+            }
+            It 'rejects a missing output folder before running sf' {
                 { Get-SalesforceMetadataComponents -MetadataType ApexClass -OutputFile (Join-Path $TestDrive 'nope/out.json') } | Should -Throw -ExpectedMessage '*does not exist*'
                 Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
             }
