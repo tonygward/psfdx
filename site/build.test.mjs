@@ -69,6 +69,12 @@ test('the sections are present, in order', () => {
   assert.ok(html.indexOf('id="console"') > html.indexOf('class="hero"') && html.indexOf('id="console"') < html.indexOf('class="marquee-band"'), 'the console sits in the hero');
 });
 
+test('header links use the secondary button styling and a yellow GitHub CTA', () => {
+  assert.match(css, /\.nav-list a \{[^}]*border: 2px solid var\(--border-strong\);[^}]*border-radius: 12px;[^}]*background: rgba\(10, 33, 80, 0\.6\)/);
+  assert.match(css, /\.nav-list a\.nav-cta \{[^}]*background: var\(--yellow\)/);
+  assert.match(css, /\.nav-list a:focus-visible \{[^}]*outline:/);
+});
+
 test('the header links work: Modules, Releases and the GitHub pill', () => {
   const nav = html.match(/<nav aria-label="Main">[\s\S]*?<\/nav>/)[0];
   assert.match(nav, /href="\/modules\/">Read the docs</);
