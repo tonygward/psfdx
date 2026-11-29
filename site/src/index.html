@@ -34,7 +34,7 @@
       <a class="brand" href="/" aria-label="psfdx home"><img src="/psfdx-logo.png" width="803" height="209" alt="psfdx"></a>
       <nav aria-label="Main">
         <ul class="nav-list">
-          <li><a href="/modules/">Modules</a></li>
+          <li><a href="/modules/">Modules</a></li><li><a href="/beyond-cli/">Beyond CLI</a></li>
           <li><a href="%GITHUB_URL%/releases">Releases</a></li>
           <li><a class="nav-cta" href="%GITHUB_URL%"><span aria-hidden="true">★</span> GitHub</a></li>
         </ul>
@@ -182,13 +182,43 @@ DESCRIPTION
       </div>
     </section>
 
-    <section id="modules" class="section modules" aria-labelledby="modules-title">
+    <section id="beyond-cli" class="section beyond" aria-labelledby="beyond-cli-title">
       <div class="wrap">
-        <p class="eyebrow"><span class="prompt">PS&gt;</span> Get-Command -Module 'psfdx*'</p>
-        <h2 id="modules-title"><span class="h1-line">One install.</span> <span class="h1-line">Every Salesforce workflow.</span></h2>
-        <p class="section-intro">Ten modules cover connections, data, metadata, orgs, logs, development, DevOps Center, packages, Agentforce and CLI plugins.</p>
+        <h2 id="beyond-cli-title">Beyond Salesforce CLI</h2>
+        <p class="section-intro">PSFDX goes beyond wrapping Salesforce CLI commands. It combines queries, metadata and structured PowerShell objects into higher-level workflows for Salesforce developers, administrators and architects.</p>
+        <div class="beyond-examples">
+<article class="beyond-example" aria-labelledby="beyond-compare-title">
+<h3 id="beyond-compare-title">Compare Salesforce environments</h3>
+<p><strong>The problem:</strong> a release works in UAT but not in production, and you suspect the fields have drifted apart.</p>
+<div class="code-box terminal-example"><pre><code><span class="terminal-line"><span class="ps-prompt">PS&gt;</span> <span class="cmd">Compare-SalesforceFields</span> <span class="param">-SourceOrg</span> <span class="v">uat</span> <span class="param">-TargetOrg</span> <span class="v">prod</span> <span class="param">-ObjectName</span> <span class="v">Account</span>, <span class="v">Opportunity</span> |</span>
+<span class="terminal-line terminal-continuation"><span class="cmd">Format-Table</span> ObjectName, FieldName, Difference, Property, SourceValue, TargetValue</span>
+<span class="terminal-output terminal-table">ObjectName  FieldName           Difference      Property       SourceValue                  TargetValue
+----------  ---------           ----------      --------       -----------                  -----------
+Account     Customer_Tier__c    Changed         PicklistValues ["Gold","Platinum","Silver"] ["Gold","Silver"]
+Account     Region__c           MissingInTarget Type           picklist
+Opportunity Discount_Percent__c Changed         Precision      5                            3
+Opportunity Partner_Code__c     Changed         Length         20                           10
+Opportunity Partner_Code__c     Changed         Nillable       true                         false</span></code></pre></div>
+<p class="example-note">Illustrative output from made-up orgs. Its shape and formatting are what the command returns.</p>
+<p>One row per difference: fields missing from either org, and each changed property with both values. It only reads the orgs. With the CLI alone you would run <code>sf sobject describe</code> for each object in each org, then match the fields and compare the properties in your own script. See <a href="/modules/psfdx-metadata/#Compare-SalesforceFields"><code>Compare-SalesforceFields</code></a>, <a href="/modules/psfdx-metadata/#Compare-SalesforcePermissions"><code>Compare-SalesforcePermissions</code></a> and <a href="/modules/psfdx-metadata/#Compare-SalesforceMetadata"><code>Compare-SalesforceMetadata</code></a>.</p>
+</article>
+<article class="beyond-example" aria-labelledby="beyond-coverage-title">
+<h3 id="beyond-coverage-title">Find Apex coverage gaps</h3>
+<p><strong>The problem:</strong> you need to know which classes and triggers have too little test coverage before a release.</p>
+<div class="code-box terminal-example"><pre><code><span class="terminal-line"><span class="ps-prompt">PS&gt;</span> <span class="cmd">Get-SalesforceCodeCoverage</span> <span class="param">-Aggregate</span> <span class="param">-Threshold</span> <span class="v">75</span> <span class="param">-TargetOrg</span> <span class="v">my-sandbox</span> |</span>
+<span class="terminal-line terminal-continuation"><span class="cmd">Sort-Object</span> CoveragePercent |</span>
+<span class="terminal-line terminal-continuation"><span class="cmd">Format-Table</span> Name, Type, NumLinesCovered, NumLinesUncovered, CoveragePercent</span>
+<span class="terminal-output terminal-table">Name               Type        NumLinesCovered NumLinesUncovered CoveragePercent
+----               ----        --------------- ----------------- ---------------
+InvoiceService     ApexClass                41                59           41.00
+OpportunityTrigger ApexTrigger              12                 8           60.00
+DiscountCalculator ApexClass                88                32           73.33</span></code></pre></div>
+<p class="example-note">Illustrative output from a made-up org. Its shape and formatting are what the command returns.</p>
+<p>Each class and trigger below the threshold, with its covered and uncovered lines and its combined coverage from every test run in the org. With the CLI alone you would query <code>ApexCodeCoverageAggregate</code>, <code>ApexClass</code> and <code>ApexTrigger</code> through the Tooling API, join them and work out the percentages yourself. The threshold is a diagnostic filter that you choose. It does not tell you whether a deployment will pass: Salesforce checks coverage during the deployment itself. See <a href="/modules/psfdx-development/#Get-SalesforceCodeCoverage"><code>Get-SalesforceCodeCoverage</code></a>.</p>
+</article>
+        </div>
         <div class="cta-row">
-          <a class="button secondary" href="/modules/">Browse all modules →</a>
+          <a class="button secondary" href="/beyond-cli/">More beyond Salesforce CLI →</a>
         </div>
       </div>
     </section>

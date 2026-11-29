@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Beyond Salesforce CLI | psfdx</title>
+  <meta name="description" content="What psfdx adds on top of the Salesforce CLI: cross-org comparisons, aggregate Apex coverage, limit thresholds, field and flow inventories, deployment summaries, safe pipelines and the PSFDX Agent Skill.">
+  <link rel="canonical" href="%SITE_URL%/beyond-cli/">
+  <meta name="theme-color" content="#010F2B">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="/" aria-label="psfdx home"><img src="/psfdx-logo.png" width="803" height="209" alt="psfdx"></a>
+      <nav aria-label="Main">
+        <ul class="nav-list">
+          <li><a href="/modules/">Modules</a></li><li><a href="/beyond-cli/" aria-current="page">Beyond CLI</a></li>
+          <li><a href="%GITHUB_URL%/releases">Releases</a></li>
+          <li><a class="nav-cta" href="%GITHUB_URL%"><span aria-hidden="true">★</span> GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="section">
+    <div class="wrap documentation beyond-page">
+      <p class="eyebrow">BEYOND SALESFORCE CLI</p>
+      <h1>Beyond Salesforce CLI</h1>
+      <p class="tagline">Higher-level workflows built from queries, metadata and PowerShell objects.</p>
+      <p class="section-intro">Most psfdx commands are direct wrappers: one cmdlet runs one <code>sf</code> command and returns its result as objects. The <a href="%GITHUB_URL%/blob/main/docs/cli-parity.md">Salesforce CLI parity report</a> tracks that coverage. The commands on this page do more. Each one combines several queries or CLI calls, joins and compares the results, and returns one flat object per answer.</p>
+      <p>Everything here can also be done by combining Salesforce CLI commands with your own scripts. psfdx packages that work as tested, documented commands. Every example below is from the command's own help. Sample output is from made-up orgs, labelled as such, and has the shape and formatting the command returns.</p>
+
+      <nav aria-label="On this page">
+        <ul class="page-index">
+          <li><a href="#compare">Compare orgs</a></li>
+          <li><a href="#coverage">Aggregate Apex coverage</a></li>
+          <li><a href="#limits">Limits and thresholds</a></li>
+          <li><a href="#inventories">Field and flow inventories</a></li>
+          <li><a href="#deployments">Deployment summaries</a></li>
+          <li><a href="#pipelines">Pipelines and safe previews</a></li>
+          <li><a href="#agents">Agent Skill and AI workflows</a></li>
+          <li><a href="#more">Other higher-level commands</a></li>
+        </ul>
+      </nav>
+
+      <section class="outcome" id="compare" aria-labelledby="compare-title">
+        <h2 id="compare-title">Compare fields, permissions and metadata across orgs</h2>
+        <p><strong>With Salesforce CLI alone:</strong> run <code>sf sobject describe</code> for each object in each org and compare the fields yourself; query <code>PermissionSet</code>, <code>ObjectPermissions</code> and <code>FieldPermissions</code> in both orgs with <code>sf data query</code> and match the rows; list components with <code>sf org list metadata</code>, retrieve them from both orgs with <code>sf project retrieve start</code> and diff the files.</p>
+        <p><strong>With psfdx:</strong> one command per question, returning one row per difference. All three only read the orgs: nothing is deployed or changed.</p>
+        <div class="code-box terminal-example"><pre><code><span class="terminal-line"><span class="ps-prompt">PS&gt;</span> <span class="cmd">Compare-SalesforceFields</span> <span class="param">-SourceOrg</span> <span class="v">uat</span> <span class="param">-TargetOrg</span> <span class="v">prod</span> <span class="param">-ObjectName</span> <span class="v">Account</span>, <span class="v">Opportunity</span> |</span>
+<span class="terminal-line terminal-continuation"><span class="cmd">Format-Table</span> ObjectName, FieldName, Difference, Property, SourceValue, TargetValue</span>
+<span class="terminal-output terminal-table">ObjectName  FieldName           Difference      Property       SourceValue                  TargetValue
+----------  ---------           ----------      --------       -----------                  -----------
+Account     Customer_Tier__c    Changed         PicklistValues ["Gold","Platinum","Silver"] ["Gold","Silver"]
+Account     Region__c           MissingInTarget Type           picklist
+Opportunity Discount_Percent__c Changed         Precision      5                            3
+Opportunity Partner_Code__c     Changed         Length         20                           10
+Opportunity Partner_Code__c     Changed         Nillable       true                         false</span></code></pre></div>
+        <p class="example-note">Illustrative output from made-up orgs.</p>
+        <div class="code-box terminal-example"><pre><code><span class="terminal-line"><span class="ps-prompt">PS&gt;</span> <span class="cmd">Compare-SalesforcePermissions</span> <span class="param">-SourceOrg</span> <span class="v">uat</span> <span class="param">-TargetOrg</span> <span class="v">prod</span> <span class="param">-PermissionSet</span> <span class="v">Sales_Ops</span> <span class="param">-ObjectName</span> <span class="v">Opportunity</span> |</span>
+<span class="terminal-line terminal-continuation"><span class="cmd">Format-Table</span> Kind, ObjectName, FieldName, Permission, SourceValue, TargetValue</span>
+<span class="terminal-line"><span class="ps-prompt">PS&gt;</span> <span class="cmd">Compare-SalesforceMetadata</span> <span class="param">-SourceOrg</span> <span class="v">uat</span> <span class="param">-TargetOrg</span> <span class="v">prod</span> <span class="param">-MetadataType</span> <span class="v">ApexClass</span> <span class="param">-IncludeContent</span> |</span>
+<span class="terminal-line terminal-continuation"><span class="cmd">Where-Object</span> Difference <span class="param">-eq</span> <span class="str">'ContentChanged'</span></span></code></pre></div>
+        <p class="limits"><strong>Limitations:</strong> the field comparison covers type, length, precision, scale, nillable, custom, lookups, relationship name, formulas, uniqueness, external ID and active picklist values, as the field describe reports them. The permission comparison covers only the permission sets and profiles you name, and their object and field permissions. It is not a user's effective access, which also depends on their other permission sets and groups, muting permission sets, sharing and licence. Metadata content support varies by type: a type an org cannot list or retrieve is reported as <code>Unsupported</code> or <code>RetrieveFailed</code> rather than skipped, and content is compared after normalising line endings, trailing spaces and blank lines. A missing authorization or access failure throws an error; it is never reported as a missing field or component.</p>
+        <p>Reference: <a href="/modules/psfdx-metadata/#Compare-SalesforceFields"><code>Compare-SalesforceFields</code></a> · <a href="/modules/psfdx-metadata/#Compare-SalesforcePermissions"><code>Compare-SalesforcePermissions</code></a> · <a href="/modules/psfdx-metadata/#Compare-SalesforceMetadata"><code>Compare-SalesforceMetadata</code></a></p>
+      </section>
+
+      <section class="outcome" id="coverage" aria-labelledby="coverage-title">
+        <h2 id="coverage-title">Aggregate Apex coverage</h2>
+        <p><strong>With Salesforce CLI alone:</strong> <code>sf apex run test --code-coverage</code> reports the coverage of one test run. For the combined coverage the org has recorded from every run, query <code>ApexCodeCoverageAggregate</code>, <code>ApexClass</code> and <code>ApexTrigger</code> with <code>sf data query --use-tooling-api</code>, join them and work out each percentage.</p>
+        <p><strong>With psfdx:</strong> one row per class and trigger with its covered, uncovered and total lines and its percentage, calculated from the line counts rather than averaged across tests. <code>-Threshold</code> keeps the ones below the value you choose.</p>
+        <div class="code-box terminal-example"><pre><code><span class="terminal-line"><span class="ps-prompt">PS&gt;</span> <span class="cmd">Get-SalesforceCodeCoverage</span> <span class="param">-Aggregate</span> <span class="param">-Threshold</span> <span class="v">75</span> <span class="param">-TargetOrg</span> <span class="v">my-sandbox</span> |</span>
+<span class="terminal-line terminal-continuation"><span class="cmd">Sort-Object</span> CoveragePercent |</span>
+<span class="terminal-line terminal-continuation"><span class="cmd">Format-Table</span> Name, Type, NumLinesCovered, NumLinesUncovered, CoveragePercent</span>
+<span class="terminal-output terminal-table">Name               Type        NumLinesCovered NumLinesUncovered CoveragePercent
+----               ----        --------------- ----------------- ---------------
+InvoiceService     ApexClass                41                59           41.00
+OpportunityTrigger ApexTrigger              12                 8           60.00
+DiscountCalculator ApexClass                88                32           73.33</span></code></pre></div>
+        <p class="example-note">Illustrative output from a made-up org.</p>
+        <p class="limits"><strong>Limitations:</strong> the result is the coverage the org has stored from earlier test runs, so it is only as current as the last run. The threshold is a diagnostic filter, not a check that a deployment will pass: Salesforce checks coverage during the deployment itself. A class or trigger with no executable lines has no percentage (<code>$null</code>, not 0 or 100). Classes and triggers that no test has run are listed only with <code>-IncludeMissing</code>.</p>
+        <p>Reference: <a href="/modules/psfdx-development/#Get-SalesforceCodeCoverage"><code>Get-SalesforceCodeCoverage</code></a></p>
+      </section>
+
+      <section class="outcome" id="limits" aria-labelledby="limits-title">
+        <h2 id="limits-title">Limits utilisation and thresholds</h2>
+        <p><strong>With Salesforce CLI alone:</strong> <code>sf org list limits</code> returns each limit's maximum and remaining values. Working out how much is used, and which limits are close, is up to you.</p>
+        <p><strong>With psfdx:</strong> the same limits with <code>Used</code> and <code>UsedPercent</code> added, and <code>-Threshold</code> to keep only those at or above a percentage.</p>
+        <div class="code-box terminal-example"><pre><code><span class="terminal-line"><span class="ps-prompt">PS&gt;</span> <span class="cmd">Get-SalesforceLimits</span> <span class="param">-TargetOrg</span> <span class="v">prod</span> <span class="param">-Threshold</span> <span class="v">80</span> |</span>
+<span class="terminal-line terminal-continuation"><span class="cmd">Sort-Object</span> UsedPercent <span class="param">-Descending</span> |</span>
+<span class="terminal-line terminal-continuation"><span class="cmd">Select-Object</span> name, Used, max, UsedPercent</span></code></pre></div>
+        <p class="limits"><strong>Limitations:</strong> unknown values remain unknown. When a limit's maximum is 0, missing or not a number, <code>Used</code> and <code>UsedPercent</code> are <code>$null</code> rather than a guess, and <code>-Threshold</code> leaves that limit out. The values are a snapshot from the moment of the call.</p>
+        <p>Reference: <a href="/modules/psfdx/#Get-SalesforceLimits"><code>Get-SalesforceLimits</code></a></p>
+      </section>
+
+      <section class="outcome" id="inventories" aria-labelledby="inventories-title">
+        <h2 id="inventories-title">Field and active flow inventories</h2>
+        <p><strong>With Salesforce CLI alone:</strong> <code>sf sobject describe</code> returns a large nested JSON document for each object. For flows, query <code>FlowDefinition</code> and <code>Flow</code> through the Tooling API and match each definition to its active and latest versions.</p>
+        <p><strong>With psfdx:</strong> one flat row per field (type, length, nillable, lookup target, formula, namespace, active picklist values and more), and one row per flow with its active version, API version and whether a newer draft exists.</p>
+        <div class="code-box terminal-example"><pre><code><span class="terminal-line"><span class="ps-prompt">PS&gt;</span> <span class="cmd">Get-SalesforceFieldInventory</span> <span class="param">-ObjectName</span> <span class="v">Account</span>, <span class="v">Contact</span> <span class="param">-TargetOrg</span> <span class="v">dev1</span> |</span>
+<span class="terminal-line terminal-continuation"><span class="cmd">Where-Object</span> Type <span class="param">-eq</span> <span class="str">'reference'</span> | <span class="cmd">Select-Object</span> ObjectName, Name, ReferenceTo</span>
+<span class="terminal-line"><span class="ps-prompt">PS&gt;</span> <span class="cmd">Get-SalesforceFlows</span> <span class="param">-TargetOrg</span> <span class="v">dev1</span> |</span>
+<span class="terminal-line terminal-continuation"><span class="cmd">Where-Object</span> HasNewerDraft | <span class="cmd">Select-Object</span> Name, ActiveVersionNumber, LatestVersionNumber</span></code></pre></div>
+        <p class="limits"><strong>Limitations:</strong> every field value is copied from the describe. A property the describe does not include is <code>$null</code>, never a guess. If a flow version that a definition points to is not returned, <code>VersionDataComplete</code> is false and the values that would come from it are <code>$null</code>.</p>
+        <p>Reference: <a href="/modules/psfdx-metadata/#Get-SalesforceFieldInventory"><code>Get-SalesforceFieldInventory</code></a> · <a href="/modules/psfdx-metadata/#Get-SalesforceFlows"><code>Get-SalesforceFlows</code></a></p>
+      </section>
+
+      <section class="outcome" id="deployments" aria-labelledby="deployments-title">
+        <h2 id="deployments-title">Deployment and validation summaries</h2>
+        <p><strong>With Salesforce CLI alone:</strong> <code>sf project deploy report --json</code> returns the full deployment result, with component failures, test failures and coverage warnings nested inside it for you to pick out.</p>
+        <p><strong>With psfdx:</strong> one flat object with the status, counts, component failures, test failures, coverage warnings and the classes and triggers below 75 percent in the test result. A failed deployment is summarised rather than thrown. Before deploying, <code>Get-SalesforceDeployPreview</code> shows what would be deployed and what conflicts, and <code>Test-SalesforceDeploy</code> validates without deploying (both wrap a single <code>sf</code> command).</p>
+        <div class="code-box terminal-example"><pre><code><span class="terminal-line"><span class="ps-prompt">PS&gt;</span> <span class="cmd">Get-SalesforceDeployPreview</span> <span class="param">-SourceDir</span> <span class="v">force-app</span> <span class="param">-TargetOrg</span> <span class="v">my-sandbox</span></span>
+<span class="terminal-line"><span class="ps-prompt">PS&gt;</span> (<span class="cmd">Get-SalesforceDeploySummary</span> <span class="param">-UseMostRecent</span> <span class="param">-TargetOrg</span> <span class="v">dev1</span>).ComponentFailures |</span>
+<span class="terminal-line terminal-continuation"><span class="cmd">Format-Table</span> FullName, LineNumber, Problem</span></code></pre></div>
+        <p class="limits"><strong>Limitations:</strong> the deployment preview needs source tracking (scratch orgs and tracked sandboxes). While a job is still running, the summary's counts are the ones reported so far. <code>TestLevel</code> is often <code>$null</code> because the deployment result usually does not include it; <code>RunTestsEnabled</code> says whether tests ran. The 75 percent in <code>LowCoverage</code> is a diagnostic marker, not the deployment rule.</p>
+        <p>Reference: <a href="/modules/psfdx-metadata/#Get-SalesforceDeploySummary"><code>Get-SalesforceDeploySummary</code></a> · <a href="/modules/psfdx-metadata/#Get-SalesforceDeployPreview"><code>Get-SalesforceDeployPreview</code></a> · <a href="/modules/psfdx-metadata/#Test-SalesforceDeploy"><code>Test-SalesforceDeploy</code></a></p>
+      </section>
+
+      <section class="outcome" id="pipelines" aria-labelledby="pipelines-title">
+        <h2 id="pipelines-title">Object pipelines and safe mutation previews</h2>
+        <p><strong>With Salesforce CLI alone:</strong> run <code>sf data query</code>, extract the record IDs from its output, then call <code>sf data update record</code> once per ID in a shell loop.</p>
+        <p><strong>With psfdx:</strong> query results are objects, so they pipe straight into the commands that change records. Many commands that change an org or local files support PowerShell's <code>-WhatIf</code>, which shows what would happen without running it, and <code>-Confirm</code>.</p>
+        <div class="code-box terminal-example"><pre><code><span class="terminal-line"><span class="ps-prompt">PS&gt;</span> <span class="cmd">Select-SalesforceRecords</span> <span class="param">-Query</span> <span class="str">"SELECT Id FROM Account WHERE Name = 'Old'"</span> |</span>
+<span class="terminal-line terminal-continuation"><span class="cmd">Set-SalesforceRecord</span> <span class="param">-Type</span> <span class="v">Account</span> <span class="param">-FieldUpdates</span> <span class="str">"Name='New'"</span> <span class="param">-WhatIf</span></span>
+<span class="terminal-output terminal-table">What if: Performing the operation "Update record" on target "Account 001000000000001AAA".
+What if: Performing the operation "Update record" on target "Account 001000000000002AAA".</span></code></pre></div>
+        <p class="example-note">Illustrative output from a made-up org.</p>
+        <p class="limits"><strong>Limitations:</strong> <code>-WhatIf</code> skips the change, but the query before it still runs. It shows what would be sent; it does not check that the update would succeed in the org. Not every command supports it: <code>Get-Command -Module 'psfdx*' -ParameterName WhatIf</code> lists the ones that do.</p>
+        <p>Reference: <a href="/modules/psfdx-data/#Set-SalesforceRecord"><code>Set-SalesforceRecord</code></a> · <a href="/modules/psfdx-data/#Remove-SalesforceRecord"><code>Remove-SalesforceRecord</code></a> · <a href="/modules/psfdx-data/#Select-SalesforceRecords"><code>Select-SalesforceRecords</code></a></p>
+      </section>
+
+      <section class="outcome" id="agents" aria-labelledby="agents-title">
+        <h2 id="agents-title">Agent Skill and AI workflows</h2>
+        <p><strong>Without the skill:</strong> an AI agent has to work out which <code>sf</code> commands and flags to run, and how to read their JSON, for each task.</p>
+        <p><strong>With the PSFDX Agent Skill:</strong> Claude Code and compatible agents get a table of everyday Salesforce tasks and the psfdx command for each, including most of the commands on this page, plus rules for confirming the target org and asking before any change. A test checks every command and parameter in the skill against the modules, so a renamed command fails the build instead of misleading an agent.</p>
+        <div class="code-box terminal-example"><pre><code><span class="terminal-line"><span class="ps-prompt">PS&gt;</span> <span class="cmd">npx</span> skills add tonygward/psfdx <span class="param">--skill</span> psfdx <span class="param">--agent</span> claude-code</span></code></pre></div>
+        <p class="limits"><strong>Limitations:</strong> the agent still needs PowerShell, the Salesforce CLI and an authorized org, and its work should be reviewed like any other. A <a href="%GITHUB_URL%/blob/main/docs/ai-evaluation.md">repeatable evaluation benchmark</a> compares agents using psfdx with agents using the raw CLI. No results are published yet, so this site makes no claim about token or time savings.</p>
+        <p>Reference: <a href="/#agent-skill">Install the Agent Skill</a> · <a href="%GITHUB_URL%/blob/main/docs/agent-skill.md">Agent Skill guide</a></p>
+      </section>
+
+      <section class="outcome" id="more" aria-labelledby="more-title">
+        <h2 id="more-title">Other higher-level commands</h2>
+        <p>A few more commands combine several steps:</p>
+        <ul>
+          <li><a href="/modules/psfdx-development/#Watch-SalesforceApex"><code>Watch-SalesforceApex</code></a> deploys each Apex class or trigger when you save it and runs the project's tests that reference it.</li>
+          <li><a href="/modules/psfdx-development/#Wait-SalesforceApexTest"><code>Wait-SalesforceApexTest</code></a> waits for an asynchronous test run to finish and returns its results.</li>
+          <li><a href="/modules/psfdx-metadata/#Build-SalesforceQuery"><code>Build-SalesforceQuery</code></a> builds a <code>SELECT</code> statement listing every field of an object, optionally without the audit fields.</li>
+          <li><a href="/modules/psfdx-org/#Remove-SalesforceScratchOrgs"><code>Remove-SalesforceScratchOrgs</code></a> deletes every scratch org this computer knows about. Try it with <code>-WhatIf</code> first.</li>
+        </ul>
+        <p>Not every command without a direct <code>sf</code> equivalent is a higher-level workflow. Many run a single query or REST call. The <a href="%GITHUB_URL%/blob/main/docs/cli-parity.md">parity report</a> lists them all, and <a href="/modules/">the module reference</a> documents every command.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>psfdx · <a href="%LICENSE_URL%">MIT licence</a> · <a href="%GITHUB_URL%">GitHub</a> · <a href="%GALLERY_URL%">PowerShell Gallery</a></p>
+      <p class="disclaimer">psfdx is an independent open-source project and is not affiliated with or endorsed by Salesforce.</p>
+    </div>
+  </footer>
+
+  <script src="/script.js" defer></script>
+</body>
+</html>
