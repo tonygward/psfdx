@@ -58,11 +58,13 @@ p { margin: 0 0 1em; }
 .site-header { position: relative; z-index: 5; }
 .header-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 22px; padding-bottom: 22px; }
 .brand img { display: block; height: 40px; width: auto; background: #fff; border-radius: 8px; padding: 4px 10px; }
-.nav-list { display: flex; align-items: center; gap: clamp(14px, 3vw, 32px); list-style: none; margin: 0; padding: 0; font-family: var(--mono); font-size: 0.9rem; font-weight: 500; }
-.nav-list a { color: var(--muted); text-decoration: none; }
-.nav-list a:hover { color: var(--text); }
-.nav-list a.nav-cta { background: var(--yellow); color: var(--bg); padding: 8px 16px; border-radius: 999px; font-weight: 600; transition: transform .15s ease, background-color .15s ease; }
-.nav-list a.nav-cta:hover { background: #fff08a; color: var(--bg); transform: translateY(-1px); }
+.nav-list { display: flex; align-items: center; gap: clamp(8px, 1.2vw, 14px); list-style: none; margin: 0; padding: 0; font-family: var(--mono); font-size: 0.9rem; font-weight: 500; }
+.nav-list a { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--text); text-decoration: none; padding: 10px 14px; border: 2px solid var(--border-strong); border-radius: 12px; background: rgba(10, 33, 80, 0.6); font-weight: 600; transition: transform .15s ease, background-color .15s ease, border-color .15s ease; }
+.nav-list a:hover { border-color: var(--blue); color: var(--text); transform: translateY(-2px); }
+.nav-list a:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.nav-list a[aria-current="page"] { border-color: var(--blue); }
+.nav-list a.nav-cta { background: var(--yellow); color: var(--bg); border-color: transparent; }
+.nav-list a.nav-cta:hover { background: #fff08a; color: var(--bg); transform: translateY(-2px); }
 
 /* Hero */
 .hero { position: relative; padding: clamp(28px, 6vw, 72px) 0 clamp(48px, 7vw, 96px); isolation: isolate; }
@@ -216,7 +218,7 @@ code { background: rgba(77, 155, 255, 0.14); color: var(--text); padding: 1px 6p
   .module-desc { grid-column: 1 / -1; grid-row: 2; }
   .header-row { flex-direction: column; align-items: flex-start; }
   .nav-list { flex-wrap: wrap; gap: 16px; }
-  .nav-list a { white-space: nowrap; }
+  .nav-list a { white-space: normal; text-align: center; }
   .install { width: 100%; }
 }
 
