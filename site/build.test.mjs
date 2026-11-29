@@ -648,7 +648,7 @@ test('the website ships working Markdown downloads for every public module and t
     assert.deepEqual(fs.readFileSync(path.join(downloadDir, file)), fs.readFileSync(path.join(repoRoot, 'docs', 'reference', file)));
     expectedCommands.push(...[...page.matchAll(/<details class="cmd" id="([^"]+)">/g)].map(match => match[1]));
   }
-  assert.ok(modulesPage.includes('href="/reference/psfdx-full.md" download>Markdown file</a>'));
+  assert.ok(modulesPage.includes('<a class="button secondary" href="/reference/psfdx-full.md" download>Markdown file</a>'));
   assert.ok(!modulesPage.includes('Source history on GitHub'));
   const full = fs.readFileSync(path.join(downloadDir, 'psfdx-full.md'), 'utf8');
   const commands = [...full.matchAll(/^### (\S+)\r?$/gm)].map(match => match[1]);
