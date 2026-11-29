@@ -160,7 +160,6 @@ h2 { font-size: clamp(1.9rem, 1.2rem + 3vw, 3.4rem); font-weight: 800; letter-sp
 /* Consecutive content sections sit one card-margin apart; the first section after the hero and the section above the closing panel keep the generous padding. */
 .hero ~ .section { padding-bottom: clamp(28px, 4vw, 48px); }
 .hero ~ .section + .section { padding-top: 0; }
-.hero ~ .section.modules { padding-bottom: clamp(56px, 9vw, 120px); }
 .section-intro { color: var(--muted); font-size: clamp(1.05rem, 1rem + 0.4vw, 1.3rem); max-width: 62ch; margin-top: 1em; }
 .cards { list-style: none; padding: 0; margin: clamp(28px, 4vw, 48px) 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 20px; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 28px; transition: transform .2s ease, border-color .2s ease; }
@@ -314,3 +313,31 @@ code { background: rgba(77, 155, 255, 0.14); color: var(--text); padding: 1px 6p
 .get-started-examples a { color: var(--yellow); }
 @media (max-width: 600px) { .get-started-examples .code-box { padding: 12px 14px; } .get-started-examples .code-box pre { font-size: .74rem; } .get-started-examples .terminal-continuation { padding-left: 1.8rem; } }
 .module-catalogue h1 { font-size: clamp(1.9rem, 1.2rem + 3vw, 3.4rem); max-width: 22ch; }
+/* Beyond Salesforce CLI: two featured examples on the homepage, in the same terminal style as Get started. */
+.hero ~ .section.beyond { padding-bottom: clamp(56px, 9vw, 120px); }
+.beyond-examples { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; max-width: 960px; margin: clamp(28px, 4vw, 44px) 0 clamp(24px, 3vw, 36px); }
+.beyond-example { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: clamp(18px, 3vw, 28px); min-width: 0; }
+.beyond-example h3 { font-size: 1.35rem; color: var(--yellow); font-weight: 700; margin: 0 0 .6em; }
+.beyond-example p { color: var(--muted); }
+.beyond-example p:last-child { margin-bottom: 0; }
+.beyond-example strong { color: var(--text); }
+.beyond-example p > code, .beyond-example a code { color: var(--yellow); }
+.beyond-example a { color: var(--yellow); }
+.beyond-example a:hover { color: #fff09b; }
+.beyond-example .code-box { border-left: 3px solid var(--yellow); background: var(--bg); padding: 17px 20px; margin: 12px 0 10px; border-radius: 12px; }
+.beyond-example .code-box pre { font-size: clamp(.72rem, 1.1vw, .86rem); line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: hidden; font-weight: 400; }
+.beyond-example .code-box code { background: transparent; padding: 0; font-size: inherit; border-radius: 0; }
+.beyond-example .terminal-line { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+.beyond-example .terminal-continuation { color: var(--text); padding-left: 2.6rem; }
+.beyond-example .ps-prompt { color: var(--yellow); font-weight: 700; }
+.beyond-example .terminal-output { display: block; border-top: 1px solid var(--border-strong); margin-top: 12px; padding-top: 12px; color: var(--muted); font-weight: 400; }
+.beyond-example .example-note { font-size: .82rem; }
+/* Table output keeps its columns: it scrolls inside its box on narrow screens instead of wrapping. */
+.terminal-table, .documentation .terminal-table { white-space: pre; overflow-wrap: normal; overflow-x: auto; max-width: 100%; }
+@media (max-width: 600px) { .beyond-example .code-box { padding: 12px 14px; } .beyond-example .code-box pre { font-size: .72rem; } .beyond-example .terminal-continuation { padding-left: 1.8rem; } }
+/* The Beyond Salesforce CLI page */
+.beyond-page .outcome { border-top: 1px solid var(--border-strong); padding-top: .4em; margin-top: 2.2em; }
+.beyond-page .outcome h2 { margin-top: .6em; }
+.beyond-page .limits { color: var(--muted); }
+.beyond-page .limits strong { color: var(--text); }
+.beyond-page .page-index { columns: 2 260px; padding-left: 1.2em; }

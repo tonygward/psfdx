@@ -59,7 +59,7 @@ test('every local file the page and stylesheet refer to exists in the build', ()
 });
 
 test('the sections are present, in order', () => {
-  const marks = ['class="site-header"', 'class="hero"', 'class="marquee-band"', 'id="why"', 'id="get-started"', 'id="modules"', 'class="closing"', 'class="site-footer"'];
+  const marks = ['class="site-header"', 'class="hero"', 'class="marquee-band"', 'id="why"', 'id="get-started"', 'id="beyond-cli"', 'class="closing"', 'class="site-footer"'];
   let last = -1;
   for (const mark of marks) {
     const at = html.indexOf(mark);
@@ -117,7 +117,7 @@ test('the marquee lists real psfdx commands (and Export-Csv), twice, with the co
 });
 
 test('the feature tiles and all ten public modules use real content', () => {
-  for (const text of ['| pipeline', 'Objects, not JSON', 'win · mac · linux', 'Runs everywhere', 'Get-Command · Get-Help', 'Everything is discoverable', 'save · deploy · test', 'Deploy and test as you save', 'A simpler, more intuitive way to work with Salesforce.', 'One install.', 'Every Salesforce workflow.', "Get-Command -Module 'psfdx*'"]) {
+  for (const text of ['| pipeline', 'Objects, not JSON', 'win · mac · linux', 'Runs everywhere', 'Get-Command · Get-Help', 'Everything is discoverable', 'save · deploy · test', 'Deploy and test as you save', 'A simpler, more intuitive way to work with Salesforce.', "Get-Command -Module 'psfdx*'"]) {
     assert.ok(html.includes(text), text);
   }
   const modules = [...modulesPage.matchAll(/class="module-name">([^<]+)</g)].map(m => m[1]);
@@ -188,7 +188,7 @@ test('the Modules page lists every module and is linked from the homepage, the n
   for (const ref of [...modulesPage.matchAll(/(?:href|src)="(\/[^"#?]*)"/g)].map(m => m[1]).filter(r => r !== '/')) {
     assert.ok(fs.existsSync(path.join(dist, ref.endsWith('/') ? ref + 'index.html' : ref)), `${ref} is missing from the build`);
   }
-  assert.match(html, /<section id="modules"[\s\S]*?class="button secondary" href="\/modules\/">Browse all modules →<\/a>/, 'a prominent homepage link');
+  assert.match(html, /class="button secondary" href="\/modules\/">Read the docs</, 'a prominent homepage link');
   for (const dir of fs.readdirSync(path.join(dist, 'modules'), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name)) {
     const page = fs.readFileSync(path.join(dist, 'modules', dir, 'index.html'), 'utf8');
     assert.ok(page.includes('href="/modules/">Modules</a>'), `${dir}: Modules in the navigation`);
@@ -349,6 +349,144 @@ test('the ordered examples sit in the homepage Get started section, not on a mod
   }
 });
 
+
+// Issue 339: Beyond Salesforce CLI replaces the old "One install. Every Salesforce workflow." homepage section,
+// and a dedicated page groups the higher-level commands by outcome.
+const beyondPage = fs.readFileSync(path.join(dist, 'beyond-cli', 'index.html'), 'utf8');
+const plainText = s => s.replace(/<[^>]+>/g, '').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+// The parameters a function declares in its Param block, read from the module source.
+function declaredParameters(name) {
+  for (const dir of fs.readdirSync(repoRoot).filter(d => /^psfdx/.test(d) && fs.existsSync(path.join(repoRoot, d, `${d}.psm1`)))) {
+    const source = fs.readFileSync(path.join(repoRoot, dir, `${dir}.psm1`), 'utf8');
+    const at = source.indexOf(`\nfunction ${name} {`);
+    if (at < 0) continue;
+    const body = source.slice(at, source.indexOf('\n}', at));
+    const block = body.slice(body.indexOf('#>'));
+    const names = new Set([...block.slice(0, block.indexOf('\n    )')).matchAll(/\]\s*\$([A-Za-z]+)/g)].map(m => m[1]));
+    // -WhatIf and -Confirm come from the command's own CmdletBinding.
+    if (/\[CmdletBinding\([^)]*SupportsShouldProcess = \$true/.test(block)) { names.add('WhatIf'); names.add('Confirm'); }
+    return names;
+  }
+  return null;
+}
+// Every PS> command in a page's code boxes, with continuation lines joined and sample output left out.
+function commandsIn(page) {
+  const commands = [];
+  for (const [, code] of page.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g)) {
+    for (const line of plainText(code.replace(/<span class="terminal-output[\s\S]*?<\/span>/g, '')).split('\n')) {
+      if (line.startsWith('PS> ')) commands.push(line.slice(4).trim());
+      else if (commands.length && line.trim()) commands[commands.length - 1] += ' ' + line.trim();
+    }
+  }
+  return commands;
+}
+function assertCommandsAreReal(page, label) {
+  let checked = 0;
+  for (const command of commandsIn(page)) {
+    for (const segment of command.split('|')) {
+      const words = segment.trim().replace(/^\(/, '').split(/\s+/);
+      if (!/^[A-Z][a-z]+-Salesforce[A-Za-z]+$/.test(words[0])) continue;
+      assert.ok(exported.has(words[0]), `${label}: ${words[0]} is not exported by any psfdx module`);
+      const parameters = declaredParameters(words[0]);
+      assert.ok(parameters, `${label}: ${words[0]} has no source`);
+      for (const word of words.slice(1).filter(w => /^-[A-Za-z]+$/.test(w))) {
+        const name = word.slice(1);
+        assert.ok(parameters.has(name), `${label}: ${words[0]} has no -${name}`);
+      }
+      checked++;
+    }
+  }
+  return checked;
+}
+
+test('Beyond Salesforce CLI replaces the old homepage section, directly below Get started', () => {
+  for (const gone of ['id="modules"', 'modules-title', 'One install.', 'Every Salesforce workflow.', 'Browse all modules', 'Ten modules cover']) assert.ok(!html.includes(gone), `the old section is gone: ${gone}`);
+  assert.match(html, /<section id="get-started"[\s\S]*?<\/section>\s*<section id="beyond-cli" class="section beyond" aria-labelledby="beyond-cli-title">/, 'directly after Get started');
+  const section = html.match(/<section id="beyond-cli"[\s\S]*?<\/section>/)[0];
+  assert.match(section, /<h2 id="beyond-cli-title">Beyond Salesforce CLI<\/h2>/);
+  assert.ok(section.includes('PSFDX goes beyond wrapping Salesforce CLI commands. It combines queries, metadata and structured PowerShell objects into higher-level workflows for Salesforce developers, administrators and architects.'));
+  const examples = [...section.matchAll(/<article class="beyond-example"[^>]*>([\s\S]*?)<\/article>/g)].map(m => m[1]);
+  assert.equal(examples.length, 2, 'exactly two featured examples');
+  assert.deepEqual(examples.map(e => e.match(/<h3[^>]*>([^<]+)<\/h3>/)[1]), ['Compare Salesforce environments', 'Find Apex coverage gaps']);
+  const featured = [
+    ['Compare-SalesforceFields -SourceOrg uat -TargetOrg prod -ObjectName Account, Opportunity', 'Compare-SalesforceFields', 'psfdx-metadata'],
+    ['Get-SalesforceCodeCoverage -Aggregate -Threshold 75 -TargetOrg my-sandbox', 'Get-SalesforceCodeCoverage', 'psfdx-development'],
+  ];
+  examples.forEach((example, i) => {
+    const [command, name, module] = featured[i];
+    assert.ok(plainText(example).includes('PS> ' + command), command);
+    assert.match(example, /<strong>The problem:<\/strong>/, `${name}: states the problem`);
+    assert.match(example, /<span class="terminal-output terminal-table">/, `${name}: shows output`);
+    assert.match(example, /<p class="example-note">Illustrative output from (a )?made-up orgs?\./, `${name}: output is labelled illustrative`);
+    assert.match(example, /With the CLI alone you would/, `${name}: explains the native CLI workflow`);
+    assert.ok(example.includes(`href="/modules/${module}/#${name}"`), `${name}: links to its reference`);
+    // The output columns are properties the command really returns.
+    const source = fs.readFileSync(path.join(repoRoot, module, `${module}.psm1`), 'utf8');
+    const header = plainText(example.match(/<span class="terminal-output terminal-table">([^\n]+)/)[1]).trim().split(/\s+/);
+    for (const column of header) assert.match(source, new RegExp(`\\b${column}\\s*=`), `${name}: ${column} is a property it returns`);
+  });
+  assert.match(examples[0], /It only reads the orgs\./, 'the comparison is read-only');
+  for (const name of ['Compare-SalesforcePermissions', 'Compare-SalesforceMetadata']) assert.ok(examples[0].includes(`href="/modules/psfdx-metadata/#${name}"`), name);
+  assert.match(examples[1], /The threshold is a diagnostic filter that you choose\. It does not tell you whether a deployment will pass/);
+  assert.match(section, /class="button secondary" href="\/beyond-cli\/">More beyond Salesforce CLI →<\/a>/, 'links to the detail page');
+  assert.ok(assertCommandsAreReal(section, 'homepage') >= 2);
+  for (const rule of ['.beyond-example .code-box', '.beyond-example .terminal-output', '.hero ~ .section.beyond']) assert.ok(css.includes(rule), rule);
+  assert.match(css, /\.terminal-table, \.documentation \.terminal-table \{ white-space: pre; overflow-wrap: normal; overflow-x: auto; max-width: 100%; \}/, 'tables scroll inside their box on phones');
+  assert.ok(!css.includes('.hero ~ .section.modules'), 'no rule left for the removed section');
+});
+
+test('the Beyond Salesforce CLI page groups the higher-level commands by outcome, with limits and references', () => {
+  assert.equal((beyondPage.match(/<h1[ >]/g) || []).length, 1);
+  assert.match(beyondPage, /<h1>Beyond Salesforce CLI<\/h1>/);
+  assert.match(beyondPage, /<title>Beyond Salesforce CLI \| psfdx<\/title>/);
+  assert.match(beyondPage, /<link rel="canonical" href="https:\/\/psfdx\.com\/beyond-cli\/">/);
+  assert.match(beyondPage, /<html lang="en-GB"/);
+  assert.match(beyondPage, /class="skip-link" href="#main"/);
+  assert.match(beyondPage, /href="\/beyond-cli\/" aria-current="page">Beyond CLI</);
+  assert.ok(beyondPage.includes('psfdx is an independent open-source project and is not affiliated with or endorsed by Salesforce.'));
+  const outcomes = [...beyondPage.matchAll(/<section class="outcome" id="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)];
+  assert.deepEqual(outcomes.map(m => m[1]), ['compare', 'coverage', 'limits', 'inventories', 'deployments', 'pipelines', 'agents', 'more']);
+  for (const [, id, body] of outcomes.slice(0, 7)) {
+    assert.match(body, /<strong>(With Salesforce CLI alone|Without the skill):<\/strong>/, `${id}: the native workflow`);
+    assert.match(body, /<strong>With (psfdx|the PSFDX Agent Skill):<\/strong>/, `${id}: what psfdx adds`);
+    assert.match(body, /class="ps-prompt">PS&gt;<\/span>/, `${id}: an example`);
+    assert.match(body, /<p class="limits"><strong>Limitations:<\/strong>/, `${id}: its limitations`);
+    assert.match(body, /<p>Reference: <a href=/, `${id}: links to the reference`);
+  }
+  const text = plainText(beyondPage);
+  for (const limit of ["It is not a user's effective access", 'Metadata content support varies by type', 'unknown values remain unknown']) assert.ok(text.includes(limit), limit);
+  assert.ok(text.includes('can also be done by combining Salesforce CLI commands with your own scripts'), 'does not imply the CLI cannot do it');
+  assert.ok(text.includes('Not every command without a direct sf equivalent is a higher-level workflow'), 'does not over-claim');
+  assert.equal((beyondPage.match(/<span class="terminal-output/g) || []).length, (beyondPage.match(/<p class="example-note">Illustrative output/g) || []).length, 'every sample output is labelled illustrative');
+  for (const page of [html, beyondPage]) assert.doesNotMatch(plainText(page), /\d+(\.\d+)?\s*(%|x|times)\s+(fewer|less|faster|cheaper)|(saves?|cuts?)\s+\d/i, 'no unbenchmarked savings claims');
+  assert.ok(assertCommandsAreReal(beyondPage, 'beyond-cli') === 11);
+  for (const [, module, name] of beyondPage.matchAll(/href="\/modules\/([^/"]+)\/#([^"]+)"/g)) {
+    assert.ok(fs.readFileSync(path.join(dist, 'modules', module, 'index.html'), 'utf8').includes(`<details class="cmd" id="${name}">`), `/modules/${module}/#${name} is a reference entry`);
+  }
+  for (const ref of [...beyondPage.matchAll(/(?:href|src)="(\/[^"#?]*)"/g)].map(m => m[1]).filter(r => r !== '/')) {
+    assert.ok(fs.existsSync(path.join(dist, ref.endsWith('/') ? ref + 'index.html' : ref)), `${ref} is missing from the build`);
+  }
+  for (const [, id] of beyondPage.matchAll(/href="#([^"]+)"/g)) assert.ok(beyondPage.includes('id="' + id + '"'), 'dead in-page anchor #' + id);
+  assert.ok(html.includes('id="agent-skill"'), 'the Agent Skill link target exists');
+  const levels = [...beyondPage.matchAll(/<h([1-6])[ >]/g)].map(m => Number(m[1]));
+  for (let i = 1; i < levels.length; i++) assert.ok(levels[i] - levels[i - 1] <= 1, 'heading levels skip near heading ' + (i + 1));
+  assert.doesNotMatch(beyondPage, /<script(?![^>]*\bsrc=)|\sstyle=/, 'no inline script or style');
+  const numbers = beyondPage.match(/\b\d+\.\d+\.\d+\b/g) || [];
+  assert.equal(numbers.length, 0, 'no version numbers on the page');
+});
+
+test('Beyond CLI is in the navigation of every page and in the sitemap', () => {
+  const pages = [['home', html], ['modules', modulesPage], ['beyond-cli', beyondPage]];
+  for (const dir of fs.readdirSync(path.join(dist, 'modules'), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name)) {
+    pages.push([dir, fs.readFileSync(path.join(dist, 'modules', dir, 'index.html'), 'utf8')]);
+  }
+  for (const [name, page] of pages) {
+    const nav = page.match(/<nav aria-label="Main">[\s\S]*?<\/nav>/)[0];
+    assert.match(nav, /href="\/modules\/">Modules<\/a><\/li><li><a href="\/beyond-cli\/"( aria-current="page")?>Beyond CLI<\/a>/, `${name}: Beyond CLI follows Modules`);
+  }
+  const sitemap = fs.readFileSync(path.join(dist, 'sitemap.xml'), 'utf8');
+  assert.match(sitemap, /<loc>https:\/\/psfdx\.com\/beyond-cli\/<\/loc>/);
+});
 
 // ---- the command reference on the module pages (generated by site/Update-ModuleReference.ps1) ----
 const allModuleDirs = fs.readdirSync(repoRoot).filter(d => /^psfdx/.test(d) && fs.existsSync(path.join(repoRoot, d, `${d}.psd1`)));
