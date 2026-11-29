@@ -433,6 +433,16 @@ Context 'Select-SalesforceRecords' {
         @($rows).Count | Should -Be 1
         $rows[0].Id | Should -Be '001xx0000000001'
     }
+
+    # PSF-64: with --json (added by Invoke-Salesforce) a failed query returns the CLI's JSON error body.
+    It 'throws the CLI message when the query fails' {
+        $json = @'
+{"status":1,"name":"INVALID_TYPE","message":"sObject type 'SandboxInfo' is not supported.","exitCode":1}
+'@
+        Mock Invoke-Salesforce { $json } -ModuleName 'psfdx-data'
+        { Select-SalesforceRecords -Query 'SELECT SandboxName FROM SandboxInfo' -UseToolingApi -TargetOrg 'me' } |
+            Should -Throw -ExpectedMessage "*sObject type 'SandboxInfo' is not supported.*"
+    }
 }
 
 Context 'Get-SalesforceRecordType escaping' {

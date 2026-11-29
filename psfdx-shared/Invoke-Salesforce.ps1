@@ -238,6 +238,19 @@ function ConvertTo-PsfdxDisplayCommand {
     }
     return ($parts -join ' ')
 }
+
+function Test-PsfdxJsonQueryArguments {
+    # True for sf data query with --result-format json and no --json: the command Invoke-Salesforce adds --json to,
+    # so a failed query returns the CLI's JSON error instead of nothing. Other result formats (csv, human) are text and unchanged.
+    [CmdletBinding()]
+    Param([Parameter(Mandatory = $false)][AllowEmptyCollection()][string[]] $Arguments = @())
+    if ($Arguments.Count -lt 2 -or $Arguments[0] -ne 'data' -or $Arguments[1] -ne 'query') { return $false }
+    if ($Arguments -contains '--json') { return $false }
+    for ($i = 2; $i -lt $Arguments.Count - 1; $i++) {
+        if ($Arguments[$i] -eq '--result-format' -and $Arguments[$i + 1] -eq 'json') { return $true }
+    }
+    return $false
+}
 $script:PsfdxCliCache = $null
 
 function Get-PsfdxApplicationPath([string] $Name) {
@@ -398,6 +411,11 @@ function Invoke-Salesforce {
     if ($PSCmdlet.ParameterSetName -eq 'Arguments') {
         $filePath = $FilePath
         $rawArguments = [string[]]@($Arguments | ForEach-Object { [string]$_ })
+        # sf data query --result-format json prints nothing to stdout when the query fails (the error goes to stderr as text),
+        # so a failed query returned $null and the caller failed on the empty result instead of reporting the error.
+        # With --json the CLI returns the same result on success and a JSON error body on failure, which
+        # Show-SalesforceResult reports with the CLI's message. Added here so every query cmdlet gets it.
+        if (Test-PsfdxJsonQueryArguments -Arguments $rawArguments) { $rawArguments = [string[]]@($rawArguments + '--json') }
         $displayCommand = ConvertTo-PsfdxDisplayCommand -FilePath $filePath -Arguments $rawArguments
         $isJsonMode = $rawArguments -contains '--json'
     } else {

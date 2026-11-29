@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- psfdx-shared: when a SOQL query fails, the error now says why, with Salesforce's own message (for example `sObject type 'SandboxInfo' is not supported.`), instead of "Cannot bind argument to parameter 'Message' because it is null". This fixes `Select-SalesforceRecords` and every cmdlet that runs a query, such as `Get-SalesforceSandboxRefreshStatus`, `Get-SalesforceFlows`, `Compare-SalesforcePermissions` and the login history and event log cmdlets. Queries that succeed return the same results as before; `-Verbose` now shows `--json` on these queries.
+
 ## 0.8.71 - 2026-11-28
 
 - psfdx-agentforce: Breaking: `Get-SalesforceAgentDataLibraries`, `Get-SalesforceAgentDataLibraryFiles`, `Get-SalesforceMcpServers`, `Get-SalesforceMcpAssets` and `Get-SalesforceMcpServerLiveAssets` return one object per library, file, server or asset, as their help always said, instead of one object holding the list (`libraries`, `files`, `mcpServers` or `assets`). `Where-Object`, `Select-Object` and `.Count` now work on the result directly. A script that read `.libraries`, `.mcpServers` or a similar property needs to drop it. `Get-SalesforceAgentDataLibraryFiles` no longer returns the total and next-page link: page with `-Offset` and `-PageSize`.

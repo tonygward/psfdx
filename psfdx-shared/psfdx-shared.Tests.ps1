@@ -493,6 +493,36 @@ public static class FakeSf {
             $out = @(Invoke-Salesforce -Command "`"$($script:fake)`" data query --result-format csv")
             $out | Should -Be @('<data>', '<query>', '<--result-format>', '<csv>')
         }
+
+        # PSF-64: sf data query --result-format json prints nothing to stdout when the query fails, so the error was lost.
+        It 'adds --json to sf data query with --result-format json, so a failed query returns the CLI error' {
+            $out = @(Invoke-Salesforce -FilePath $script:fake -Arguments @('data', 'query', '--query', 'SELECT Id FROM Account', '--result-format', 'json'))
+            $out | Should -Be @('<data>', '<query>', '<--query>', '<SELECT Id FROM Account>', '<--result-format>', '<json>', '<--json>')
+        }
+
+        It 'adds --json only to a JSON query that does not already have it' {
+            foreach ($arguments in @(
+                    @('data', 'query', '--query', 'x', '--result-format', 'csv'),
+                    @('data', 'query', '--query', 'x', '--result-format', 'human'),
+                    @('data', 'query', '--query', 'x'),
+                    @('apex', 'run', 'test', '--result-format', 'json'),
+                    @('data', 'export', 'bulk', '--result-format', 'json'))) {
+                @(Invoke-Salesforce -FilePath $script:fake -Arguments $arguments) | Should -Not -Contain '<--json>' -Because ($arguments -join ' ')
+            }
+            $out = @(Invoke-Salesforce -FilePath $script:fake -Arguments @('data', 'query', '--query', 'x', '--result-format', 'json', '--json'))
+            @($out | Where-Object { $_ -eq '<--json>' }).Count | Should -Be 1
+        }
+
+        It 'shows the added --json in -Verbose' {
+            $verbose = Invoke-Salesforce -FilePath $script:fake -Arguments @('data', 'query', '--query', 'x', '--result-format', 'json') -Verbose 4>&1 |
+                Where-Object { $_ -is [System.Management.Automation.VerboseRecord] } | Out-String
+            $verbose | Should -Match '--result-format json --json'
+        }
+
+        It 'reports a failed JSON query instead of returning nothing' {
+            { Invoke-Salesforce -FilePath $script:fake -Arguments @('data', 'query', '--query', 'x', '--result-format', 'json', '--fake-exit=1') } |
+                Should -Throw -ExpectedMessage '*exited with code 1*'
+        }
     }
 
 Describe 'Argument transport table (issue 184)' {
