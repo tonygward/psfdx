@@ -16,10 +16,10 @@ The same page is on the website: <https://psfdx.com/beyond-cli/>.
 
 ## Watch commands
 
-Leave a watcher running while you work. `Watch-SalesforceApex` deploys each Apex class or trigger when you save it and runs the tests that reference it. `Watch-SalesforceJest` re-runs your LWC Jest tests when files change.
+Run it in your project and leave it running. `Watch-SalesforceApex` deploys each Apex class or trigger when you save it and runs the tests that reference it. `Watch-SalesforceJest` re-runs your LWC Jest tests when files change.
 
 ```powershell
-Watch-SalesforceApex -ProjectFolder .
+Watch-SalesforceApex
 Watch-SalesforceJest
 ```
 
