@@ -186,6 +186,9 @@ DESCRIPTION
       <div class="wrap">
         <h2 id="beyond-cli-title">Beyond Salesforce CLI</h2>
         <p class="section-intro">PSFDX goes beyond wrapping Salesforce CLI commands. It combines queries, metadata and structured PowerShell objects into higher-level workflows for Salesforce developers, administrators and architects.</p>
+        <div class="cta-row">
+          <a class="button primary" href="/beyond-cli/">More beyond Salesforce CLI →</a>
+        </div>
         <div class="beyond-examples">
 <article class="beyond-example" aria-labelledby="beyond-compare-title">
 <h3 id="beyond-compare-title">Compare Salesforce environments</h3>
@@ -202,23 +205,6 @@ Opportunity Partner_Code__c     Changed         Nillable       true             
 <p class="example-note">Illustrative output from made-up orgs. Its shape and formatting are what the command returns.</p>
 <p>One row per difference: fields missing from either org, and each changed property with both values. It only reads the orgs. With the CLI alone you would run <code>sf sobject describe</code> for each object in each org, then match the fields and compare the properties in your own script. See <a href="/modules/psfdx-metadata/#Compare-SalesforceFields"><code>Compare-SalesforceFields</code></a>, <a href="/modules/psfdx-metadata/#Compare-SalesforcePermissions"><code>Compare-SalesforcePermissions</code></a> and <a href="/modules/psfdx-metadata/#Compare-SalesforceMetadata"><code>Compare-SalesforceMetadata</code></a>.</p>
 </article>
-<article class="beyond-example" aria-labelledby="beyond-coverage-title">
-<h3 id="beyond-coverage-title">Find Apex coverage gaps</h3>
-<p><strong>The problem:</strong> you need to know which classes and triggers have too little test coverage before a release.</p>
-<div class="code-box terminal-example"><pre><code><span class="terminal-line"><span class="ps-prompt">PS&gt;</span> <span class="cmd">Get-SalesforceCodeCoverage</span> <span class="param">-Aggregate</span> <span class="param">-Threshold</span> <span class="v">75</span> <span class="param">-TargetOrg</span> <span class="v">my-sandbox</span> |</span>
-<span class="terminal-line terminal-continuation"><span class="cmd">Sort-Object</span> CoveragePercent |</span>
-<span class="terminal-line terminal-continuation"><span class="cmd">Format-Table</span> Name, Type, NumLinesCovered, NumLinesUncovered, CoveragePercent</span>
-<span class="terminal-output terminal-table">Name               Type        NumLinesCovered NumLinesUncovered CoveragePercent
-----               ----        --------------- ----------------- ---------------
-InvoiceService     ApexClass                41                59           41.00
-OpportunityTrigger ApexTrigger              12                 8           60.00
-DiscountCalculator ApexClass                88                32           73.33</span></code></pre></div>
-<p class="example-note">Illustrative output from a made-up org. Its shape and formatting are what the command returns.</p>
-<p>Each class and trigger below the threshold, with its covered and uncovered lines and its combined coverage from every test run in the org. With the CLI alone you would query <code>ApexCodeCoverageAggregate</code>, <code>ApexClass</code> and <code>ApexTrigger</code> through the Tooling API, join them and work out the percentages yourself. The threshold is a diagnostic filter that you choose. It does not tell you whether a deployment will pass: Salesforce checks coverage during the deployment itself. See <a href="/modules/psfdx-development/#Get-SalesforceCodeCoverage"><code>Get-SalesforceCodeCoverage</code></a>.</p>
-</article>
-        </div>
-        <div class="cta-row">
-          <a class="button secondary" href="/beyond-cli/">More beyond Salesforce CLI →</a>
         </div>
       </div>
     </section>

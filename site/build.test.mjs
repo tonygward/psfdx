@@ -406,11 +406,10 @@ test('Beyond Salesforce CLI replaces the old homepage section, directly below Ge
   assert.match(section, /<h2 id="beyond-cli-title">Beyond Salesforce CLI<\/h2>/);
   assert.ok(section.includes('PSFDX goes beyond wrapping Salesforce CLI commands. It combines queries, metadata and structured PowerShell objects into higher-level workflows for Salesforce developers, administrators and architects.'));
   const examples = [...section.matchAll(/<article class="beyond-example"[^>]*>([\s\S]*?)<\/article>/g)].map(m => m[1]);
-  assert.equal(examples.length, 2, 'exactly two featured examples');
-  assert.deepEqual(examples.map(e => e.match(/<h3[^>]*>([^<]+)<\/h3>/)[1]), ['Compare Salesforce environments', 'Find Apex coverage gaps']);
+  assert.equal(examples.length, 1, 'one featured example');
+  assert.deepEqual(examples.map(e => e.match(/<h3[^>]*>([^<]+)<\/h3>/)[1]), ['Compare Salesforce environments']);
   const featured = [
     ['Compare-SalesforceFields -SourceOrg uat -TargetOrg prod -ObjectName Account, Opportunity', 'Compare-SalesforceFields', 'psfdx-metadata'],
-    ['Get-SalesforceCodeCoverage -Aggregate -Threshold 75 -TargetOrg my-sandbox', 'Get-SalesforceCodeCoverage', 'psfdx-development'],
   ];
   examples.forEach((example, i) => {
     const [command, name, module] = featured[i];
@@ -427,9 +426,13 @@ test('Beyond Salesforce CLI replaces the old homepage section, directly below Ge
   });
   assert.match(examples[0], /It only reads the orgs\./, 'the comparison is read-only');
   for (const name of ['Compare-SalesforcePermissions', 'Compare-SalesforceMetadata']) assert.ok(examples[0].includes(`href="/modules/psfdx-metadata/#${name}"`), name);
-  assert.match(examples[1], /The threshold is a diagnostic filter that you choose\. It does not tell you whether a deployment will pass/);
-  assert.match(section, /class="button secondary" href="\/beyond-cli\/">More beyond Salesforce CLI →<\/a>/, 'links to the detail page');
-  assert.ok(assertCommandsAreReal(section, 'homepage') >= 2);
+  // The link to the detail page is a yellow button between the introduction and the featured example.
+  assert.match(section, /<p class="section-intro">[^<]+<\/p>\s*<div class="cta-row">\s*<a class="button primary" href="\/beyond-cli\/">More beyond Salesforce CLI →<\/a>\s*<\/div>\s*<div class="beyond-examples">/, 'the button sits above Compare Salesforce environments');
+  assert.equal((section.match(/href="\/beyond-cli\/"/g) || []).length, 1, 'one link to the detail page');
+  assert.match(css, /\.button\.primary \{ background: var\(--yellow\); color: var\(--bg\); box-shadow: 0 6px 0 rgba\(0, 0, 0, 0\.35\);/, 'yellow and raised, like the install command');
+  assert.ok(!section.includes('Get-SalesforceCodeCoverage') && !section.includes('Find Apex coverage gaps'), 'coverage is on the detail page only');
+  assert.ok(beyondPage.includes('id="coverage"'), 'the detail page still covers aggregate coverage');
+  assert.equal(assertCommandsAreReal(section, 'homepage'), 1);
   for (const rule of ['.beyond-example .code-box', '.beyond-example .terminal-output', '.hero ~ .section.beyond']) assert.ok(css.includes(rule), rule);
   assert.match(css, /\.terminal-table, \.documentation \.terminal-table \{ white-space: pre; overflow-wrap: normal; overflow-x: auto; max-width: 100%; \}/, 'tables scroll inside their box on phones');
   assert.ok(!css.includes('.hero ~ .section.modules'), 'no rule left for the removed section');

@@ -112,6 +112,10 @@ h1 .b { color: var(--blue); }
 .button.dark:hover { background: #02163d; color: var(--text); }
 .button.outline { color: var(--bg); border-color: var(--bg); }
 .button.outline:hover { background: rgba(1, 15, 43, 0.1); color: var(--bg); }
+/* Yellow, raised call to action in the style of the install command. */
+.button.primary { background: var(--yellow); color: var(--bg); box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35); transition: transform .12s ease, box-shadow .12s ease, background-color .12s ease; }
+.button.primary:hover { background: #fff08a; color: var(--bg); transform: translateY(-2px); box-shadow: 0 8px 0 rgba(0, 0, 0, 0.35); }
+.button.primary:active { transform: translateY(2px); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); }
 
 /* The console */
 .console-wrap { margin: 0; min-width: 0; }
@@ -315,7 +319,8 @@ code { background: rgba(77, 155, 255, 0.14); color: var(--text); padding: 1px 6p
 .module-catalogue h1 { font-size: clamp(1.9rem, 1.2rem + 3vw, 3.4rem); max-width: 22ch; }
 /* Beyond Salesforce CLI: two featured examples on the homepage, in the same terminal style as Get started. */
 .hero ~ .section.beyond { padding-bottom: clamp(56px, 9vw, 120px); }
-.beyond-examples { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; max-width: 960px; margin: clamp(28px, 4vw, 44px) 0 clamp(24px, 3vw, 36px); }
+.beyond .cta-row { margin: clamp(20px, 3vw, 28px) 0 0; }
+.beyond-examples { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; max-width: 960px; margin: clamp(28px, 4vw, 44px) 0 0; }
 .beyond-example { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: clamp(18px, 3vw, 28px); min-width: 0; }
 .beyond-example h3 { font-size: 1.35rem; color: var(--yellow); font-weight: 700; margin: 0 0 .6em; }
 .beyond-example p { color: var(--muted); }
