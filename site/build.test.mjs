@@ -809,3 +809,9 @@ test('the module descriptions in docs/install.md and the reference index are the
 });
 
 test('cleanup', () => { fs.rmSync(out, { recursive: true, force: true }); });
+
+
+test('documentation containers inherit the same width as the modules index', () => {
+  assert.match(css, /\.wrap \{[^}]*max-width: 1240px;/);
+  assert.doesNotMatch(css, /\.documentation\s*\{[^}]*max-width\s*:/);
+});
