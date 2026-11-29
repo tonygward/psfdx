@@ -455,7 +455,9 @@ function Enable-SalesforceDebugLogging {
     Turns on debug logging for a user, Apex class or Apex trigger by creating a trace flag.
 
     .DESCRIPTION
-    Runs sf apex trace create. Identify what to trace with one of -TracedEntityId, -Username, -ApexClass or -ApexTrigger; the last three are looked up with a SOQL query first and the cmdlet stops if no record, or more than one, matches. -DebugLevel names an existing debug level. The trace flag stays until it expires or you remove it with Disable-SalesforceDebugLogging.
+    Runs sf apex trace create for a user. Identify what to trace with one of -TracedEntityId, -Username, -ApexClass or -ApexTrigger; the last three are looked up with a SOQL query first and the cmdlet stops if no record, or more than one, matches. -DebugLevel names an existing debug level. The trace flag stays until it expires or you remove it with Disable-SalesforceDebugLogging.
+
+    Salesforce traces an Apex class or trigger only with a CLASS_TRACING trace flag, which sf apex trace create cannot make. So for -ApexClass, -ApexTrigger, or a -TracedEntityId of a class (01p) or trigger (01q), psfdx looks up the debug level's ID and creates the TraceFlag Tooling API record itself with New-SalesforceRecord, starting now and expiring after -Duration minutes (30 by default, as sf does). -LogType does not apply there.
 
     SALESFORCE CLI
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
@@ -463,7 +465,7 @@ function Enable-SalesforceDebugLogging {
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
         Parameter to flag: -TracedEntityId = --traced-entity-id; -DebugLevel = --debug-level; -LogType = --log-type; -Duration = --duration; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
-        Also calls these psfdx cmdlets: Select-SalesforceRecords.
+        Also calls these psfdx cmdlets: Select-SalesforceRecords, New-SalesforceRecord.
 
     .PARAMETER TracedEntityId
     ID of the user, Apex class, or Apex trigger to trace. Passed to sf as --traced-entity-id. Required in the Id parameter set.
@@ -472,19 +474,19 @@ function Enable-SalesforceDebugLogging {
     User name of the user to trace. psfdx looks up the user's ID and passes it as --traced-entity-id. Required in the Username parameter set.
 
     .PARAMETER ApexClass
-    Name of the Apex class to trace. psfdx looks up its ID and passes it as --traced-entity-id. Required in the ApexClass parameter set.
+    Name of the Apex class to trace. psfdx looks up its ID and creates a CLASS_TRACING trace flag for it. Required in the ApexClass parameter set.
 
     .PARAMETER ApexTrigger
-    Name of the Apex trigger to trace. psfdx looks up its ID and passes it as --traced-entity-id. Required in the ApexTrigger parameter set.
+    Name of the Apex trigger to trace. psfdx looks up its ID and creates a CLASS_TRACING trace flag for it. Required in the ApexTrigger parameter set.
 
     .PARAMETER DebugLevel
     Developer name of an existing debug level to apply. Passed to sf as --debug-level. Required.
 
     .PARAMETER LogType
-    Type of trace flag to create. Passed to sf as --log-type. Valid values: DEVELOPER_LOG, USER_DEBUG.
+    Type of trace flag to create for a user. Passed to sf as --log-type. Valid values: DEVELOPER_LOG, USER_DEBUG. Not allowed when tracing an Apex class or trigger, which always uses CLASS_TRACING.
 
     .PARAMETER Duration
-    Duration, in minutes, before the trace flag expires. Maximum is 1440 (24 hours). Passed to sf as --duration. Range: 1 to 1440.
+    Duration, in minutes, before the trace flag expires. Maximum is 1440 (24 hours). Passed to sf as --duration; for an Apex class or trigger it sets the trace flag's ExpirationDate (default 30). Range: 1 to 1440.
 
     .PARAMETER TargetOrg
     Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
@@ -492,6 +494,10 @@ function Enable-SalesforceDebugLogging {
     .EXAMPLE
     Enable-SalesforceDebugLogging -Username me@example.com -DebugLevel SFDC_DevConsole -Duration 60 -TargetOrg dev1
     Trace one user for an hour.
+
+    .EXAMPLE
+    Enable-SalesforceDebugLogging -ApexClass AccountService -DebugLevel SFDC_DevConsole -TargetOrg dev1
+    Trace one Apex class for 30 minutes, whoever runs it.
 
     .NOTES
     Changes data or settings in the org. Try it with -WhatIf first where the cmdlet supports it.
@@ -539,6 +545,26 @@ function Enable-SalesforceDebugLogging {
         }
         $TracedEntityId = $records[0].Id
         Write-Verbose "Resolved $object '$name' to $TracedEntityId"
+    }
+
+    # 01p = ApexClass, 01q = ApexTrigger. Salesforce traces them only with LogType CLASS_TRACING, which sf apex trace create does not offer.
+    if (($PSCmdlet.ParameterSetName -in @('ApexClass', 'ApexTrigger')) -or ($TracedEntityId -cmatch '\A01[pq]')) {
+        if ($LogType) {
+            throw '-LogType applies only to a user. An Apex class or trigger is always traced with LogType CLASS_TRACING.'
+        }
+        $levelQuery = 'SELECT Id FROM DebugLevel WHERE DeveloperName = ' + (ConvertTo-SalesforceSoqlLiteral -Value $DebugLevel) + ' LIMIT 2'
+        $levels = @(Select-SalesforceRecords -Query $levelQuery -UseToolingApi -TargetOrg $TargetOrg @commonParams)
+        if ($levels.Count -ne 1) {
+            throw "No single debug level found with DeveloperName '$DebugLevel'."
+        }
+        $minutes = 30
+        if ($Duration) { $minutes = $Duration }
+        $start = (Get-Date).ToUniversalTime()
+        $startDate = ConvertTo-SalesforceSoqlDateTime -Value $start
+        $expirationDate = ConvertTo-SalesforceSoqlDateTime -Value $start.AddMinutes($minutes)
+        $values = "TracedEntityId=$TracedEntityId LogType=CLASS_TRACING DebugLevelId=$($levels[0].Id) StartDate=$startDate ExpirationDate=$expirationDate"
+        if (-not $PSCmdlet.ShouldProcess($TracedEntityId, 'Create a class tracing trace flag')) { return }
+        return New-SalesforceRecord -Type 'TraceFlag' -FieldUpdates $values -UseToolingApi -TargetOrg $TargetOrg -Confirm:$false @commonParams
     }
 
     $arguments = @('apex', 'trace', 'create', '--traced-entity-id', $TracedEntityId)

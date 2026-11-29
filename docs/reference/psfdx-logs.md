@@ -116,17 +116,19 @@ Enable-SalesforceDebugLogging -ApexTrigger <String> -DebugLevel <String> [-LogTy
 
 #### Description
 
-Runs sf apex trace create. Identify what to trace with one of -TracedEntityId, -Username, -ApexClass or -ApexTrigger; the last three are looked up with a SOQL query first and the cmdlet stops if no record, or more than one, matches. -DebugLevel names an existing debug level. The trace flag stays until it expires or you remove it with Disable-SalesforceDebugLogging.
+Runs sf apex trace create for a user. Identify what to trace with one of -TracedEntityId, -Username, -ApexClass or -ApexTrigger; the last three are looked up with a SOQL query first and the cmdlet stops if no record, or more than one, matches. -DebugLevel names an existing debug level. The trace flag stays until it expires or you remove it with Disable-SalesforceDebugLogging.
+
+Salesforce traces an Apex class or trigger only with a CLASS_TRACING trace flag, which sf apex trace create cannot make. So for -ApexClass, -ApexTrigger, or a -TracedEntityId of a class (01p) or trigger (01q), psfdx looks up the debug level's ID and creates the TraceFlag Tooling API record itself with New-SalesforceRecord, starting now and expiring after -Duration minutes (30 by default, as sf does). -LogType does not apply there.
 
 #### Parameters
 
 - `-TracedEntityId` (String, required): ID of the user, Apex class, or Apex trigger to trace. Passed to sf as --traced-entity-id. Required in the Id parameter set.
 - `-Username` (String, required): User name of the user to trace. psfdx looks up the user's ID and passes it as --traced-entity-id. Required in the Username parameter set.
-- `-ApexClass` (String, required): Name of the Apex class to trace. psfdx looks up its ID and passes it as --traced-entity-id. Required in the ApexClass parameter set.
-- `-ApexTrigger` (String, required): Name of the Apex trigger to trace. psfdx looks up its ID and passes it as --traced-entity-id. Required in the ApexTrigger parameter set.
+- `-ApexClass` (String, required): Name of the Apex class to trace. psfdx looks up its ID and creates a CLASS_TRACING trace flag for it. Required in the ApexClass parameter set.
+- `-ApexTrigger` (String, required): Name of the Apex trigger to trace. psfdx looks up its ID and creates a CLASS_TRACING trace flag for it. Required in the ApexTrigger parameter set.
 - `-DebugLevel` (String, required): Developer name of an existing debug level to apply. Passed to sf as --debug-level. Required.
-- `-LogType` (String): Type of trace flag to create. Passed to sf as --log-type. Valid values: DEVELOPER_LOG, USER_DEBUG.
-- `-Duration` (Int32): Duration, in minutes, before the trace flag expires. Maximum is 1440 (24 hours). Passed to sf as --duration. Range: 1 to 1440.
+- `-LogType` (String): Type of trace flag to create for a user. Passed to sf as --log-type. Valid values: DEVELOPER_LOG, USER_DEBUG. Not allowed when tracing an Apex class or trigger, which always uses CLASS_TRACING.
+- `-Duration` (Int32): Duration, in minutes, before the trace flag expires. Maximum is 1440 (24 hours). Passed to sf as --duration; for an Apex class or trigger it sets the trace flag's ExpirationDate (default 30). Range: 1 to 1440.
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 - `-WhatIf` (switch): 
 - `-Confirm` (switch): 
