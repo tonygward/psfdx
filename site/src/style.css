@@ -235,7 +235,7 @@ code { background: rgba(77, 155, 255, 0.14); color: var(--text); padding: 1px 6p
 }
 
 /* Module reference pages and practical PowerShell examples */
-.documentation { max-width: 960px; padding-top: 20px; padding-bottom: 90px; }
+.documentation { padding-top: 20px; padding-bottom: 90px; }
 .documentation h1 { overflow-wrap: anywhere; }
 .documentation h2 { font-size: clamp(1.5rem, 2.8vw, 2.15rem); margin: 1.8em 0 .65em; }
 .documentation .section-intro { max-width: 72ch; }
@@ -244,7 +244,7 @@ code { background: rgba(77, 155, 255, 0.14); color: var(--text); padding: 1px 6p
 #why .card pre { background: var(--bg); border: 1px solid var(--border); padding: 14px; border-radius: 8px; font-size: .78rem; line-height: 1.7; }
 
 /* Documentation: compact, high-contrast PowerShell reference styling */
-.documentation { max-width: 880px; font-size: .96rem; line-height: 1.55; }
+.documentation { font-size: .96rem; line-height: 1.55; }
 .documentation h1 { font-size: clamp(2.1rem, 4vw, 3.5rem); color: var(--yellow); }
 .documentation .tagline { color: var(--text); font-size: clamp(1rem, 1.6vw, 1.2rem); margin: .35em 0 1em; }
 .documentation .section-intro { font-size: 1rem; line-height: 1.6; max-width: 68ch; }
