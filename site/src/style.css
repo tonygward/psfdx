@@ -208,11 +208,15 @@ code { background: rgba(77, 155, 255, 0.14); color: var(--text); padding: 1px 6p
 @media (max-width: 900px) {
   .hero-grid, .closing-grid { grid-template-columns: minmax(0, 1fr); }
   .console { animation-duration: 6s; }
+  .header-row { flex-wrap: wrap; }
+  .nav-list { flex-wrap: wrap; }
 }
 @media (max-width: 640px) {
   .module-row { grid-template-columns: minmax(0, 1fr) auto; }
   .module-desc { grid-column: 1 / -1; grid-row: 2; }
-  .nav-list a:not(.nav-cta):not([href="/modules/"]) { display: none; }
+  .header-row { flex-direction: column; align-items: flex-start; }
+  .nav-list { flex-wrap: wrap; gap: 16px; }
+  .nav-list a { white-space: nowrap; }
   .install { width: 100%; }
 }
 
