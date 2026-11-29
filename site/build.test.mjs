@@ -438,7 +438,7 @@ test('Beyond Salesforce CLI replaces the old homepage section, directly below Ge
   assert.ok(!css.includes('.hero ~ .section.modules'), 'no rule left for the removed section');
 });
 
-test('the Beyond Salesforce CLI page groups the higher-level commands by outcome, with limits and references', () => {
+test('the Beyond Salesforce CLI page: one headline, Watch commands first, short sections and a reference of the custom commands', () => {
   assert.equal((beyondPage.match(/<h1[ >]/g) || []).length, 1);
   assert.match(beyondPage, /<h1>Beyond Salesforce CLI<\/h1>/);
   assert.match(beyondPage, /<title>Beyond Salesforce CLI \| psfdx<\/title>/);
@@ -447,25 +447,51 @@ test('the Beyond Salesforce CLI page groups the higher-level commands by outcome
   assert.match(beyondPage, /class="skip-link" href="#main"/);
   assert.match(beyondPage, /href="\/beyond-cli\/" aria-current="page">Beyond CLI</);
   assert.ok(beyondPage.includes('psfdx is an independent open-source project and is not affiliated with or endorsed by Salesforce.'));
+  // The only introduction is one sentence under the heading.
+  const intro = beyondPage.slice(beyondPage.indexOf('<h1>'), beyondPage.indexOf('<nav aria-label="On this page">'));
+  assert.match(intro, /^<h1>Beyond Salesforce CLI<\/h1>\s*<p class="section-intro">psfdx offers commands that go beyond the plain Salesforce CLI, building on the wider PowerShell library to offer time-saving helpers such as Watch commands and org comparisons\.<\/p>\s*$/);
+  // The outcomes, Watch commands first and org comparison second, each listed in the page index.
   const outcomes = [...beyondPage.matchAll(/<section class="outcome" id="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)];
-  assert.deepEqual(outcomes.map(m => m[1]), ['compare', 'coverage', 'limits', 'inventories', 'deployments', 'pipelines', 'agents', 'more']);
-  for (const [, id, body] of outcomes.slice(0, 7)) {
-    assert.match(body, /<strong>(With Salesforce CLI alone|Without the skill):<\/strong>/, `${id}: the native workflow`);
-    assert.match(body, /<strong>With (psfdx|the PSFDX Agent Skill):<\/strong>/, `${id}: what psfdx adds`);
-    assert.match(body, /class="ps-prompt">PS&gt;<\/span>/, `${id}: an example`);
-    assert.match(body, /<p class="limits"><strong>Limitations:<\/strong>/, `${id}: its limitations`);
-    assert.match(body, /<p>Reference: <a href=/, `${id}: links to the reference`);
+  const ids = outcomes.map(m => m[1]);
+  assert.deepEqual(ids, ['watch', 'compare', 'coverage', 'limits', 'inventories', 'deployments', 'pipelines', 'agents', 'more']);
+  const index = [...beyondPage.match(/<ul class="page-index">([\s\S]*?)<\/ul>/)[1].matchAll(/href="#([^"]+)">([^<]+)</g)];
+  assert.deepEqual(index.map(m => m[1]), ids, 'the bullet list follows the sections');
+  assert.equal(index[ids.length - 1][2], "And there's more...");
+  assert.match(beyondPage, /<h2 id="more-title">And there's more\.\.\.<\/h2>/);
+  assert.ok(!beyondPage.includes('Other higher-level commands'));
+  // Short sections: one or two sentences, an example, and at most a one-line note.
+  for (const [, id, body] of outcomes.slice(0, 8)) {
+    const prose = plainText(body.replace(/<div class="code-box[\s\S]*?<\/div>/g, '').replace(/<h2[\s\S]*?<\/h2>/, '')).replace(/\s+/g, ' ').trim();
+    assert.ok(prose.length <= 320, `${id}: keep it short (${prose.length} characters)`);
+    if (id !== 'agents') assert.match(body, /class="ps-prompt">PS&gt;<\/span>/, `${id}: an example`);
   }
+  const watch = outcomes[0][2];
+  for (const name of ['Watch-SalesforceApex', 'Watch-SalesforceJest']) assert.ok(plainText(watch).includes('PS> ' + name), `${name} is the first example`);
   const text = plainText(beyondPage);
-  for (const limit of ["It is not a user's effective access", 'Metadata content support varies by type', 'unknown values remain unknown']) assert.ok(text.includes(limit), limit);
-  assert.ok(text.includes('can also be done by combining Salesforce CLI commands with your own scripts'), 'does not imply the CLI cannot do it');
-  assert.ok(text.includes('Not every command without a direct sf equivalent is a higher-level workflow'), 'does not over-claim');
+  for (const limit of ["not a user's effective access", 'content support varies by metadata type', 'Unknown values remain unknown', 'not a check that a deployment will pass']) assert.ok(text.includes(limit), limit);
   assert.equal((beyondPage.match(/<span class="terminal-output/g) || []).length, (beyondPage.match(/<p class="example-note">Illustrative output/g) || []).length, 'every sample output is labelled illustrative');
   for (const page of [html, beyondPage]) assert.doesNotMatch(plainText(page), /\d+(\.\d+)?\s*(%|x|times)\s+(fewer|less|faster|cheaper)|(saves?|cuts?)\s+\d/i, 'no unbenchmarked savings claims');
-  assert.ok(assertCommandsAreReal(beyondPage, 'beyond-cli') === 11);
-  for (const [, module, name] of beyondPage.matchAll(/href="\/modules\/([^/"]+)\/#([^"]+)"/g)) {
-    assert.ok(fs.readFileSync(path.join(dist, 'modules', module, 'index.html'), 'utf8').includes(`<details class="cmd" id="${name}">`), `/modules/${module}/#${name} is a reference entry`);
+  const handWritten = beyondPage.slice(0, beyondPage.indexOf('<!-- reference:start -->'));
+  assert.equal(assertCommandsAreReal(handWritten, 'beyond-cli'), 10);
+  assertCommandsAreReal(beyondPage, 'beyond-cli reference');
+  // And there's more...: the generated reference, in the same format as the module pages, grouped by module.
+  const reference = beyondPage.slice(beyondPage.indexOf('<!-- reference:start -->'), beyondPage.indexOf('<!-- reference:end -->'));
+  const entries = [...reference.matchAll(/<details class="cmd" id="([^"]+)">/g)].map(m => m[1]);
+  const groups = [...reference.matchAll(/<section class="cmd-group">\s*<h3>([^<]+)<\/h3>/g)].map(m => m[1]);
+  assert.ok(groups.length > 1 && groups.every(g => moduleDirs.includes(g)), 'grouped by module');
+  for (const name of ['Watch-SalesforceApex', 'Watch-SalesforceJest', 'Compare-SalesforceFields', 'Compare-SalesforcePermissions', 'Compare-SalesforceMetadata', 'Get-SalesforceCodeCoverage', 'Get-SalesforceLimits', 'Get-SalesforceFieldInventory', 'Get-SalesforceFlows', 'Get-SalesforceDeploySummary', 'Wait-SalesforceApexTest', 'Build-SalesforceQuery', 'Remove-SalesforceScratchOrgs']) {
+    assert.ok(entries.includes(name), `${name} is in the reference`);
   }
+  assert.equal(new Set(entries).size, entries.length, 'each command once');
+  for (const name of entries) {
+    const owner = moduleDirs.find(dir => exportsOf(dir).includes(name));
+    assert.ok(owner, `${name} is exported`);
+    const entry = reference.match(new RegExp(`<details class="cmd" id="${name}">[\\s\\S]*?<\\/details>`))[0];
+    const lf = s => s.replace(/\r\n/g, '\n');
+    assert.equal(lf(entry), lf(pageOf(owner).match(new RegExp(`<details class="cmd" id="${name}">[\\s\\S]*?<\\/details>`))[0]), `${name}: the same entry as on the ${owner} page`);
+  }
+  assert.ok(!entries.includes('Select-SalesforceRecords'), 'a direct wrapper is not a custom command');
+  assert.ok(beyondPage.includes('<script src="/reference.js" defer></script>'), 'links open their entry');
   for (const ref of [...beyondPage.matchAll(/(?:href|src)="(\/[^"#?]*)"/g)].map(m => m[1]).filter(r => r !== '/')) {
     assert.ok(fs.existsSync(path.join(dist, ref.endsWith('/') ? ref + 'index.html' : ref)), `${ref} is missing from the build`);
   }
@@ -474,8 +500,7 @@ test('the Beyond Salesforce CLI page groups the higher-level commands by outcome
   const levels = [...beyondPage.matchAll(/<h([1-6])[ >]/g)].map(m => Number(m[1]));
   for (let i = 1; i < levels.length; i++) assert.ok(levels[i] - levels[i - 1] <= 1, 'heading levels skip near heading ' + (i + 1));
   assert.doesNotMatch(beyondPage, /<script(?![^>]*\bsrc=)|\sstyle=/, 'no inline script or style');
-  const numbers = beyondPage.match(/\b\d+\.\d+\.\d+\b/g) || [];
-  assert.equal(numbers.length, 0, 'no version numbers on the page');
+  assert.equal((handWritten.match(/\b\d+\.\d+\.\d+\b/g) || []).length, 0, 'no version numbers on the page');
 });
 
 test('Beyond CLI is in the navigation of every page and in the sitemap', () => {

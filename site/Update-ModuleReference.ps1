@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Writes the command reference of every psfdx module into its page of the website, into docs/reference/<module>.md and into the Agent Skill's copy, skills/psfdx/references/<module>.md.
+Writes the command reference of every psfdx module into its page of the website, into docs/reference/<module>.md and into the Agent Skill's copy, skills/psfdx/references/<module>.md, and the reference of the custom commands into the Beyond Salesforce CLI page.
 .DESCRIPTION
 Imports the repository modules and renders their native Get-Help content, once, as the website command reference and as the GitHub Markdown reference.
 Both show the same sections in the same order (see $referenceSections).
@@ -316,6 +316,27 @@ function Write-ReferenceFile([string] $Name, [string] $Text) {
     Write-GeneratedFile (Join-Path $skillReferenceFolder $Name) $Text "skills/psfdx/references/$Name"
 }
 
+# Replaces the generated region between the reference markers of a website page, and records the page as stale when it changes.
+function Write-ReferenceRegion([string] $Page, [string] $Fragment, [string] $Label) {
+    $raw = [System.IO.File]::ReadAllText($Page)
+    $crlf = $raw.Contains("`r`n")
+    $text = $raw.Replace("`r`n", "`n")
+    $start = $text.IndexOf('<!-- reference:start -->')
+    $end = $text.IndexOf('<!-- reference:end -->')
+    if ($start -lt 0 -or $end -lt $start) { throw "$Page has no reference:start / reference:end markers" }
+    $new = $text.Substring(0, $start) + $Fragment + $text.Substring($end + '<!-- reference:end -->'.Length)
+    if ($new -ne $text) {
+        $script:stale.Add($Label)
+        if (-not $Check) {
+            if ($crlf) { $new = $new.Replace("`n", "`r`n") }
+            [System.IO.File]::WriteAllText($Page, $new, $enc)
+        }
+    }
+}
+
+# Every entry, by module in module order, for the Beyond Salesforce CLI page.
+$allEntries = New-Object System.Collections.Generic.List[object]
+
 # Internal modules have no page: they export no commands and are not part of the public command surface.
 foreach ($module in @(Get-PsfdxModules | Where-Object { $_ -notin @(Get-PsfdxInternalModules) })) {
     $page = Join-Path (Join-Path (Join-Path (Join-Path $Root 'site') 'src') 'modules') (Join-Path $module 'index.html')
@@ -326,6 +347,7 @@ foreach ($module in @(Get-PsfdxModules | Where-Object { $_ -notin @(Get-PsfdxInt
     $entries = @(foreach ($name in ($exports | Sort-Object { $_.ToLowerInvariant() })) {
         Build-Entry $loaded.ExportedFunctions[$name] $module
     })
+    foreach ($entry in $entries) { $allEntries.Add([pscustomobject]@{ Module = $module; Entry = $entry }) }
     # One list of sections, shared by the page and the Markdown: command groups in order of first appearance (Group-Object does not promise that order
     # on Windows PowerShell 5.1, and the output must be identical on both editions), or one unnamed section for a short module.
     $sections = New-Object System.Collections.Generic.List[object]
@@ -362,20 +384,7 @@ foreach ($module in @(Get-PsfdxModules | Where-Object { $_ -notin @(Get-PsfdxInt
         '</div>'
         '<!-- reference:end -->'
     ) -join "`n"
-    $raw = [System.IO.File]::ReadAllText($page)
-    $crlf = $raw.Contains("`r`n")
-    $text = $raw.Replace("`r`n", "`n")
-    $start = $text.IndexOf('<!-- reference:start -->')
-    $end = $text.IndexOf('<!-- reference:end -->')
-    if ($start -lt 0 -or $end -lt $start) { throw "$page has no reference:start / reference:end markers" }
-    $new = $text.Substring(0, $start) + $fragment + $text.Substring($end + '<!-- reference:end -->'.Length)
-    if ($new -ne $text) {
-        $stale.Add($module)
-        if (-not $Check) {
-            if ($crlf) { $new = $new.Replace("`n", "`r`n") }
-            [System.IO.File]::WriteAllText($page, $new, $enc)
-        }
-    }
+    Write-ReferenceRegion $page $fragment $module
 
     # ---- the GitHub Markdown: docs/reference/<module>.md, from the same entries in the same order
     $anchor = { param($n) '#' + $n.ToLowerInvariant() }
@@ -410,6 +419,24 @@ $index = @(
     '| :--- | ---: | :--- |'
 ) + $moduleLines + @('')
 Write-ReferenceFile 'README.md' ($index -join "`n")
+
+# ---- the Beyond Salesforce CLI page (site/src/beyond-cli/index.html): a reference of the custom commands, the ones that do more than run
+# one sf command. A command whose help names no sf command it runs is included automatically. These also run sf, but combine several
+# calls or add calculated results, so they are listed by name.
+$beyondExtras = @('Compare-SalesforceMetadata', 'Compare-SalesforcePermissions', 'Get-SalesforceDeploySummary', 'Get-SalesforceFlows', 'Get-SalesforceLimits')
+foreach ($name in $beyondExtras) {
+    if (-not @($allEntries | Where-Object { $_.Entry.Name -eq $name }).Count) { throw "$name is listed for the Beyond Salesforce CLI page but no module exports it" }
+}
+$beyondList = foreach ($module in @($allEntries | ForEach-Object { $_.Module } | Select-Object -Unique)) {
+    $custom = @($allEntries | Where-Object { ($_.Module -eq $module) -and ((-not $_.Entry.WithCli) -or ($beyondExtras -contains $_.Entry.Name)) })
+    if ($custom.Count -eq 0) { continue }
+    '<section class="cmd-group">'
+    '<h3>' + (ConvertTo-HtmlText $module) + '</h3>'
+    $custom | ForEach-Object { $_.Entry.Html }
+    '</section>'
+}
+$beyondPage = Join-Path (Join-Path (Join-Path (Join-Path $Root 'site') 'src') 'beyond-cli') 'index.html'
+Write-ReferenceRegion $beyondPage ((@('<!-- reference:start -->', '<div class="cmd-list">') + @($beyondList) + @('</div>', '<!-- reference:end -->')) -join "`n") 'beyond-cli'
 
 if ($Check) { return @($stale) }
 $summary | Format-Table -AutoSize | Out-String | Write-Host
