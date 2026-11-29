@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- psfdx-logs: `Enable-SalesforceDebugLogging -ApexClass` and `-ApexTrigger` now work. They used to fail with "TracedEntityId must be a user ID", because Salesforce traces a class or trigger only with a CLASS_TRACING trace flag, which `sf apex trace create` cannot make. psfdx now creates that trace flag itself through the Tooling API, for 30 minutes unless you give `-Duration`; the same applies to a `-TracedEntityId` of a class or trigger. `-LogType` is for users only. `Get-SalesforceDebugLogging` lists the new trace flag and `Disable-SalesforceDebugLogging` removes it.
+
 ## 0.8.72 - 2026-11-29
 
 - psfdx-shared: when a SOQL query fails, the error now says why, with Salesforce's own message (for example `sObject type 'SandboxInfo' is not supported.`), instead of "Cannot bind argument to parameter 'Message' because it is null". This fixes `Select-SalesforceRecords` and every cmdlet that runs a query, such as `Get-SalesforceSandboxRefreshStatus`, `Get-SalesforceFlows`, `Compare-SalesforcePermissions` and the login history and event log cmdlets. `Test-SalesforceApex` and `Get-SalesforceApexTestResult` now also report the CLI's message when a run cannot start, for example for an unknown test class or test run ID. Results that succeed, and test runs with failing tests, are returned as before; `-Verbose` now shows `--json` on these commands.

@@ -272,8 +272,8 @@ Describe 'Enable-SalesforceDebugLogging' {
             Assert-MockCalled Show-SalesforceResult -Times 1
         }
         It 'adds log type, duration and target org' {
-            Enable-SalesforceDebugLogging -TracedEntityId '01p000000000001' -DebugLevel 'MyLevel' -LogType USER_DEBUG -Duration 120 -TargetOrg 'user@example' | Out-Null
-            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'apex|trace|create|--traced-entity-id|01p000000000001|--debug-level|MyLevel|--log-type|USER_DEBUG|--duration|120|--target-org|user@example|--json' }
+            Enable-SalesforceDebugLogging -TracedEntityId '005000000000001' -DebugLevel 'MyLevel' -LogType USER_DEBUG -Duration 120 -TargetOrg 'user@example' | Out-Null
+            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'apex|trace|create|--traced-entity-id|005000000000001|--debug-level|MyLevel|--log-type|USER_DEBUG|--duration|120|--target-org|user@example|--json' }
         }
         It 'creates no trace flag with -WhatIf' {
             Enable-SalesforceDebugLogging -TracedEntityId '005000000000001' -DebugLevel 'SFDC_DevConsole' -WhatIf | Out-Null
@@ -304,30 +304,47 @@ Describe 'Enable-SalesforceDebugLogging by name' {
             Assert-MockCalled Invoke-Salesforce -ModuleName 'psfdx-data' -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'data|query|--query|SELECT Id FROM User WHERE Username = ''me@example.com'' LIMIT 2|--target-org|myorg|--result-format|json' }
             Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'apex|trace|create|--traced-entity-id|0XX000000000001AAA|--debug-level|SFDC_DevConsole|--target-org|myorg|--json' }
         }
-        It 'resolves -ApexClass to a class Id' {
-            Enable-SalesforceDebugLogging -ApexClass 'AccountService' -DebugLevel 'X' | Out-Null
-            Assert-MockCalled Invoke-Salesforce -ModuleName 'psfdx-data' -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'data|query|--query|SELECT Id FROM ApexClass WHERE Name = ''AccountService'' LIMIT 2|--result-format|json' }
-            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'apex|trace|create|--traced-entity-id|0XX000000000001AAA|--debug-level|X|--json' }
+        It 'resolves -<Set> and creates a CLASS_TRACING trace flag through the Tooling API' -TestCases @(
+            @{ Set = 'ApexClass'; Object = 'ApexClass'; Params = @{ ApexClass = 'AccountService' }; Name = 'AccountService' }
+            @{ Set = 'ApexTrigger'; Object = 'ApexTrigger'; Params = @{ ApexTrigger = 'AccountTrigger' }; Name = 'AccountTrigger' }
+        ) {
+            param($Set, $Object, $Params, $Name)
+            Mock Get-Date { [datetime]::new(2026, 1, 2, 3, 4, 5, [System.DateTimeKind]::Utc) }
+            Enable-SalesforceDebugLogging @Params -DebugLevel 'SFDC_DevConsole' -Duration 60 -TargetOrg 'myorg' | Out-Null
+            Assert-MockCalled Invoke-Salesforce -ModuleName 'psfdx-data' -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq "data|query|--query|SELECT Id FROM $Object WHERE Name = '$Name' LIMIT 2|--target-org|myorg|--result-format|json" }
+            Assert-MockCalled Invoke-Salesforce -ModuleName 'psfdx-data' -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'data|query|--query|SELECT Id FROM DebugLevel WHERE DeveloperName = ''SFDC_DevConsole'' LIMIT 2|--target-org|myorg|--use-tooling-api|--result-format|json' }
+            Assert-MockCalled Invoke-Salesforce -ModuleName 'psfdx-data' -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'data|create|record|--sobject|TraceFlag|--values|TracedEntityId=0XX000000000001AAA LogType=CLASS_TRACING DebugLevelId=0XX000000000001AAA StartDate=2026-01-02T03:04:05Z ExpirationDate=2026-01-02T04:04:05Z|--use-tooling-api|--target-org|myorg|--json' }
+            Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
         }
-        It 'resolves -ApexTrigger to a trigger Id' {
-            Enable-SalesforceDebugLogging -ApexTrigger 'AccountTrigger' -DebugLevel 'X' | Out-Null
-            Assert-MockCalled Invoke-Salesforce -ModuleName 'psfdx-data' -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'data|query|--query|SELECT Id FROM ApexTrigger WHERE Name = ''AccountTrigger'' LIMIT 2|--result-format|json' }
-            Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq 'apex|trace|create|--traced-entity-id|0XX000000000001AAA|--debug-level|X|--json' }
+        It 'traces a class given by -TracedEntityId through the Tooling API, expiring after 30 minutes by default' {
+            Mock Get-Date { [datetime]::new(2026, 1, 2, 3, 4, 5, [System.DateTimeKind]::Utc) }
+            Enable-SalesforceDebugLogging -TracedEntityId '01p000000000001AAA' -DebugLevel 'X' | Out-Null
+            Assert-MockCalled Invoke-Salesforce -ModuleName 'psfdx-data' -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'data|create|record|--sobject|TraceFlag|--values|TracedEntityId=01p000000000001AAA LogType=CLASS_TRACING DebugLevelId=0XX000000000001AAA StartDate=2026-01-02T03:04:05Z ExpirationDate=2026-01-02T03:34:05Z|--use-tooling-api|--json' }
+            Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
+        }
+        It 'rejects -LogType for an Apex class' {
+            { Enable-SalesforceDebugLogging -ApexClass 'AccountService' -DebugLevel 'X' -LogType USER_DEBUG } | Should -Throw -ExpectedMessage '*-LogType applies only to a user*'
+            Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
+        }
+        It 'throws when the debug level is not found' {
+            Mock Invoke-Salesforce -ModuleName 'psfdx-data' -ParameterFilter { ($Arguments -join '|') -like '*FROM DebugLevel*' } { '{"status":0,"result":{"records":[]}}' }
+            { Enable-SalesforceDebugLogging -ApexClass 'AccountService' -DebugLevel 'Missing' } | Should -Throw -ExpectedMessage "No single debug level found with DeveloperName 'Missing'."
+            Assert-MockCalled Invoke-Salesforce -ModuleName 'psfdx-data' -Times 0 -ParameterFilter { $Arguments[0] -eq 'data' -and $Arguments[1] -eq 'create' }
         }
         It 'looks up <Set> with -WhatIf without creating a trace flag' -TestCases @(
-            @{ Set = 'Username'; Params = @{ Username = 'me@example.com' } }
-            @{ Set = 'ApexClass'; Params = @{ ApexClass = 'AccountService' } }
-            @{ Set = 'ApexTrigger'; Params = @{ ApexTrigger = 'AccountTrigger' } }
+            @{ Set = 'Username'; Params = @{ Username = 'me@example.com' }; Lookups = 1 }
+            @{ Set = 'ApexClass'; Params = @{ ApexClass = 'AccountService' }; Lookups = 2 }
+            @{ Set = 'ApexTrigger'; Params = @{ ApexTrigger = 'AccountTrigger' }; Lookups = 2 }
         ) {
-            param($Set, $Params)
+            param($Set, $Params, $Lookups)
             Enable-SalesforceDebugLogging @Params -DebugLevel 'X' -WhatIf | Out-Null
-            Assert-MockCalled Invoke-Salesforce -ModuleName 'psfdx-data' -Times 1 -Exactly
+            Assert-MockCalled Invoke-Salesforce -ModuleName 'psfdx-data' -Times $Lookups -Exactly
+            Assert-MockCalled Invoke-Salesforce -ModuleName 'psfdx-data' -Times 0 -ParameterFilter { $Arguments[1] -eq 'create' }
             Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
         }
         It 'accepts -Confirm:$false with a name lookup' {
             Enable-SalesforceDebugLogging -ApexClass 'AccountService' -DebugLevel 'X' -Confirm:$false | Out-Null
-            Assert-MockCalled Invoke-Salesforce -ModuleName 'psfdx-data' -Times 1 -Exactly
-            Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'apex|trace|create|--traced-entity-id|0XX000000000001AAA|--debug-level|X|--json' }
+            Assert-MockCalled Invoke-Salesforce -ModuleName 'psfdx-data' -Times 1 -Exactly -ParameterFilter { $Arguments[1] -eq 'create' }
         }
         It 'escapes single quotes in the name' {
             Enable-SalesforceDebugLogging -Username "o'brien@example.com" -DebugLevel 'X' | Out-Null
