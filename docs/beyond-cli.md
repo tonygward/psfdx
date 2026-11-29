@@ -1480,7 +1480,7 @@ Clear-SalesforceMetadataTypeCache [<CommonParameters>]
 
 ##### Description
 
-Does not use the Salesforce CLI. psfdx caches the list of metadata types for the session so -Type can be completed and checked; this removes the cache so the next use asks the org again.
+Does not use the Salesforce CLI. psfdx caches each org's list of metadata types for the session so -Type can be completed and checked (an unknown type gives a warning); this removes the cache for every org so the next use asks the org again.
 
 ##### Salesforce CLI
 

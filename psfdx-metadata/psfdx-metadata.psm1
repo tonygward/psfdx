@@ -123,56 +123,67 @@ function Import-PsfdxSharedModule {
 
 Import-PsfdxSharedModule
 
-# The valid -Type values feed tab-completion and Assert-SalesforceMetadataType, and the org
-# round-trip behind them costs seconds, so they are resolved once per session. Call
-# Clear-SalesforceMetadataTypeCache after connecting to an org (or re-import the module)
-# to pick up types that were not visible when the cache was first populated.
+# The known -Type values feed tab-completion and Write-SalesforceMetadataTypeWarning. They are the
+# org's types plus every type in the Salesforce CLI's metadata registry (Get-SalesforceMetadataTypesDefault),
+# because the org's list never includes child types such as RecordType or ListView. The org round-trip
+# costs seconds, so the list is cached per target org (the key '' is the default org) for the session.
+# Call Clear-SalesforceMetadataTypeCache (or re-import the module) to pick up types added since.
+# A type that is not known only warns: sf is the judge of what it accepts, and a list psfdx keeps can lag behind it.
 # -Type uses an ArgumentCompleter rather than [ValidateSet([Generator])] because
 # IValidateSetValuesGenerator needs PowerShell 6+ and this module supports 5.1. The completer
 # scriptblock runs in the caller's scope, so it calls back into the module to reach the private helper.
-$script:SalesforceMetadataTypeCache = $null
+$script:SalesforceMetadataTypeCache = @{}
 
 function Complete-SalesforceMetadataType {
     Param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
-    Get-SalesforceMetadataTypeValidValues |
+    $targetOrg = $null
+    if ($fakeBoundParameters -and $fakeBoundParameters.ContainsKey('TargetOrg')) { $targetOrg = [string]$fakeBoundParameters['TargetOrg'] }
+    Get-SalesforceMetadataTypeValidValues -TargetOrg $targetOrg |
         Where-Object { $_ -like "$wordToComplete*" } |
         ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
 }
 
-function Assert-SalesforceMetadataType {
+function Write-SalesforceMetadataTypeWarning {
     [CmdletBinding()]
-    Param([Parameter(Mandatory = $true)][string] $Type)
-    $validTypes = Get-SalesforceMetadataTypeValidValues
-    if ($validTypes -notcontains $Type) {
-        throw "Unknown metadata type '$Type'. Run Describe-SalesforceMetadataTypes to list valid types, or Clear-SalesforceMetadataTypeCache after connecting to a different org."
+    Param(
+        [Parameter(Mandatory = $true)][string] $Type,
+        [Parameter(Mandatory = $false)][string] $TargetOrg
+    )
+    $knownTypes = Get-SalesforceMetadataTypeValidValues -TargetOrg $TargetOrg
+    if ($knownTypes -notcontains $Type) {
+        Write-Warning "Metadata type '$Type' is not one of the org's types or the types the Salesforce CLI lists; passing it to sf anyway. Run Describe-SalesforceMetadataTypes to list the org's types."
     }
 }
 
 function Get-SalesforceMetadataTypeValidValues {
     [CmdletBinding()]
-    Param()
+    Param(
+        [Parameter(Mandatory = $false)][string] $TargetOrg
+    )
 
-    if ($script:SalesforceMetadataTypeCache) {
-        return $script:SalesforceMetadataTypeCache
+    $key = ''
+    if (-not [string]::IsNullOrWhiteSpace($TargetOrg)) { $key = $TargetOrg.Trim().ToLowerInvariant() }
+    if ($script:SalesforceMetadataTypeCache.ContainsKey($key)) {
+        return $script:SalesforceMetadataTypeCache[$key]
     }
 
-    $types = $null
+    $orgTypes = @()
     try {
-        $types = Describe-SalesforceMetadataTypes
+        if ($key) {
+            $orgTypes = @(Describe-SalesforceMetadataTypes -TargetOrg $TargetOrg)
+        } else {
+            $orgTypes = @(Describe-SalesforceMetadataTypes)
+        }
     } catch {
         Write-Verbose ("Could not list metadata types from the org: " + $_.Exception.Message)
     }
+    if ($orgTypes.Count -eq 0) { Write-Verbose "Using the built-in metadata type list only" }
 
-    if (-not $types -or (@($types).Count -eq 0)) {
-        Write-Verbose "Falling back to the built-in metadata type list"
-        $types = Get-SalesforceMetadataTypesDefault
-    }
-
-    $script:SalesforceMetadataTypeCache = (@($types) + 'CustomField', 'ValidationRule') |
+    $script:SalesforceMetadataTypeCache[$key] = @(@($orgTypes) + @(Get-SalesforceMetadataTypesDefault)) |
         Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
         Sort-Object -Unique
 
-    return $script:SalesforceMetadataTypeCache
+    return $script:SalesforceMetadataTypeCache[$key]
 }
 
 function Clear-SalesforceMetadataTypeCache {
@@ -181,7 +192,7 @@ function Clear-SalesforceMetadataTypeCache {
     Forgets the metadata types psfdx cached for -Type completion.
 
     .DESCRIPTION
-    Does not use the Salesforce CLI. psfdx caches the list of metadata types for the session so -Type can be completed and checked; this removes the cache so the next use asks the org again.
+    Does not use the Salesforce CLI. psfdx caches each org's list of metadata types for the session so -Type can be completed and checked (an unknown type gives a warning); this removes the cache for every org so the next use asks the org again.
 
     SALESFORCE CLI
         This cmdlet does not run an sf command.
@@ -199,19 +210,54 @@ function Clear-SalesforceMetadataTypeCache {
     #>
     [CmdletBinding()]
     Param()
-    $script:SalesforceMetadataTypeCache = $null
+    $script:SalesforceMetadataTypeCache = @{}
 }
 
 function Get-SalesforceMetadataTypesDefault {
+    # Every metadata type the Salesforce CLI knows, top-level and child types (RecordType, ListView, CustomLabel...),
+    # from the metadata registry of @salesforce/source-deploy-retrieve 13.11.0, the version Salesforce CLI 2.159.7 bundles
+    # (lib/src/registry/metadataRegistry.json: each types.*.name and types.*.children.types.*.name). Refresh it when the CLI adds types.
     [CmdletBinding()]
     Param()
 
     return @(
-        'AIApplication'
-        'AIApplicationConfig'
+        'AccessControlPolicy'
+        'AccountForecastSettings'
+        'AccountingFieldMapping'
+        'AccountingModelConfig'
+        'AccountPlanObjMeasCalcDef'
+        'AccountRelationshipShareRule'
+        'AcctMgrTargetSettings'
+        'ActionableEventOrchDef'
+        'ActionableEventTypeDef'
+        'ActionableListDefinition'
         'ActionLauncherItemDef'
         'ActionLinkGroupTemplate'
+        'ActionPlanTemplate'
+        'ActivationPlatform'
+        'ActnblListKeyPrfmIndDef'
+        'AdvAccountForecastSet'
+        'AdvAcctForecastDimSource'
+        'AdvAcctForecastPeriodGroup'
+        'AffinityScoreDefinition'
+        'AiAgentDefinition'
+        'AiAgentDefinitionVersion'
+        'AiAgentScorerDefinition'
+        'AIApplication'
+        'AIApplicationConfig'
+        'AIAssistantTemplate'
+        'AiAuthoringBundle'
+        'AiEvaluationDefinition'
+        'AiResponseFormat'
+        'AIScoringModelDefinition'
+        'AIScoringModelDefVersion'
+        'AiSurface'
+        'AiTestingDefinition'
+        'AIUsecaseDefinition'
+        'AnalyticsDashboard'
         'AnalyticSnapshot'
+        'AnalyticsVisualization'
+        'AnalyticsWorkspace'
         'AnimationRule'
         'ApexClass'
         'ApexComponent'
@@ -219,39 +265,110 @@ function Get-SalesforceMetadataTypesDefault {
         'ApexPage'
         'ApexTestSuite'
         'ApexTrigger'
+        'ApiNamedQuery'
         'AppFrameworkTemplateBundle'
+        'ApplicationRecordTypeConfig'
+        'ApplicationSubtypeDefinition'
         'AppMenu'
         'AppointmentAssignmentPolicy'
         'AppointmentSchedulingPolicy'
         'ApprovalProcess'
+        'AssessmentConfiguration'
+        'AssessmentQuestion'
+        'AssessmentQuestionSet'
+        'AssignmentRule'
         'AssignmentRules'
+        'AssistantContextItem'
+        'AssistantDefinition'
+        'AssistantRecommendationType'
+        'AssistantSkillQuickAction'
+        'AssistantSkillSobjectAction'
+        'AssistantVersion'
+        'Audience'
         'AuraDefinitionBundle'
         'AuthProvider'
+        'AutoResponseRule'
         'AutoResponseRules'
+        'BatchCalcJobDefinition'
+        'BatchProcessJobDefinition'
+        'BenefitAction'
         'BlacklistedConsumer'
+        'BldgEnrgyIntensityCnfg'
+        'Bot'
+        'BotBlock'
+        'BotTemplate'
+        'BotVersion'
         'BrandingSet'
         'BriefcaseDefinition'
+        'BusinessProcess'
+        'BusinessProcessFeedbackConfiguration'
+        'BusinessProcessGroup'
+        'BusinessProcessTypeDefinition'
         'CallCenter'
+        'CallCenterRoutingMap'
         'CallCoachingMediaProvider'
+        'CallCtrAgentFavTrfrDest'
+        'CampaignInfluenceModel'
         'CanvasMetadata'
+        'CareBenefitVerifySettings'
+        'CareLimitType'
+        'CareProviderAfflRoleConfig'
+        'CareProviderSearchConfig'
+        'CareRequestConfiguration'
+        'CareSystemFieldMapping'
+        'CaseSubjectParticle'
+        'CatalogedApi'
+        'CatalogedApiArtifactVersionInfo'
+        'CatalogedApiVersion'
         'Certificate'
         'ChannelLayout'
+        'ChannelObjectLinkingRule'
         'ChatterExtension'
         'ChoiceList'
+        'ClauseCatgConfiguration'
         'CleanDataService'
+        'CMSConnectSource'
+        'CnfgItemAttrDef'
+        'CnfgItemAttrPcklstValDef'
+        'CnfgItemAttrPicklistDef'
+        'CnfgItemAttrSetAttr'
+        'CnfgItemAttrSetDef'
+        'CnfgItemSourceDefinition'
+        'CnfgItemTypeAttrRelDef'
+        'CnfgItemTypeDef'
+        'CnfgItemTypeIdentFieldMap'
+        'CnfgItemTypeIdentRule'
+        'CnfgItemTypeRelationDef'
+        'CnfgMgmtRelationTypeDef'
+        'CommandAction'
         'Community'
+        'CommunityTemplateDefinition'
+        'CommunityThemeDefinition'
+        'CompactLayout'
+        'ComputeExtension'
         'ConnectedApp'
         'ContentAsset'
         'ContentTypeBundle'
-        'ConvIntelligenceSignalRule'
+        'ContextDefinition'
+        'ContextUseCaseMapping'
+        'ContractType'
+        'ConversationChannelDefinition'
         'ConversationMessageDefinition'
+        'ConversationVendorFieldDef'
+        'ConversationVendorInfo'
+        'ConvIntelligenceSignalRule'
         'CorsWhitelistOrigin'
         'CspTrustedSite'
         'CustomApplication'
         'CustomApplicationComponent'
+        'CustomDataType'
+        'CustomExperience'
         'CustomFeedFilter'
+        'CustomField'
+        'CustomFieldTranslation'
         'CustomHelpMenuSection'
         'CustomIndex'
+        'CustomLabel'
         'CustomLabels'
         'CustomMetadata'
         'CustomNotificationType'
@@ -262,97 +379,292 @@ function Get-SalesforceMetadataTypesDefault {
         'CustomSite'
         'CustomTab'
         'Dashboard'
+        'DashboardFolder'
+        'DataCalcInsightTemplate'
         'DataCategoryGroup'
+        'DataConnector'
+        'DataConnectorIngestApi'
+        'DataConnectorS3'
+        'DataKitObjectDependency'
+        'DataKitObjectTemplate'
+        'DataMapperDefinition'
+        'DataObjectBuildOrgTemplate'
+        'DataObjectSearchIndexConf'
+        'DataPackageKitDefinition'
+        'DataPackageKitObject'
+        'DataPipeline'
+        'DataSource'
+        'DataSourceBundleDefinition'
+        'DataSourceObject'
+        'DataSourceTenant'
+        'DataSrcDataModelFieldMap'
+        'DataStreamDefinition'
+        'DataStreamTemplate'
         'DataWeaveResource'
+        'DebugLevel'
+        'DecisionMatrixDefinition'
+        'DecisionMatrixDefinitionVersion'
+        'DecisionTable'
+        'DecisionTableDatasetLink'
         'DelegateGroup'
+        'DgtAssetMgmtProvider'
+        'DgtAssetMgmtPrvdLghtCpnt'
+        'DigitalExperience'
         'DigitalExperienceBundle'
+        'DigitalExperienceConfig'
+        'DisclosureDefinition'
+        'DisclosureDefinitionVersion'
+        'DisclosureType'
+        'DiscoveryAIModel'
+        'DiscoveryGoal'
+        'DiscoveryStory'
         'Document'
+        'DocumentCategory'
+        'DocumentCategoryDocumentType'
+        'DocumentFolder'
+        'DocumentGenerationSetting'
+        'DocumentTemplate'
+        'DocumentType'
         'DuplicateRule'
+        'DynamicTrigger'
+        'DynamicUiCardDefinition'
         'EclairGeoData'
+        'EmailFolder'
         'EmailServicesFunction'
         'EmailTemplate'
+        'EmailTemplateFolder'
         'EmbeddedServiceBranding'
         'EmbeddedServiceConfig'
+        'EmbeddedServiceFieldService'
         'EmbeddedServiceFlowConfig'
+        'EmbeddedServiceLiveAgent'
         'EmbeddedServiceMenuSettings'
+        'EmployeeDataSyncProfile'
+        'EnablementMeasureDefinition'
+        'EnablementProgramDefinition'
+        'EnblProgramTaskSubCategory'
+        'EntitlementProcess'
+        'EntitlementTemplate'
+        'EntityImplements'
+        'EscalationRule'
         'EscalationRules'
+        'ESignatureConfig'
+        'ESignatureEnvelopeConfig'
+        'EventDelivery'
         'EventRelayConfig'
-        'ExperienceContainer'
+        'EventSubscription'
+        'EventType'
+        'ExperienceBundle'
         'ExperiencePropertyTypeBundle'
+        'ExplainabilityActionDefinition'
+        'ExplainabilityActionVersion'
+        'ExplainabilityMsgTemplate'
+        'ExpressionSetDefinition'
+        'ExpressionSetDefinitionVersion'
+        'ExpressionSetMessageToken'
+        'ExpressionSetObjectAlias'
+        'extDataTranFieldTemplate'
+        'ExtDataTranObjectTemplate'
+        'ExternalAIModel'
         'ExternalAuthIdentityProvider'
         'ExternalClientApplication'
         'ExternalCredential'
+        'ExternalDataConnector'
         'ExternalDataSource'
+        'ExternalDataTranObject'
+        'ExternalDocStorageConfig'
         'ExternalServiceRegistration'
+        'ExternalStoragePrvdConfig'
+        'ExtlClntAppAttestConfigurablePolicies'
+        'ExtlClntAppAttestSettings'
+        'ExtlClntAppCanvasSettings'
         'ExtlClntAppConfigurablePolicies'
         'ExtlClntAppGlobalOauthSettings'
         'ExtlClntAppMobileConfigurablePolicies'
         'ExtlClntAppMobileSettings'
         'ExtlClntAppNotificationSettings'
         'ExtlClntAppOauthConfigurablePolicies'
+        'ExtlClntAppOauthSecuritySettings'
         'ExtlClntAppOauthSettings'
         'ExtlClntAppPushConfigurablePolicies'
         'ExtlClntAppPushSettings'
         'ExtlClntAppSamlConfigurablePolicies'
+        'ExtlClntAppSampleConfigurablePolicies'
+        'ExtlClntAppSampleSettings'
+        'FeatureParameterBoolean'
+        'FeatureParameterDate'
+        'FeatureParameterInteger'
+        'FieldMappingConfig'
         'FieldRestrictionRule'
+        'FieldServiceMobileConfig'
+        'FieldServiceMobileExtension'
+        'FieldSet'
+        'FieldSrcTrgtRelationship'
+        'FlexcardDefinition'
         'FlexiPage'
         'Flow'
         'FlowCategory'
         'FlowDefinition'
         'FlowTest'
+        'FlowValueMap'
         'ForecastingFilter'
         'ForecastingFilterCondition'
         'ForecastingGroup'
         'ForecastingSourceDefinition'
         'ForecastingType'
         'ForecastingTypeSource'
+        'Form'
+        'FormSection'
+        'FuelType'
+        'FuelTypeSustnUom'
+        'FunctionReference'
+        'FundraisingConfig'
         'GatewayProviderPaymentMethodType'
+        'GenAiFunction'
+        'GenAiPlanner'
+        'GenAiPlannerBundle'
+        'GenAiPlugin'
+        'GenAiPromptTemplate'
+        'GenAiPromptTemplateActv'
+        'GenOpPlanEligibilityConfig'
+        'GiftEntryGridTemplate'
+        'GlobalPicklist'
         'GlobalValueSet'
         'GlobalValueSetTranslation'
         'Group'
         'HomePageComponent'
         'HomePageLayout'
-        'IPAddressRange'
+        'HouseholdNamingConfig'
+        'Icon'
+        'IdentityVerificationProcDef'
+        'IdpConfiguration'
         'IframeWhiteListUrlSettings'
+        'InboundCertificate'
         'InboundNetworkConnection'
+        'Index'
+        'IndustriesManufacturingSettings'
+        'InsightType'
         'InstalledPackage'
+        'IntegArtifactDef'
+        'IntegrationHubSettings'
+        'IntegrationHubSettingsType'
+        'IntegrationProcdDefinition'
+        'IntegrationProviderDef'
+        'InternalDataConnector'
+        'InternalOrganization'
+        'InvocableActionExtension'
+        'IPAddressRange'
+        'KeywordList'
         'Layout'
         'LeadConvertSettings'
+        'LearningAchievementConfig'
+        'LearningItemType'
         'Letterhead'
+        'LicenseDefinition'
+        'LifeSciConfigCategory'
+        'LifeSciConfigRecord'
         'LightningBolt'
         'LightningComponentBundle'
         'LightningExperienceTheme'
         'LightningMessageChannel'
         'LightningOnboardingConfig'
+        'LightningOutApp'
         'LightningTypeBundle'
+        'ListView'
+        'LiveChatAgentConfig'
+        'LiveChatButton'
+        'LiveChatDeployment'
         'LiveChatSensitiveDataRule'
-        'MLDataDefinition'
-        'MLPredictionDefinition'
-        'MLRecommendationDefinition'
+        'LocationUse'
+        'LoyaltyProgramSetup'
         'ManagedContentType'
         'ManagedEventSubscription'
+        'ManagedTopic'
+        'ManagedTopics'
+        'MarketingAppExtension'
+        'MarketingResourceType'
+        'MarketSegmentDefinition'
+        'MatchingRule'
         'MatchingRules'
+        'McpServerDefinition'
+        'MeetingPlaybookDefinition'
         'MessagingChannel'
+        'MfgProgramTemplate'
+        'MilestoneType'
+        'MktCalcInsightObjectDef'
+        'MktDataConnection'
+        'MktDataConnectionSrcParam'
+        'MktDatalakeSrcKeyQualifier'
+        'MktDataTranField'
+        'MktDataTranObject'
+        'MLDataDefinition'
+        'MlDomain'
+        'MLPredictionDefinition'
+        'MLRecommendationDefinition'
         'MobileApplicationDetail'
+        'MobileSecurityAssignment'
+        'MobileSecurityPolicy'
+        'MobileSecurityPolicySet'
+        'MobSecurityCertPinConfig'
+        'ModerationRule'
         'MutingPermissionSet'
         'MyDomainDiscoverableLogin'
         'NamedCredential'
+        'NavigationMenu'
+        'Network'
         'NetworkBranding'
         'NotificationTypeConfig'
+        'NtfcnDefinition'
         'OauthCustomScope'
         'OauthTokenExchangeHandler'
+        'ObjectHierarchyRelationship'
+        'ObjectSourceTargetMap'
+        'ObjIntegProviderDefMapping'
+        'OcrSampleDocument'
+        'OcrTemplate'
+        'OmniDataTransform'
+        'OmniExtTrackingDef'
+        'OmniIntegrationProcedure'
+        'OmniInteractionAccessConfig'
+        'OmniInteractionConfig'
+        'OmniScript'
+        'OmniscriptDefinition'
+        'OmniSupervisorConfig'
+        'OmniTrackingGroup'
+        'OmniUiCard'
+        'OnboardingDataObjectGroup'
+        'Orchestration'
+        'OrchestrationContext'
         'OutboundNetworkConnection'
+        'ParticipantRole'
+        'PartyProfileDataObjectValidityDefinition'
         'PathAssistant'
         'PaymentGatewayProvider'
         'PermissionSet'
         'PermissionSetGroup'
+        'PermissionSetLicenseDefinition'
+        'PersonAccountOwnerPowerUser'
+        'PipelineInspMetricConfig'
         'PlatformCachePartition'
         'PlatformEventChannel'
         'PlatformEventChannelMember'
         'PlatformEventSubscriberConfig'
+        'PolicyRuleDefinition'
+        'PolicyRuleDefinitionSet'
+        'Portal'
+        'PortalDelegablePermissionSet'
         'PostTemplate'
+        'PresenceDeclineReason'
+        'PresenceUserConfig'
+        'PricingActionParameters'
+        'PricingRecipe'
+        'ProcedurePlanDefinition'
         'ProcessFlowMigration'
+        'ProductAttrDisplayConfig'
         'ProductAttributeSet'
+        'ProductSpecificationRecType'
+        'ProductSpecificationType'
+        'ProductSpecificationTypeDefinition'
         'Profile'
         'ProfilePasswordPolicy'
         'ProfileSessionSetting'
@@ -360,35 +672,132 @@ function Get-SalesforceMetadataTypesDefault {
         'PublicKeyCertificate'
         'PublicKeyCertificateSet'
         'Queue'
+        'QueueRoutingConfig'
         'QuickAction'
+        'RecAlrtDataSrcExpSetDef'
         'RecommendationStrategy'
         'RecordActionDeployment'
+        'RecordAggregationDefinition'
+        'RecordAlertCategory'
+        'RecordAlertDataSource'
+        'RecordAlertTemplate'
+        'RecordType'
         'RedirectWhitelistUrl'
+        'ReferencedDashboard'
+        'ReferralIntakeConfiguration'
+        'RegisteredExternalService'
+        'RelatedRecordAssocCriteria'
+        'RelationshipGraphDefinition'
         'RemoteSiteSetting'
         'Report'
+        'ReportFolder'
         'ReportType'
         'RestrictionRule'
+        'RetrievalSummaryDefinition'
         'Role'
+        'RuleLibraryDefinition'
+        'SalesAgreementSettings'
         'SamlSsoConfig'
+        'SchedulingObjective'
+        'SchedulingRule'
         'Scontrol'
+        'ScoreCategory'
+        'SearchableObjDataSyncInfo'
+        'SearchCriteriaConfiguration'
         'SearchCustomization'
         'SearchOrgWideObjectConfig'
+        'ServiceAISetupDefinition'
+        'ServiceAISetupField'
+        'ServiceChannel'
+        'ServicePresenceStatus'
+        'ServiceProcess'
         'Settings'
+        'SharingCriteriaRule'
+        'SharingGuestRule'
+        'SharingOwnerRule'
+        'SharingReason'
         'SharingRules'
         'SharingSet'
+        'SharingTerritoryRule'
         'SiteDotCom'
         'Skill'
         'SkillType'
+        'SlackApp'
+        'StageAssignment'
+        'StageDefinition'
         'StandardValueSet'
         'StandardValueSetTranslation'
         'StaticResource'
+        'StnryAssetEnvSrcCnfg'
+        'StreamingAppDataConnector'
+        'SustainabilityUom'
+        'SustnUomConversion'
+        'SvcCatalogCategory'
+        'SvcCatalogFilterCondition'
+        'SvcCatalogFilterCriteria'
+        'SvcCatalogFulfillmentFlow'
+        'SvcCatalogItemDef'
+        'SvcCatalogItemDefFiltrCrit'
         'SynonymDictionary'
+        'TelemetryActionDefinition'
+        'TelemetryActionDefStep'
+        'TelemetryActnDefStepAttr'
+        'TelemetryDefinition'
+        'TelemetryDefinitionVersion'
+        'Territory'
+        'Territory2'
+        'Territory2Model'
+        'Territory2Rule'
+        'Territory2Type'
+        'TimelineObjectDefinition'
+        'TimeSheetTemplate'
         'TopicsForObjects'
+        'TransactionProcessingType'
         'TransactionSecurityPolicy'
+        'Translations'
+        'UIBundle'
         'UiFormatSpecificationSet'
+        'UIObjectRelationConfig'
+        'UiPlugin'
+        'UiPreviewMessageTabDef'
+        'UiViewDefinition'
+        'UiWidgetBundle'
+        'UserAccessPolicy'
+        'UserAuthCertificate'
+        'UserCriteria'
+        'UserProfileSearchScope'
         'UserProvisioningConfig'
+        'ValidationRule'
+        'VehicleAssetEmssnSrcCnfg'
+        'ViewDefinition'
+        'VirtualVisitConfig'
+        'VisualizationPlugin'
         'WaveAnalyticAssetCollection'
+        'WaveApplication'
+        'WaveComponent'
+        'WaveDashboard'
+        'WaveDataflow'
+        'WaveDataset'
+        'WaveLens'
+        'WaveRecipe'
+        'WaveTemplateBundle'
+        'WaveXmd'
+        'WebLink'
+        'WebStoreBundle'
+        'WebStoreTemplate'
         'Workflow'
+        'WorkflowAlert'
+        'WorkflowFieldUpdate'
+        'WorkflowFlowAction'
+        'WorkflowFlowAutomation'
+        'WorkflowKnowledgePublish'
+        'WorkflowOutboundMessage'
+        'WorkflowRule'
+        'WorkflowSend'
+        'WorkflowTask'
+        'WorkSkillRouting'
+        'WorkSkillRoutingAttribute'
+        'XOrgHub'
     )
 }
 
@@ -400,7 +809,7 @@ function Retrieve-SalesforceComponent {
     Retrieves one metadata component from an org.
 
     .DESCRIPTION
-    Runs sf project retrieve start with --metadata Type, Type:Name or Type:Name.ChildName, or with -SourceDir, and returns the CLI's result as an object: status, success, done, the retrieved files (fullName, type, state and filePath of each) and any messages. The type is checked against the org's metadata types. A failed retrieve throws with the CLI's message.
+    Runs sf project retrieve start with --metadata Type, Type:Name or Type:Name.ChildName, or with -SourceDir, and returns the CLI's result as an object: status, success, done, the retrieved files (fullName, type, state and filePath of each) and any messages. The type completes from the org's metadata types and the types the CLI lists; a type in neither gives a warning but is still passed to sf. A failed retrieve throws with the CLI's message.
 
     It must run inside a Salesforce DX project, because the CLI writes the files into the project's package directories. If there is no sfdx-project.json in the current folder or any parent folder, it throws before calling the CLI and says how to fix it: change to a project folder, create one with New-SalesforceProject, or use Retrieve-SalesforceMetadata with a package.xml manifest, which needs no project.
 
@@ -412,7 +821,7 @@ function Retrieve-SalesforceComponent {
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER Type
-    Metadata type, for example ApexClass or CustomField. Required unless you give -SourceDir; completes from the org's metadata types and is checked.
+    Metadata type, for example ApexClass or CustomField. Required unless you give -SourceDir; completes from the org's metadata types and the types the CLI lists, and warns (without stopping) for a type in neither.
 
     .PARAMETER Name
     Name of the component, for example an object name for a field. Together with -Type it forms --metadata Type:Name.
@@ -491,7 +900,7 @@ function Retrieve-SalesforceComponent {
 
     $arguments = @('project', 'retrieve', 'start')
     if (-not [string]::IsNullOrWhiteSpace($Type)) {
-        Assert-SalesforceMetadataType -Type $Type
+        Write-SalesforceMetadataTypeWarning -Type $Type -TargetOrg $TargetOrg
         $metadata = $Type
         if ($Name) {
             $metadata += ":$Name"
@@ -856,7 +1265,7 @@ function Deploy-SalesforceComponent {
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER Type
-    Metadata type, for example ApexClass. Completes from the org's metadata types. Needed unless -SourceDir is given. Passed to sf as --metadata.
+    Metadata type, for example ApexClass or RecordType. Completes from the org's metadata types and the types the CLI lists; a type in neither gives a warning but is still passed. Needed unless -SourceDir is given. Passed to sf as --metadata.
 
     .PARAMETER Name
     Name of the component. Needs -Type. Passed as --metadata Type:Name.
@@ -970,7 +1379,7 @@ function Deploy-SalesforceComponent {
         throw "Specify -Type when using -Name."
     }
 
-    if ($Type) { Assert-SalesforceMetadataType -Type $Type }
+    if ($Type) { Write-SalesforceMetadataTypeWarning -Type $Type -TargetOrg $TargetOrg }
 
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
     $commonParams.Remove('WhatIf'); $commonParams.Remove('Confirm')
@@ -3472,7 +3881,6 @@ function Compare-SalesforceMetadata {
                 $listing[$side[0]] = $components
             } catch {
                 $message = $_.Exception.Message
-                if ($message -like 'Unknown metadata type*') { throw }
                 if (-not (Test-SalesforceAbsenceError -Message $message)) { throw "Could not list $type in the $($side[0].ToLowerInvariant()) org $($side[1]): $message" }
                 $sourceValue = $null; $targetValue = $null
                 if ($side[0] -eq 'Source') { $sourceValue = $side[1] } else { $targetValue = $side[1] }
@@ -3713,7 +4121,7 @@ function Get-SalesforceMetadataComponents {
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER MetadataType
-    Metadata type to list, for example ApexClass. Passed to sf as --metadata-type. Required. Tab completion offers the types of the org.
+    Metadata type to list, for example ApexClass. Passed to sf as --metadata-type. Required. Tab completion offers the org's types and the types the CLI lists; a type in neither gives a warning but is still passed.
 
     .PARAMETER Folder
     Folder that holds the components, for types that are stored in folders. Passed to sf as --folder.
@@ -3751,7 +4159,7 @@ function Get-SalesforceMetadataComponents {
         [Parameter(Mandatory = $false)][string] $OutputFile,
         [Parameter(Mandatory = $false)][string] $TargetOrg
     )
-    Assert-SalesforceMetadataType -Type $MetadataType
+    Write-SalesforceMetadataTypeWarning -Type $MetadataType -TargetOrg $TargetOrg
     if ($OutputFile) {
         $outputParent = Split-Path -Path $OutputFile -Parent
         if ($outputParent -and -not (Test-Path -LiteralPath $outputParent)) { throw "Output folder '$outputParent' does not exist." }

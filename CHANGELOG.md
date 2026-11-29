@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- psfdx-metadata: `Retrieve-SalesforceComponent -Type`, `Deploy-SalesforceComponent -Type` and `Get-SalesforceMetadataComponents -MetadataType` no longer refuse metadata types the Salesforce CLI accepts. Child types such as `RecordType`, `ListView`, `WebLink`, `CompactLayout`, `FieldSet`, `CustomLabel`, `WorkflowRule` and the sharing rules now work, and so do types such as `Bot`, `GenAiPlanner`, `ExperienceBundle` and `Territory2` that were missing from the built-in list. A type psfdx does not know gives a warning and is still passed to sf, which reports it if it is really invalid. Tab completion offers every type the CLI lists plus the org's own types, and now asks the org given by `-TargetOrg` instead of always the default org; each org's types are cached separately.
+
 ## 0.8.73 - 2026-11-29
 
 - psfdx-logs: `Enable-SalesforceDebugLogging -ApexClass` and `-ApexTrigger` now work. They used to fail with "TracedEntityId must be a user ID", because Salesforce traces a class or trigger only with a CLASS_TRACING trace flag, which `sf apex trace create` cannot make. psfdx now creates that trace flag itself through the Tooling API, for 30 minutes unless you give `-Duration`; the same applies to a `-TracedEntityId` of a class or trigger. `-LogType` is for users only. `Get-SalesforceDebugLogging` lists the new trace flag and `Disable-SalesforceDebugLogging` removes it.
