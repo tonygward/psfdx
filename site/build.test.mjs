@@ -190,6 +190,10 @@ test('the Modules page lists every module and is linked from the homepage, the n
   assert.match(modulesPage, /<nav aria-label="Main">[\s\S]*href="\/modules\/">Read the docs<[\s\S]*<\/nav>/);
   assert.match(modulesPage, /<\/ul>\s*<div class="update-row">\s*<div class="install" data-copy="Update-Module psfdx">[\s\S]*?<code>Update-Module psfdx<\/code><\/div>\s*<p>One command updates every module\.<\/p>/);
   assert.ok(modulesPage.includes('<script src="/script.js" defer></script>'), 'the copy button works');
+  const installExample = /<div class="code-box get-started-box" data-copy="Install-Module psfdx&#10;Import-Module psfdx&#10;Get-Command -Module psfdx\*">[\s\S]*?<\/div>/;
+  assert.match(modulesPage, installExample);
+  assert.equal(modulesPage.match(installExample)[0], html.match(installExample)[0], 'the documentation uses the same install example as the homepage');
+  assert.ok(!modulesPage.includes('Each module has a short introduction'));
   assert.ok(modulesPage.includes('psfdx is an independent open-source project and is not affiliated with or endorsed by Salesforce.'));
   for (const ref of [...modulesPage.matchAll(/(?:href|src)="(\/[^"#?]*)"/g)].map(m => m[1]).filter(r => r !== '/')) {
     assert.ok(fs.existsSync(path.join(dist, ref.endsWith('/') ? ref + 'index.html' : ref)), `${ref} is missing from the build`);
