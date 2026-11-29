@@ -286,6 +286,10 @@ function Get-CommandGroup([string] $Module, [string] $Name) {
 }
 
 $config = Get-Content -LiteralPath (Join-Path (Join-Path $Root 'site') 'site.config.json') -Raw | ConvertFrom-Json
+# The one-line description of each module, as the website's Modules page shows it, so the Markdown index says the same.
+$modulesPage = [System.IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path (Join-Path $Root 'site') 'src') 'modules') 'index.html'))
+$siteDescriptions = @{}
+foreach ($match in [regex]::Matches($modulesPage, '<span class="module-name">([^<]+)</span><span class="module-desc">([^<]+)</span>')) { $siteDescriptions[$match.Groups[1].Value] = [System.Net.WebUtility]::HtmlDecode($match.Groups[2].Value) }
 $referenceFolder = Join-Path (Join-Path $Root 'docs') 'reference'
 # The Agent Skill ships the same Markdown reference beside SKILL.md, so `npx skills add` (which copies skills/psfdx) installs working links.
 $skillReferenceFolder = Join-Path (Join-Path (Join-Path $Root 'skills') 'psfdx') 'references'
@@ -404,7 +408,8 @@ foreach ($module in @(Get-PsfdxModules | Where-Object { $_ -notin @(Get-PsfdxInt
     if (-not $Check) { $null = New-Item -ItemType Directory -Path $referenceFolder -Force }
     Write-ReferenceFile "$module.md" (($markdown -join "`n`n") + "`n")
 
-    $description = (Import-PowerShellDataFile -Path $manifest).Description
+    if (-not $siteDescriptions.ContainsKey($module)) { throw "$module has no row on the website's Modules page (site/src/modules/index.html)" }
+    $description = $siteDescriptions[$module]
     $moduleLines.Add('| [' + $module + '](' + $module + '.md) | ' + $entries.Count + ' | ' + (ConvertTo-MarkdownText $description) + ' |')
     $summary += [pscustomobject]@{ Module = $module; Commands = $entries.Count; WithCli = @($entries | Where-Object { $_.WithCli }).Count }
 }
@@ -414,6 +419,8 @@ $index = @(
     '# psfdx command reference'
     ''
     'One page for every module, with every command in the same order as on the website (' + $config.siteUrl + '): Synopsis, Syntax, Description, Parameters, Salesforce CLI, Examples, Remarks, Related Links. Generated from the commands'' own help by `site/Update-ModuleReference.ps1`; do not edit by hand.'
+    ''
+    ('The commands that do more than run a single Salesforce CLI command are also collected in [Beyond Salesforce CLI](' + $config.githubUrl + '/blob/main/docs/beyond-cli.md).')
     ''
     '| Module | Commands | What it is for |'
     '| :--- | ---: | :--- |'
@@ -427,16 +434,26 @@ $beyondExtras = @('Compare-SalesforceMetadata', 'Compare-SalesforcePermissions',
 foreach ($name in $beyondExtras) {
     if (-not @($allEntries | Where-Object { $_.Entry.Name -eq $name }).Count) { throw "$name is listed for the Beyond Salesforce CLI page but no module exports it" }
 }
-$beyondList = foreach ($module in @($allEntries | ForEach-Object { $_.Module } | Select-Object -Unique)) {
+$beyondGroups = @(foreach ($module in @($allEntries | ForEach-Object { $_.Module } | Select-Object -Unique)) {
     $custom = @($allEntries | Where-Object { ($_.Module -eq $module) -and ((-not $_.Entry.WithCli) -or ($beyondExtras -contains $_.Entry.Name)) })
-    if ($custom.Count -eq 0) { continue }
+    if ($custom.Count -gt 0) { [pscustomobject]@{ Module = $module; Entries = @($custom | ForEach-Object { $_.Entry }) } }
+})
+$beyondList = foreach ($group in $beyondGroups) {
     '<section class="cmd-group">'
-    '<h3>' + (ConvertTo-HtmlText $module) + '</h3>'
-    $custom | ForEach-Object { $_.Entry.Html }
+    '<h3>' + (ConvertTo-HtmlText $group.Module) + '</h3>'
+    $group.Entries | ForEach-Object { $_.Html }
     '</section>'
 }
 $beyondPage = Join-Path (Join-Path (Join-Path (Join-Path $Root 'site') 'src') 'beyond-cli') 'index.html'
 Write-ReferenceRegion $beyondPage ((@('<!-- reference:start -->', '<div class="cmd-list">') + @($beyondList) + @('</div>', '<!-- reference:end -->')) -join "`n") 'beyond-cli'
+
+# The GitHub Markdown twin, docs/beyond-cli.md: the same entries, one heading level lower so they sit under a heading per module.
+$beyondMarkdown = foreach ($group in $beyondGroups) {
+    '### ' + $group.Module
+    $group.Entries | ForEach-Object { $_.Markdown -replace '(?m)^(#{3,4}) ', '#$1 ' }
+}
+$beyondDoc = Join-Path (Join-Path $Root 'docs') 'beyond-cli.md'
+Write-ReferenceRegion $beyondDoc ((@('<!-- reference:start -->') + @($beyondMarkdown) + @('<!-- reference:end -->')) -join "`n`n") 'docs/beyond-cli.md'
 
 if ($Check) { return @($stale) }
 $summary | Format-Table -AutoSize | Out-String | Write-Host

@@ -163,7 +163,8 @@ Describe 'PSFDX agent skill content' {
             Test-Path -LiteralPath (Join-Path $installed $link) -PathType Leaf | Should -BeTrue -Because "the installed SKILL.md links to $link"
         }
         $index = Get-Content -LiteralPath (Join-Path (Join-Path $installed 'references') 'README.md') -Raw
-        foreach ($link in @([regex]::Matches($index, '\]\(([^)#\s]+\.md)\)') | ForEach-Object { $_.Groups[1].Value })) {
+        # Relative links must resolve inside the installed copy; absolute URLs (such as the GitHub link to docs/beyond-cli.md) do not depend on it.
+        foreach ($link in @([regex]::Matches($index, '\]\(([^)#\s]+\.md)\)') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -notmatch '^[a-z]+:' })) {
             Test-Path -LiteralPath (Join-Path (Join-Path $installed 'references') $link) -PathType Leaf | Should -BeTrue -Because "the installed reference index links to $link"
         }
     }

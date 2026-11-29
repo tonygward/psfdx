@@ -117,7 +117,7 @@ The Pester suite stays fully mocked (above). Separately, the owner's PC has a Sa
 1. Implement it in the module `.psm1`.
 2. Add it to `FunctionsToExport` in the module `.psd1`. Exports come from the manifest; there is no `Export-ModuleMember`.
 3. Add a Pester test.
-4. Add or update its row in the module's table in `README.md`.
+4. If it does more than run a single `sf` command, check that it appears under "And there's more..." in [Beyond Salesforce CLI](docs/beyond-cli.md) after step 9. A command whose help names no `sf` command is listed automatically; one that runs `sf` but combines several calls or adds calculated results goes in `$beyondExtras` in `site/Update-ModuleReference.ps1`. The README has no command tables: the command reference is generated (step 9).
 5. Add an entry under `## Unreleased` in `CHANGELOG.md`, prefixed with the module name (`- psfdx-logs: ...`). Mark renames and moves as `Breaking:`.
 6. A new module also needs adding to `modules.ps1`.
 7. Write its help (see `.claude/rules/cmdlets.md`): `tests/Help.Tests.ps1` fails for a missing synopsis, description, parameter, example, or SALESFORCE CLI section, or a mapping that does not name the `sf` command the parity report says it runs.

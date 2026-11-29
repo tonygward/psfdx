@@ -29,7 +29,7 @@ When a task is ready to run, and when a prompt has to exist, is set by the [exec
 
   `priority` is `high`, `medium`, `low` or a non-negative number. `effort` is `low`, `medium` or `high`. `dependencies` and `conflicts` are inline JSON arrays. Leave out `model:`, and never add a status or execution line.
 - **Body**, in this order: the issue link; objective and user value; current and desired behaviour; scope; implementation guidance; acceptance criteria; tests; dependencies and risks; release expectations (which modules, and whether users will notice, so a changelog entry is needed).
-- **For a public cmdlet**, the acceptance criteria include the checklist in [`CLAUDE.md`](../CLAUDE.md) (manifest export, a Pester test asserting the exact `sf` command string, README row, changelog entry, and `modules.ps1` for a new module) and Windows PowerShell 5.1 compatibility.
+- **For a public cmdlet**, the acceptance criteria include the checklist in [`CLAUDE.md`](../CLAUDE.md) (manifest export, a Pester test asserting the exact `sf` command string, regenerated command reference, changelog entry, and `modules.ps1` for a new module) and Windows PowerShell 5.1 compatibility.
 - Don't repeat the execution policy in a prompt. Link to it if you like.
 
 ## Writing it down is not running it
