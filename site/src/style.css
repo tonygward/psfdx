@@ -307,6 +307,7 @@ code { background: rgba(77, 155, 255, 0.14); color: var(--text); padding: 1px 6p
 @media (max-width: 640px) { #why .cards { grid-template-columns: minmax(0, 1fr); } }
 .card a code { color: var(--cyan); }
 .get-started-box { margin: clamp(20px, 3vw, 32px) 0 0; max-width: 760px; }
+.download-row { margin-top: 18px; }
 .get-started-box pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Get started examples on the homepage: the same terminal style as the module pages. */
 .get-started-examples { max-width: 880px; margin-top: clamp(28px, 4vw, 44px); }
