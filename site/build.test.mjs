@@ -694,4 +694,107 @@ test('internal modules are not on the public website, and the public commands th
   }
 });
 
+// The GitHub README and Markdown docs say what the website says: same sections, commands, sample output and module descriptions.
+const readMarkdown = file => fs.readFileSync(path.join(repoRoot, file), 'utf8').replace(/\r\n/g, '\n');
+// The text from a Markdown heading to the next heading of the same or a higher level.
+function markdownSection(text, heading) {
+  const level = heading.match(/^#+/)[0].length;
+  const at = text.indexOf('\n' + heading + '\n');
+  assert.ok(at >= 0 || text.startsWith(heading + '\n'), `missing heading: ${heading}`);
+  const start = at < 0 ? 0 : at + 1;
+  const rest = text.slice(start + heading.length);
+  const next = rest.search(new RegExp(`\\n#{1,${level}} `));
+  return heading + (next < 0 ? rest : rest.slice(0, next));
+}
+// One command per line, with continuation lines (ending in ` or |) joined and the backticks removed.
+const normaliseCommand = s => s.replace(/`/g, ' ').replace(/\s+/g, ' ').trim();
+function markdownCommands(text) {
+  const commands = [];
+  for (const [, block] of text.matchAll(/```powershell\n([\s\S]*?)```/g)) {
+    let current = '';
+    for (const line of block.split('\n')) {
+      const code = line.replace(/\s+#.*$/, '');
+      if (!code.trim()) continue;
+      current += ' ' + code;
+      if (!/[`|]\s*$/.test(code)) { commands.push(normaliseCommand(current)); current = ''; }
+    }
+  }
+  return commands;
+}
+const htmlCommands = page => commandsIn(page).map(normaliseCommand);
+const htmlOutputs = page => [...page.matchAll(/<span class="terminal-output terminal-table">([\s\S]*?)<\/span>/g)].map(m => plainText(m[1]).replace(/\r\n/g, '\n').trim());
+const markdownOutputs = text => [...text.matchAll(/```text\n([\s\S]*?)```/g)].map(m => m[1].trim());
+const siteModules = [...modulesPage.matchAll(/href="\/modules\/([^/]+)\/"><span class="module-name">[^<]+<\/span><span class="module-desc">([^<]+)</g)].map(m => [m[1], plainText(m[2])]);
+
+test('the README follows the homepage: headline, features, Get started, Beyond Salesforce CLI and the modules', () => {
+  const readme = readMarkdown('README.md');
+  const order = ['# Salesforce. Meet PowerShell.', '## A simpler, more intuitive way to work with Salesforce', '## Get started', '## Beyond Salesforce CLI', '## Modules'];
+  let last = -1;
+  for (const heading of order) { const at = readme.indexOf('\n' + heading + '\n'); assert.ok(at > last, `${heading} is missing or out of order`); last = at; }
+  assert.ok(readme.includes('Powerful Salesforce tools. Familiar PowerShell commands. One `|` away from anything.'), 'the homepage tagline');
+  assert.match(html, /Powerful Salesforce tools\.<br>Familiar PowerShell commands\.<br>One <span class="pipe">\|<\/span> away from anything\./);
+  // The feature tiles, in the same order.
+  const tiles = [...html.match(/<ul class="cards">([\s\S]*?)<\/ul>/)[1].matchAll(/<h3>([^<]+)<\/h3>/g)].map(m => m[1]);
+  const features = [...markdownSection(readme, '## A simpler, more intuitive way to work with Salesforce').matchAll(/^- \*\*([^*]+?)\.?\*\*/gm)].map(m => m[1]);
+  assert.deepEqual(features, tiles);
+  // Get started: the same sub-headings and the same commands, in order, and the two screenshots.
+  const site = html.match(/<section id="get-started"[\s\S]*?<\/section>/)[0];
+  const started = markdownSection(readme, '## Get started');
+  assert.deepEqual([...started.matchAll(/^### (.+)$/gm)].map(m => m[1]), [...site.matchAll(/<h3[^>]*>([^<]+)<\/h3>/g)].map(m => plainText(m[1])));
+  assert.deepEqual(markdownCommands(started), htmlCommands(site), 'the Get started commands');
+  for (const image of ['images/psfdx-install-trust-prompt.png', 'images/connect-verbose.png']) {
+    assert.ok(started.includes(`](${image})`), `${image} is kept`);
+    assert.ok(fs.existsSync(path.join(repoRoot, image)), `${image} exists`);
+  }
+  // Beyond Salesforce CLI: the same introduction, link, featured example, command and sample output.
+  const siteBeyond = html.match(/<section id="beyond-cli"[\s\S]*?<\/section>/)[0];
+  const beyond = markdownSection(readme, '## Beyond Salesforce CLI');
+  assert.ok(beyond.includes(plainText(siteBeyond.match(/<p class="section-intro">([^<]+)<\/p>/)[1])), 'the same introduction');
+  assert.ok(beyond.includes('](docs/beyond-cli.md)'), 'links to the Markdown Beyond page');
+  assert.deepEqual([...beyond.matchAll(/^### (.+)$/gm)].map(m => m[1]), [...siteBeyond.matchAll(/<h3[^>]*>([^<]+)<\/h3>/g)].map(m => m[1]));
+  assert.deepEqual(markdownCommands(beyond), htmlCommands(siteBeyond));
+  assert.deepEqual(markdownOutputs(beyond), htmlOutputs(siteBeyond));
+  // Modules: the website's list, descriptions and order, each linked to its Markdown reference.
+  const rows = [...markdownSection(readme, '## Modules').matchAll(/^\| \[([^\]]+)\]\(docs\/reference\/([^)]+)\.md\) \| ([^|]+) \|$/gm)].map(m => [m[1], m[2], m[3].trim()]);
+  assert.deepEqual(rows.map(r => [r[0], r[2]]), siteModules);
+  for (const [name, file] of rows) { assert.equal(name, file); assert.ok(fs.existsSync(path.join(repoRoot, 'docs', 'reference', `${file}.md`)), file); }
+  assert.ok(readme.includes('](docs/reference/README.md)'), 'links to the full reference');
+  // The README no longer keeps command tables by hand: the reference is generated.
+  assert.doesNotMatch(readme, /^\| Cmdlet \| Description \|$/m, 'no hand-kept command tables');
+  // Every relative link and image in the README resolves.
+  for (const [, target] of readme.matchAll(/\]\(((?!https?:|#)[^)#\s]+)(?:#[^)]*)?\)/g)) assert.ok(fs.existsSync(path.join(repoRoot, target)), `README links to ${target}, which does not exist`);
+});
+
+test('docs/beyond-cli.md is the Markdown twin of the Beyond Salesforce CLI page', () => {
+  const doc = readMarkdown(path.join('docs', 'beyond-cli.md'));
+  assert.ok(doc.startsWith('# Beyond Salesforce CLI\n'));
+  assert.ok(doc.includes(plainText(beyondPage.match(/<p class="section-intro">([^<]+)<\/p>/)[1])), 'the same headline sentence');
+  const index = [...beyondPage.match(/<ul class="page-index">([\s\S]*?)<\/ul>/)[1].matchAll(/href="#([^"]+)">([^<]+)</g)].map(m => plainText(m[2]));
+  assert.deepEqual([...doc.matchAll(/^- \[([^\]]+)\]\(#/gm)].map(m => m[1]), index, 'the same list of sections');
+  assert.deepEqual([...doc.matchAll(/^## (.+)$/gm)].map(m => m[1]), [...beyondPage.matchAll(/<h2 id="[^"]+-title">([^<]+)<\/h2>/g)].map(m => plainText(m[1])), 'the same sections in the same order');
+  for (const [, id, body] of beyondPage.matchAll(/<section class="outcome" id="([^"]+)"[^>]*>([\s\S]*?)(?=<section class="outcome"|<\/div>\s*<\/main>)/g)) {
+    if (id === 'more') continue;
+    const heading = plainText(body.match(/<h2[^>]*>([^<]+)<\/h2>/)[1]);
+    const section = markdownSection(doc, '## ' + heading);
+    assert.deepEqual(markdownCommands(section), htmlCommands(body), `${heading}: the same commands`);
+    assert.deepEqual(markdownOutputs(section), htmlOutputs(body), `${heading}: the same sample output`);
+  }
+  // And there's more...: the same commands, grouped by the same modules, as the website reference.
+  const siteReference = beyondPage.slice(beyondPage.indexOf('<!-- reference:start -->'));
+  const docReference = doc.slice(doc.indexOf('<!-- reference:start -->'));
+  assert.deepEqual([...docReference.matchAll(/^### (.+)$/gm)].map(m => m[1]), [...siteReference.matchAll(/<section class="cmd-group">\s*<h3>([^<]+)<\/h3>/g)].map(m => m[1]));
+  assert.deepEqual([...docReference.matchAll(/^#### (\S+)$/gm)].map(m => m[1]), [...siteReference.matchAll(/<details class="cmd" id="([^"]+)">/g)].map(m => m[1]));
+  for (const [, target] of doc.matchAll(/\]\(((?!https?:|#)[^)#\s]+)(?:#[^)]*)?\)/g)) assert.ok(fs.existsSync(path.join(repoRoot, 'docs', target)), `docs/beyond-cli.md links to ${target}, which does not exist`);
+});
+
+test('the module descriptions in docs/install.md and the reference index are the website\'s', () => {
+  const install = readMarkdown(path.join('docs', 'install.md'));
+  const installRows = [...install.matchAll(/^\| `(psfdx[a-z-]*)` \| ([^|]+) \|$/gm)].map(m => [m[1], m[2].trim()]).filter(([name]) => name !== 'psfdx-shared');
+  assert.deepEqual(new Map(installRows), new Map(siteModules));
+  for (const file of [path.join('docs', 'reference', 'README.md'), path.join('skills', 'psfdx', 'references', 'README.md')]) {
+    const rows = [...readMarkdown(file).matchAll(/^\| \[([^\]]+)\]\([^)]+\) \| \d+ \| ([^|]+) \|$/gm)].map(m => [m[1], m[2].trim()]);
+    assert.deepEqual(new Map(rows), new Map(siteModules), file);
+  }
+});
+
 test('cleanup', () => { fs.rmSync(out, { recursive: true, force: true }); });

@@ -22,16 +22,16 @@ Get-Module 'psfdx*'                  # the loaded modules: psfdx, psfdx-logs, ps
 
 | Module | What it holds |
 | :--- | :--- |
-| `psfdx` | Authentication, orgs, aliases, records and SOQL, limits, REST and GraphQL requests, installing the Salesforce CLI itself |
+| `psfdx` | Connection, users, permissions and APIs |
 | `psfdx-metadata` | Retrieve, deploy and describe metadata |
-| `psfdx-devops` | Salesforce DevOps Center: projects, work items, pipelines, stages, promotion and the beta pipeline deploys |
-| `psfdx-data` | Salesforce data: SOQL and SOSL queries, single records, files, tree data and Bulk API 2.0 jobs |
-| `psfdx-plugins` | Salesforce CLI plugins: install, list, inspect, update, uninstall, discover, reset, signature checks and the allowlist |
-| `psfdx-development` | Projects, Apex tests, Code Analyzer, templates, LWC |
-| `psfdx-logs` | Debug logs, login history, event monitoring |
-| `psfdx-org` | Org lifecycle: sandboxes and scratch orgs |
-| `psfdx-packages` | Packages and package versions |
-| `psfdx-agentforce` | Agentforce agents |
+| `psfdx-devops` | DevOps Center projects, work items, pipelines and promotion |
+| `psfdx-data` | SOQL, records, files, tree data and Bulk API 2.0 |
+| `psfdx-plugins` | Install, inspect and manage Salesforce CLI plugins |
+| `psfdx-development` | Projects, tests and deploys |
+| `psfdx-logs` | Debug logs, flow interviews, login history and event monitoring |
+| `psfdx-org` | Sandboxes and scratch orgs |
+| `psfdx-packages` | Create, version, promote and install packages |
+| `psfdx-agentforce` | Agents, Agentforce tests, Data Libraries and MCP |
 | `psfdx-shared` | Internal: implementation helpers the other modules use. It exports no commands, so it is not part of the public command surface, `Get-Command -Module psfdx*` does not list it, and it has no page on the website |
 
 No command is defined twice. Once loaded, `psfdx` exports only its own commands and does not re-export the others.
