@@ -1,4 +1,5 @@
 .sfdx
+.sf
 testResults.xml
 
 # Website build output
