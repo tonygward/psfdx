@@ -533,6 +533,13 @@ Describe 'Test-SalesforceApex with an unusable CLI response' {
             { Test-SalesforceApex -ClassName 'Foo' -ErrorAction Stop } |
                 Should -Throw -ExpectedMessage '*no test summary*'
         }
+
+        # PSF-64: with --json (added by Invoke-Salesforce) a failed run returns the CLI's JSON error body.
+        It 'reports the CLI message when the run fails, for example for an unknown class' {
+            Mock Invoke-Salesforce { '{"status":1,"name":"INVALID_INPUT","message":"This class name''s value is invalid: NoSuchTest. Provide the name of an Apex class that has test methods.","exitCode":1}' }
+            { Test-SalesforceApex -ClassName 'NoSuchTest' -ErrorAction Stop } |
+                Should -Throw -ExpectedMessage "*This class name's value is invalid: NoSuchTest*"
+        }
     }
 }
 

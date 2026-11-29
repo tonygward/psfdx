@@ -238,6 +238,28 @@ function ConvertTo-PsfdxDisplayCommand {
     }
     return ($parts -join ' ')
 }
+
+# The commands that print their JSON result with --result-format json but print nothing to stdout when they fail.
+# For each, --json was checked against a live org to return the same result on success (plus a warnings field), the same
+# result and exit code 100 when Apex tests fail, and a JSON error body on failure.
+$script:PsfdxResultFormatJsonCommands = @('data query', 'apex run test', 'apex get test')
+
+function Test-PsfdxResultFormatJsonArguments {
+    # True for a command in $PsfdxResultFormatJsonCommands with --result-format json and no --json: Invoke-Salesforce adds
+    # --json to it, so a failure returns the CLI's JSON error instead of nothing. Other result formats (csv, human, junit, tap)
+    # are text and unchanged.
+    [CmdletBinding()]
+    Param([Parameter(Mandatory = $false)][AllowEmptyCollection()][string[]] $Arguments = @())
+    if ($Arguments.Count -lt 2 -or ($Arguments -contains '--json')) { return $false }
+    $words = 2
+    if ($Arguments[0] -eq 'apex') { $words = 3 }
+    if ($Arguments.Count -lt $words) { return $false }
+    if ($script:PsfdxResultFormatJsonCommands -notcontains (($Arguments[0..($words - 1)]) -join ' ')) { return $false }
+    for ($i = $words; $i -lt $Arguments.Count - 1; $i++) {
+        if ($Arguments[$i] -eq '--result-format' -and $Arguments[$i + 1] -eq 'json') { return $true }
+    }
+    return $false
+}
 $script:PsfdxCliCache = $null
 
 function Get-PsfdxApplicationPath([string] $Name) {
@@ -398,6 +420,11 @@ function Invoke-Salesforce {
     if ($PSCmdlet.ParameterSetName -eq 'Arguments') {
         $filePath = $FilePath
         $rawArguments = [string[]]@($Arguments | ForEach-Object { [string]$_ })
+        # sf data query, sf apex run test and sf apex get test with --result-format json print nothing to stdout when they fail (the error goes to stderr as text),
+        # so a failure returned $null and the caller failed on the empty result instead of reporting the error.
+        # With --json the CLI returns the same result on success and a JSON error body on failure, which
+        # the caller reports with the CLI's message. Added here so every cmdlet that runs these commands gets it.
+        if (Test-PsfdxResultFormatJsonArguments -Arguments $rawArguments) { $rawArguments = [string[]]@($rawArguments + '--json') }
         $displayCommand = ConvertTo-PsfdxDisplayCommand -FilePath $filePath -Arguments $rawArguments
         $isJsonMode = $rawArguments -contains '--json'
     } else {
