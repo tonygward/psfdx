@@ -71,7 +71,7 @@ test('the sections are present, in order', () => {
 
 test('the header links work: Modules, Releases and the GitHub pill', () => {
   const nav = html.match(/<nav aria-label="Main">[\s\S]*?<\/nav>/)[0];
-  assert.match(nav, /href="\/modules\/">Modules</);
+  assert.match(nav, /href="\/modules\/">Read the docs</);
   assert.match(nav, /href="https:\/\/github\.com\/tonygward\/psfdx\/releases">Releases</);
   assert.match(nav, /class="nav-cta" href="https:\/\/github\.com\/tonygward\/psfdx">/);
   assert.match(nav, /GitHub/);
@@ -181,7 +181,7 @@ test('the Modules page lists every module and is linked from the homepage, the n
   assert.match(modulesPage, /<h1 id="modules-title">/);
   assert.equal((modulesPage.match(/<h1[ >]/g) || []).length, 1);
   assert.match(modulesPage, /<link rel="canonical" href="https:\/\/psfdx\.com\/modules\/">/);
-  assert.match(modulesPage, /<nav aria-label="Main">[\s\S]*href="\/modules\/">Modules<[\s\S]*<\/nav>/);
+  assert.match(modulesPage, /<nav aria-label="Main">[\s\S]*href="\/modules\/">Read the docs<[\s\S]*<\/nav>/);
   assert.match(modulesPage, /<\/ul>\s*<div class="update-row">\s*<div class="install" data-copy="Update-Module psfdx">[\s\S]*?<code>Update-Module psfdx<\/code><\/div>\s*<p>One command updates every module\.<\/p>/);
   assert.ok(modulesPage.includes('<script src="/script.js" defer></script>'), 'the copy button works');
   assert.ok(modulesPage.includes('psfdx is an independent open-source project and is not affiliated with or endorsed by Salesforce.'));
@@ -191,10 +191,10 @@ test('the Modules page lists every module and is linked from the homepage, the n
   assert.match(html, /class="button secondary" href="\/modules\/">Read the docs</, 'a prominent homepage link');
   for (const dir of fs.readdirSync(path.join(dist, 'modules'), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name)) {
     const page = fs.readFileSync(path.join(dist, 'modules', dir, 'index.html'), 'utf8');
-    assert.ok(page.includes('href="/modules/">Modules</a>'), `${dir}: Modules in the navigation`);
+    assert.ok(page.includes('href="/modules/">Read the docs</a>'), `${dir}: Modules in the navigation`);
     assert.ok(!page.includes('href="/#modules"'), `${dir}: links to the Modules page, not the homepage`);
   }
-  assert.match(css, /\.nav-list a:not\(\.nav-cta\):not\(\[href="\/modules\/"\]\) \{ display: none; \}/, 'Modules stays in the navigation on phones');
+  assert.match(css, /\.nav-list \{ flex-wrap: wrap; gap: 16px; \}/, 'all navigation links can wrap on phones');
   const sitemap = fs.readFileSync(path.join(dist, 'sitemap.xml'), 'utf8');
   assert.match(sitemap, /<loc>https:\/\/psfdx\.com\/modules\/<\/loc>/);
   assert.doesNotMatch(sitemap, /index\.html/);
@@ -445,7 +445,7 @@ test('the Beyond Salesforce CLI page: one headline, Watch commands first, short 
   assert.match(beyondPage, /<link rel="canonical" href="https:\/\/psfdx\.com\/beyond-cli\/">/);
   assert.match(beyondPage, /<html lang="en-GB"/);
   assert.match(beyondPage, /class="skip-link" href="#main"/);
-  assert.match(beyondPage, /href="\/beyond-cli\/" aria-current="page">Beyond CLI</);
+  assert.match(beyondPage, /href="\/beyond-cli\/" aria-current="page">Beyond Salesforce CLI</);
   assert.ok(beyondPage.includes('psfdx is an independent open-source project and is not affiliated with or endorsed by Salesforce.'));
   // The only introduction is one sentence under the heading.
   const intro = beyondPage.slice(beyondPage.indexOf('<h1>'), beyondPage.indexOf('<nav aria-label="On this page">'));
@@ -503,14 +503,14 @@ test('the Beyond Salesforce CLI page: one headline, Watch commands first, short 
   assert.equal((handWritten.match(/\b\d+\.\d+\.\d+\b/g) || []).length, 0, 'no version numbers on the page');
 });
 
-test('Beyond CLI is in the navigation of every page and in the sitemap', () => {
+test('Beyond Salesforce CLI is in the navigation of every page and in the sitemap', () => {
   const pages = [['home', html], ['modules', modulesPage], ['beyond-cli', beyondPage]];
   for (const dir of fs.readdirSync(path.join(dist, 'modules'), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name)) {
     pages.push([dir, fs.readFileSync(path.join(dist, 'modules', dir, 'index.html'), 'utf8')]);
   }
   for (const [name, page] of pages) {
     const nav = page.match(/<nav aria-label="Main">[\s\S]*?<\/nav>/)[0];
-    assert.match(nav, /href="\/modules\/">Modules<\/a><\/li><li><a href="\/beyond-cli\/"( aria-current="page")?>Beyond CLI<\/a>/, `${name}: Beyond CLI follows Modules`);
+    assert.match(nav, /href="\/modules\/">Read the docs<\/a><\/li><li><a href="\/beyond-cli\/"( aria-current="page")?>Beyond Salesforce CLI<\/a><\/li>\s*<li><a class="nav-cta" href="https:\/\/github\.com\/tonygward\/psfdx"><span aria-hidden="true">★<\/span> GitHub<\/a><\/li>\s*<li><a href="https:\/\/github\.com\/tonygward\/psfdx\/releases">Releases<\/a><\/li>/, `${name}: consistent navigation order`);
   }
   const sitemap = fs.readFileSync(path.join(dist, 'sitemap.xml'), 'utf8');
   assert.match(sitemap, /<loc>https:\/\/psfdx\.com\/beyond-cli\/<\/loc>/);

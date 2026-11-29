@@ -47,6 +47,19 @@ export function applyConfig(text, config) {
   return out;
 }
 
+// All published pages use the same main navigation, including generated module references.
+function applyMainNavigation(html, relativePath) {
+  const beyond = relativePath.replaceAll(path.sep, '/') === 'beyond-cli/index.html';
+  const nav = `<nav aria-label="Main">
+        <ul class="nav-list">
+          <li><a href="/modules/">Read the docs</a></li><li><a href="/beyond-cli/"${beyond ? ' aria-current="page"' : ''}>Beyond Salesforce CLI</a></li>
+          <li><a class="nav-cta" href="%GITHUB_URL%"><span aria-hidden="true">★</span> GitHub</a></li>
+          <li><a href="%GITHUB_URL%/releases">Releases</a></li>
+        </ul>
+      </nav>`;
+  return html.replace(/<nav aria-label="Main">[\s\S]*?<\/nav>/, nav);
+}
+
 export function build({ outDir = path.join(here, 'dist'), env = process.env } = {}) {
   const config = readConfig(env);
   fs.rmSync(outDir, { recursive: true, force: true });
@@ -60,7 +73,9 @@ export function build({ outDir = path.join(here, 'dist'), env = process.env } = 
       const to = path.join(toDir, name);
       if (fs.statSync(from).isDirectory()) { copyDir(from, to); continue; }
       if (/\.(html|txt|xml|css|js)$/.test(name) || name === '_headers') {
-        fs.writeFileSync(to, applyConfig(fs.readFileSync(from, 'utf8'), config));
+        const source = fs.readFileSync(from, 'utf8');
+        const content = name.endsWith('.html') ? applyMainNavigation(source, path.relative(srcDir, from)) : source;
+        fs.writeFileSync(to, applyConfig(content, config));
       } else {
         fs.copyFileSync(from, to);
       }
