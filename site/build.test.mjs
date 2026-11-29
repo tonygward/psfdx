@@ -520,7 +520,7 @@ test('Beyond Salesforce CLI is in the navigation of every page and in the sitema
   }
   for (const [name, page] of pages) {
     const nav = page.match(/<nav aria-label="Main">[\s\S]*?<\/nav>/)[0];
-    assert.match(nav, /href="\/modules\/">Read the docs<\/a><\/li><li><a href="\/beyond-cli\/"( aria-current="page")?>Beyond Salesforce CLI<\/a><\/li>\s*<li><a class="nav-cta" href="https:\/\/github\.com\/tonygward\/psfdx"><span aria-hidden="true">★<\/span> GitHub<\/a><\/li>\s*<li><a href="https:\/\/github\.com\/tonygward\/psfdx\/releases">Releases<\/a><\/li>/, `${name}: consistent navigation order`);
+    assert.match(nav, /href="\/modules\/">Read the docs<\/a><\/li><li><a href="\/beyond-cli\/"( aria-current="page")?>Beyond Salesforce CLI<\/a><\/li>\s*<li><a href="\/reference\/psfdx-full\.md" download>Markdown reference<\/a><\/li>\s*<li><a class="nav-cta" href="https:\/\/github\.com\/tonygward\/psfdx"><span aria-hidden="true">★<\/span> GitHub<\/a><\/li>\s*<li><a href="https:\/\/github\.com\/tonygward\/psfdx\/releases">Releases<\/a><\/li>/, `${name}: consistent navigation order`);
   }
   const sitemap = fs.readFileSync(path.join(dist, 'sitemap.xml'), 'utf8');
   assert.match(sitemap, /<loc>https:\/\/psfdx\.com\/beyond-cli\/<\/loc>/);
@@ -648,7 +648,8 @@ test('the website ships working Markdown downloads for every public module and t
     assert.deepEqual(fs.readFileSync(path.join(downloadDir, file)), fs.readFileSync(path.join(repoRoot, 'docs', 'reference', file)));
     expectedCommands.push(...[...page.matchAll(/<details class="cmd" id="([^"]+)">/g)].map(match => match[1]));
   }
-  assert.ok(modulesPage.includes('<a class="button secondary" href="/reference/psfdx-full.md" download>Markdown file</a>'));
+  assert.ok(modulesPage.includes('<a href="/reference/psfdx-full.md" download>Markdown reference</a>'));
+  assert.equal((modulesPage.match(/href="\/reference\/psfdx-full\.md"/g) || []).length, 1, 'no duplicate download on the modules index');
   assert.ok(!modulesPage.includes('Source history on GitHub'));
   const full = fs.readFileSync(path.join(downloadDir, 'psfdx-full.md'), 'utf8');
   const commands = [...full.matchAll(/^### (\S+)\r?$/gm)].map(match => match[1]);
