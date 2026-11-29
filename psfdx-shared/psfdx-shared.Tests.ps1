@@ -500,12 +500,22 @@ public static class FakeSf {
             $out | Should -Be @('<data>', '<query>', '<--query>', '<SELECT Id FROM Account>', '<--result-format>', '<json>', '<--json>')
         }
 
-        It 'adds --json only to a JSON query that does not already have it' {
+        It 'adds --json to sf apex run test and sf apex get test with --result-format json' {
+            @(Invoke-Salesforce -FilePath $script:fake -Arguments @('apex', 'run', 'test', '--tests', 'MyTest', '--result-format', 'json')) |
+                Should -Be @('<apex>', '<run>', '<test>', '<--tests>', '<MyTest>', '<--result-format>', '<json>', '<--json>')
+            @(Invoke-Salesforce -FilePath $script:fake -Arguments @('apex', 'get', 'test', '--test-run-id', '707x', '--result-format', 'json')) |
+                Should -Contain '<--json>'
+        }
+
+        It 'adds --json only to a command with JSON results that does not already have it' {
             foreach ($arguments in @(
                     @('data', 'query', '--query', 'x', '--result-format', 'csv'),
                     @('data', 'query', '--query', 'x', '--result-format', 'human'),
                     @('data', 'query', '--query', 'x'),
-                    @('apex', 'run', 'test', '--result-format', 'json'),
+                    @('apex', 'run', 'test', '--result-format', 'junit'),
+                    @('apex', 'run', 'test', '--result-format', 'human'),
+                    @('apex', 'run', '--file', 'x.apex', '--result-format', 'json'),
+                    @('flow', 'run', 'test', '--result-format', 'json'),
                     @('data', 'export', 'bulk', '--result-format', 'json'))) {
                 @(Invoke-Salesforce -FilePath $script:fake -Arguments $arguments) | Should -Not -Contain '<--json>' -Because ($arguments -join ' ')
             }

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- psfdx-shared: when a SOQL query fails, the error now says why, with Salesforce's own message (for example `sObject type 'SandboxInfo' is not supported.`), instead of "Cannot bind argument to parameter 'Message' because it is null". This fixes `Select-SalesforceRecords` and every cmdlet that runs a query, such as `Get-SalesforceSandboxRefreshStatus`, `Get-SalesforceFlows`, `Compare-SalesforcePermissions` and the login history and event log cmdlets. Queries that succeed return the same results as before; `-Verbose` now shows `--json` on these queries.
+- psfdx-shared: when a SOQL query fails, the error now says why, with Salesforce's own message (for example `sObject type 'SandboxInfo' is not supported.`), instead of "Cannot bind argument to parameter 'Message' because it is null". This fixes `Select-SalesforceRecords` and every cmdlet that runs a query, such as `Get-SalesforceSandboxRefreshStatus`, `Get-SalesforceFlows`, `Compare-SalesforcePermissions` and the login history and event log cmdlets. `Test-SalesforceApex` and `Get-SalesforceApexTestResult` now also report the CLI's message when a run cannot start, for example for an unknown test class or test run ID. Results that succeed, and test runs with failing tests, are returned as before; `-Verbose` now shows `--json` on these commands.
 
 ## 0.8.71 - 2026-11-28
 
