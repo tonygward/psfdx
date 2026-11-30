@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.75 - 2026-11-30
+
 - psfdx-data, psfdx-metadata, psfdx-development, psfdx-agentforce: Breaking: seven commands have clearer names without jargon or abbreviations. Update scripts that use the old names:
   - `Get-SalesforceSObjectRecordCount` is now `Get-SalesforceObjectRecordCount`
   - `ConvertTo-SalesforceMdapiFormat` is now `ConvertTo-SalesforceMetadataApiFormat`
