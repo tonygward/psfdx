@@ -6,7 +6,7 @@ How a merge becomes a release. The rules are in the [execution policy](execution
 
 1. A pull request merges to `main` after `CI - Pester tests` passed on its head commit.
 2. `CD - Bump version` runs. It skips bump commits and any merge that ships nothing. Only a change to what users install (`psfdx*/` other than tests and Markdown, `modules.ps1`, the install and uninstall scripts, `VERSION`, and `scripts/release/Build-GalleryPackage.ps1`, which builds the package) is released; workflows, the other scripts, tools, tests and documentation never are. The rule is `scripts/release/changes.mjs`, shared with CI and Matrix. Otherwise it checks that CI passed on the pull request's exact head commit (waiting up to 15 minutes), then runs `scripts/release/bump.mjs`.
-3. The script raises the third part of `VERSION`, writes it into every manifest, and moves everything under `## Unreleased` in `CHANGELOG.md` into a dated section for the new version. An empty `## Unreleased` becomes `- Maintenance release.`. It refuses to run if `VERSION` and the manifests disagree.
+3. The script raises the third part of `VERSION` (or, when the merge itself raised `VERSION`, keeps that version: see below), writes it into every manifest, and moves everything under `## Unreleased` in `CHANGELOG.md` into a dated section for the new version. An empty `## Unreleased` becomes `- Maintenance release.`. It refuses to run if `VERSION` and the manifests disagree.
 4. The workflow commits `[release] X.Y.Z`, tags `vX.Y.Z` and pushes both with `RELEASE_TOKEN`.
 5. `CD - Publish release` runs on the tag. It checks the tag against `VERSION` and the manifests, runs Pester once more, builds the zip and creates the GitHub release. It then lists the release's assets and fails if there is anything but the one zip. A release that already exists is never overwritten.
 
@@ -20,7 +20,7 @@ Any pull request with a change users will notice adds plain-language bullets und
 
 ## Minor and major bumps
 
-These are owner decisions. Edit `VERSION` and every manifest's `ModuleVersion` in a normal pull request titled `[minor]` or `[major]`. The next automatic bump then increases the third part from there.
+These are owner decisions. Edit `VERSION` and every manifest's `ModuleVersion` in a normal pull request titled `[minor]` or `[major]`. When it merges, the bump sees that `VERSION` went up in that merge (it compares with `VERSION` before the merge) and releases that version as written, so `1.0.0` is published as `1.0.0`, not `1.0.1`. Later merges raise the third part from there. A `VERSION` lower than before is refused.
 
 ## Owner setup
 

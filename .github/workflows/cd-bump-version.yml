@@ -82,8 +82,16 @@ jobs:
       - name: Bump, commit, tag and push
         if: steps.decide.outputs.bump == 'true'
         shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
-          version=$(node scripts/release/bump.mjs)
+          # VERSION before this merge. A [minor] or [major] pull request that raised VERSION is released as written.
+          previous=""
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            previous=$(git show "$BEFORE:VERSION" 2>/dev/null | tr -d '\r\n ' || true)
+          fi
+          echo "VERSION before this merge: ${previous:-unknown}"
+          version=$(node scripts/release/bump.mjs --previous "$previous")
           git config user.name "psfdx release bot"
           git config user.email "psfdx-release-bot@users.noreply.github.com"
           git add VERSION CHANGELOG.md psfdx*/psfdx*.psd1

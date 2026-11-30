@@ -13,6 +13,25 @@ export function bumpPatch(version) {
   return `${major}.${minor}.${patch + 1}`;
 }
 
+function compareVersions(a, b) {
+  const x = parseVersion(a).split('.').map(Number);
+  const y = parseVersion(b).split('.').map(Number);
+  for (let i = 0; i < 3; i += 1) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+  return 0;
+}
+
+// The version to release. A merge that set VERSION itself (a [minor] or [major] pull request) is released as written;
+// any other merge raises the third part. previous is VERSION before the merge, or empty when it is not known.
+export function nextVersion(current, previous) {
+  parseVersion(current);
+  if (!previous || !String(previous).trim()) return bumpPatch(current);
+  const before = parseVersion(previous);
+  const order = compareVersions(current, before);
+  if (order === 0) return bumpPatch(current);
+  if (order < 0) throw new Error(`VERSION went down from ${before} to ${current}; refusing to release`);
+  return current;
+}
+
 const MODULE_VERSION = /^(\s*ModuleVersion\s*=\s*)'([^']*)'/m;
 
 export function readManifestVersion(manifestText) {
