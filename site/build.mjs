@@ -53,7 +53,7 @@ function applyMainNavigation(html, relativePath) {
   const nav = `<nav aria-label="Main">
         <ul class="nav-list">
           <li><a href="/modules/">Read the docs</a></li><li><a href="/beyond-cli/"${beyond ? ' aria-current="page"' : ''}>Beyond Salesforce CLI</a></li>
-          <li><a href="/reference/psfdx-full.md" download>Markdown reference</a></li>
+          <li><a href="/reference/psfdx-full.md" download>Markdown file</a></li>
           <li><a class="nav-cta" href="%GITHUB_URL%"><span aria-hidden="true">★</span> GitHub</a></li>
           <li><a href="%GITHUB_URL%/releases">Releases</a></li>
         </ul>
