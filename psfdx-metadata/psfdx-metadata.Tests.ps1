@@ -45,18 +45,18 @@ Describe 'Retrieve-SalesforceComponent' {
         }
         It 'throws when output directory does not exist' {
             $missing = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
-            { Retrieve-SalesforceComponent -Type 'ApexClass' -OutputDir $missing } | Should -Throw -ExpectedMessage "Output directory '$missing' does not exist."
+            { Retrieve-SalesforceComponent -Type 'ApexClass' -OutputDirectory $missing } | Should -Throw -ExpectedMessage "Output directory '$missing' does not exist."
             Assert-MockCalled Invoke-Salesforce -Times 0 -ParameterFilter { ($Arguments -join '|') -like 'project|retrieve|start*' }
         }
         It 'passes an output directory with spaces as one argument' {
             $dir = New-Item -Path (Join-Path $TestDrive 'out dir with spaces') -ItemType Directory
-            Retrieve-SalesforceComponent -Type 'ApexClass' -OutputDir $dir.FullName | Out-Null
+            Retrieve-SalesforceComponent -Type 'ApexClass' -OutputDirectory $dir.FullName | Out-Null
             Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { $Arguments.Count -eq 8 -and $Arguments[6] -eq $dir.FullName }
         }
         It 'passes the output directory when the path exists' {
             $existing = New-Item -Path (Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())) -ItemType Directory
             try {
-                Retrieve-SalesforceComponent -Type 'ApexClass' -OutputDir $existing.FullName | Out-Null
+                Retrieve-SalesforceComponent -Type 'ApexClass' -OutputDirectory $existing.FullName | Out-Null
                 Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq "project|retrieve|start|--metadata|ApexClass|--output-dir|$($existing.FullName)|--json" }
             }
             finally {
@@ -143,7 +143,7 @@ Describe 'Retrieve-SalesforceMetadata' {
             $missing = Join-Path ([System.IO.Path]::GetTempPath()) ("$([guid]::NewGuid()).xml")
             $existing = New-Item -Path (Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())) -ItemType Directory
             try {
-                { Retrieve-SalesforceMetadata -Manifest $missing -OutputDir $existing.FullName } | Should -Throw -ExpectedMessage "Manifest file '$missing' does not exist."
+                { Retrieve-SalesforceMetadata -Manifest $missing -OutputDirectory $existing.FullName } | Should -Throw -ExpectedMessage "Manifest file '$missing' does not exist."
                 Assert-MockCalled Invoke-Salesforce -Times 0
             }
             finally {
@@ -154,7 +154,7 @@ Describe 'Retrieve-SalesforceMetadata' {
             $manifest = New-Item -Path (Join-Path ([System.IO.Path]::GetTempPath()) ("$([guid]::NewGuid()).xml")) -ItemType File
             $missing = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
             try {
-                { Retrieve-SalesforceMetadata -Manifest $manifest.FullName -OutputDir $missing } | Should -Throw -ExpectedMessage "Output directory '$missing' does not exist."
+                { Retrieve-SalesforceMetadata -Manifest $manifest.FullName -OutputDirectory $missing } | Should -Throw -ExpectedMessage "Output directory '$missing' does not exist."
                 Assert-MockCalled Invoke-Salesforce -Times 0
             }
             finally {
@@ -165,7 +165,7 @@ Describe 'Retrieve-SalesforceMetadata' {
             $manifest = New-Item -Path (Join-Path ([System.IO.Path]::GetTempPath()) ("$([guid]::NewGuid()).xml")) -ItemType File
             $outputDir = New-Item -Path (Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())) -ItemType Directory
             try {
-                Retrieve-SalesforceMetadata -Manifest $manifest.FullName -OutputDir $outputDir.FullName -Unzip -TargetOrg 'me' | Out-Null
+                Retrieve-SalesforceMetadata -Manifest $manifest.FullName -OutputDirectory $outputDir.FullName -Unzip -TargetOrg 'me' | Out-Null
                 Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq "project|retrieve|start|--manifest|$($manifest.FullName)|--target-metadata-dir|$($outputDir.FullName)|--unzip|--target-org|me" }
             }
             finally {
@@ -183,13 +183,13 @@ Describe 'Retrieve-SalesforcePackage' {
         }
         It 'throws when output directory does not exist' {
             $missing = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
-            { Retrieve-SalesforcePackage -Name 'MyPkg' -OutputDir $missing } | Should -Throw -ExpectedMessage "Output directory '$missing' does not exist."
+            { Retrieve-SalesforcePackage -Name 'MyPkg' -OutputDirectory $missing } | Should -Throw -ExpectedMessage "Output directory '$missing' does not exist."
             Assert-MockCalled Invoke-Salesforce -Times 0
         }
         It 'builds retrieve command with quoted package name and output directory' {
             $outputDir = New-Item -Path (Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())) -ItemType Directory
             try {
-                Retrieve-SalesforcePackage -Name 'MyPkg' -OutputDir $outputDir.FullName -TargetOrg 'me' | Out-Null
+                Retrieve-SalesforcePackage -Name 'MyPkg' -OutputDirectory $outputDir.FullName -TargetOrg 'me' | Out-Null
                 Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq "project|retrieve|start|--package-name|MyPkg|--output-dir|$($outputDir.FullName)|--target-org|me" }
             }
             finally {
@@ -224,13 +224,13 @@ Describe 'Deploy-SalesforceComponent' {
             Mock Describe-SalesforceMetadataTypes { @() }
             Mock Invoke-Salesforce { '{"status":0,"result":{}}' }
         }
-        It 'throws when neither Type nor SourceDir is provided' {
-            { Deploy-SalesforceComponent } | Should -Throw -ExpectedMessage 'Specify -Type or -SourceDir when deploying metadata.'
+        It 'throws when neither Type nor SourceDirectory is provided' {
+            { Deploy-SalesforceComponent } | Should -Throw -ExpectedMessage 'Specify -Type or -SourceDirectory when deploying metadata.'
             Assert-MockCalled Invoke-Salesforce -Times 0 -ParameterFilter { ($Arguments -join '|') -like 'project|deploy|start*' }
         }
         It 'throws when Name is provided without Type' {
-            # The Type/SourceDir guard runs first, so that is the message thrown when only -Name is given
-            { Deploy-SalesforceComponent -Name 'MyClass' } | Should -Throw -ExpectedMessage 'Specify -Type or -SourceDir when deploying metadata.'
+            # The Type/SourceDirectory guard runs first, so that is the message thrown when only -Name is given
+            { Deploy-SalesforceComponent -Name 'MyClass' } | Should -Throw -ExpectedMessage 'Specify -Type or -SourceDirectory when deploying metadata.'
             Assert-MockCalled Invoke-Salesforce -Times 0 -ParameterFilter { ($Arguments -join '|') -like 'project|deploy|start*' }
         }
         It 'throws when both ConciseResults and DetailedResults are provided' {
@@ -247,13 +247,13 @@ Describe 'Deploy-SalesforceComponent' {
         }
         It 'throws when source path does not exist' {
             $missing = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
-            { Deploy-SalesforceComponent -SourceDir $missing } | Should -Throw -ExpectedMessage "Source path '$missing' does not exist."
+            { Deploy-SalesforceComponent -SourceDirectory $missing } | Should -Throw -ExpectedMessage "Source path '$missing' does not exist."
             Assert-MockCalled Invoke-Salesforce -Times 0 -ParameterFilter { ($Arguments -join '|') -like 'project|deploy|start*' }
         }
         It 'deploys from a quoted source directory' {
             $existing = New-Item -Path (Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())) -ItemType Directory
             try {
-                Deploy-SalesforceComponent -SourceDir $existing.FullName | Out-Null
+                Deploy-SalesforceComponent -SourceDirectory $existing.FullName | Out-Null
                 Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq "project|deploy|start|--source-dir|$($existing.FullName)|--test-level|NoTestRun|--json" }
             }
             finally {
@@ -269,13 +269,13 @@ Describe 'Deploy-SalesforceMetadata' {
             Mock Invoke-Salesforce { '{"status":0,"result":{}}' }
         }
         It 'throws when no input option is provided' {
-            { Deploy-SalesforceMetadata } | Should -Throw -ExpectedMessage 'Specify exactly one of -Manifest, -InputDir, or -ManifestPackage.'
+            { Deploy-SalesforceMetadata } | Should -Throw -ExpectedMessage 'Specify exactly one of -Manifest, -InputDirectory, or -ManifestPackage.'
             Assert-MockCalled Invoke-Salesforce -Times 0
         }
         It 'throws when more than one input option is provided' {
             $manifest = New-Item -Path (Join-Path ([System.IO.Path]::GetTempPath()) ("$([guid]::NewGuid()).xml")) -ItemType File
             try {
-                { Deploy-SalesforceMetadata -Manifest $manifest.FullName -ManifestPackage } | Should -Throw -ExpectedMessage 'Specify exactly one of -Manifest, -InputDir, or -ManifestPackage.'
+                { Deploy-SalesforceMetadata -Manifest $manifest.FullName -ManifestPackage } | Should -Throw -ExpectedMessage 'Specify exactly one of -Manifest, -InputDirectory, or -ManifestPackage.'
                 Assert-MockCalled Invoke-Salesforce -Times 0
             }
             finally {
@@ -308,7 +308,7 @@ Describe 'Deploy lifecycle cmdlets' {
         Context 'Test-SalesforceDeploy' {
             It 'validates a source directory with local tests by default' {
                 $dir = New-Item -Path (Join-Path $TestDrive 'force-app') -ItemType Directory
-                $result = Test-SalesforceDeploy -SourceDir $dir.FullName -TargetOrg 'prod' -Wait 30
+                $result = Test-SalesforceDeploy -SourceDirectory $dir.FullName -TargetOrg 'prod' -Wait 30
                 Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq "project|deploy|validate|--source-dir|$($dir.FullName)|--target-org|prod|--wait|30|--test-level|RunLocalTests|--json" }
                 @($result)[0].id | Should -Be '0Af000000000001AAA'
             }
@@ -319,71 +319,71 @@ Describe 'Deploy lifecycle cmdlets' {
             }
             It 'validates a metadata directory as a single package with detailed results' {
                 $dir = New-Item -Path (Join-Path $TestDrive 'mdapi') -ItemType Directory
-                Test-SalesforceDeploy -InputDir $dir.FullName -ManifestPackage -DetailedResults | Out-Null
+                Test-SalesforceDeploy -InputDirectory $dir.FullName -ManifestPackage -DetailedResults | Out-Null
                 Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq "project|deploy|validate|--metadata-dir|$($dir.FullName)|--single-package|--test-level|RunLocalTests|--verbose|--json" }
             }
             It 'validates a Metadata API ZIP whose path contains spaces as one --metadata-dir value' {
                 $folder = New-Item -Path (Join-Path $TestDrive 'my folder') -ItemType Directory
                 $zip = New-Item -Path (Join-Path $folder.FullName 'mdapi package.zip') -ItemType File
-                Test-SalesforceDeploy -InputDir $zip.FullName -TargetOrg 'my-org' | Out-Null
+                Test-SalesforceDeploy -InputDirectory $zip.FullName -TargetOrg 'my-org' | Out-Null
                 Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq "project|deploy|validate|--metadata-dir|$($zip.FullName)|--target-org|my-org|--test-level|RunLocalTests|--json" }
             }
             It 'validates a Metadata API ZIP as a single package' {
                 $zip = New-Item -Path (Join-Path $TestDrive 'single.ZIP') -ItemType File
-                Test-SalesforceDeploy -InputDir $zip.FullName -ManifestPackage | Out-Null
+                Test-SalesforceDeploy -InputDirectory $zip.FullName -ManifestPackage | Out-Null
                 Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq "project|deploy|validate|--metadata-dir|$($zip.FullName)|--single-package|--test-level|RunLocalTests|--json" }
             }
-            It 'throws for a missing or unsupported -InputDir path' {
+            It 'throws for a missing or unsupported -InputDirectory path' {
                 $txt = New-Item -Path (Join-Path $TestDrive 'mdapi.txt') -ItemType File
-                { Test-SalesforceDeploy -InputDir (Join-Path $TestDrive 'missing.zip') } | Should -Throw -ExpectedMessage "Input path '*missing.zip' does not exist."
-                { Test-SalesforceDeploy -InputDir $txt.FullName } | Should -Throw -ExpectedMessage "Input path '*mdapi.txt' must be a directory or a .zip file."
+                { Test-SalesforceDeploy -InputDirectory (Join-Path $TestDrive 'missing.zip') } | Should -Throw -ExpectedMessage "Input path '*missing.zip' does not exist."
+                { Test-SalesforceDeploy -InputDirectory $txt.FullName } | Should -Throw -ExpectedMessage "Input path '*mdapi.txt' must be a directory or a .zip file."
                 Assert-MockCalled Invoke-Salesforce -Times 0
             }
-            It 'rejects -InputDir combined with another source option' {
+            It 'rejects -InputDirectory combined with another source option' {
                 $zip = New-Item -Path (Join-Path $TestDrive 'excl.zip') -ItemType File
                 $dir = New-Item -Path (Join-Path $TestDrive 'excl-src') -ItemType Directory
-                { Test-SalesforceDeploy -InputDir $zip.FullName -SourceDir $dir.FullName } | Should -Throw -ExpectedMessage 'Specify exactly one of -Manifest, -SourceDir, -InputDir, or -Metadata.'
-                { Test-SalesforceDeploy -SourceDir $dir.FullName -ManifestPackage } | Should -Throw -ExpectedMessage '-ManifestPackage can only be used with -InputDir.'
+                { Test-SalesforceDeploy -InputDirectory $zip.FullName -SourceDirectory $dir.FullName } | Should -Throw -ExpectedMessage 'Specify exactly one of -Manifest, -SourceDirectory, -InputDirectory, or -Metadata.'
+                { Test-SalesforceDeploy -SourceDirectory $dir.FullName -ManifestPackage } | Should -Throw -ExpectedMessage '-ManifestPackage can only be used with -InputDirectory.'
                 Assert-MockCalled Invoke-Salesforce -Times 0
             }
             It 'rejects NoTests during parameter validation' {
                 $dir = New-Item -Path (Join-Path $TestDrive 'notests') -ItemType Directory
-                { Test-SalesforceDeploy -SourceDir $dir.FullName -TestLevel NoTests } | Should -Throw
+                { Test-SalesforceDeploy -SourceDirectory $dir.FullName -TestLevel NoTests } | Should -Throw
                 Assert-MockCalled Invoke-Salesforce -Times 0
             }
             It 'maps each supported test level to a CLI value' {
                 $dir = New-Item -Path (Join-Path $TestDrive 'levels') -ItemType Directory
-                Test-SalesforceDeploy -SourceDir $dir.FullName -TestLevel TestsInOrgAndPackages | Out-Null
+                Test-SalesforceDeploy -SourceDirectory $dir.FullName -TestLevel TestsInOrgAndPackages | Out-Null
                 Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq "project|deploy|validate|--source-dir|$($dir.FullName)|--test-level|RunAllTestsInOrg|--json" }
-                Test-SalesforceDeploy -SourceDir $dir.FullName -TestLevel TestsInOrg | Out-Null
+                Test-SalesforceDeploy -SourceDirectory $dir.FullName -TestLevel TestsInOrg | Out-Null
                 Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq "project|deploy|validate|--source-dir|$($dir.FullName)|--test-level|RunLocalTests|--json" }
-                Test-SalesforceDeploy -SourceDir $dir.FullName -TestLevel SpecificTests -Tests 'MyTest' | Out-Null
+                Test-SalesforceDeploy -SourceDirectory $dir.FullName -TestLevel SpecificTests -Tests 'MyTest' | Out-Null
                 Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq "project|deploy|validate|--source-dir|$($dir.FullName)|--test-level|RunSpecifiedTests|--tests|MyTest|--json" }
-                Test-SalesforceDeploy -SourceDir $dir.FullName -TestLevel RelevantTests | Out-Null
+                Test-SalesforceDeploy -SourceDirectory $dir.FullName -TestLevel RelevantTests | Out-Null
                 Assert-MockCalled Invoke-Salesforce -Times 1 -ParameterFilter { ($Arguments -join '|') -eq "project|deploy|validate|--source-dir|$($dir.FullName)|--test-level|RunRelevantTests|--json" }
             }
             It 'requires test names for SpecificTests' {
                 $dir = New-Item -Path (Join-Path $TestDrive 'specific') -ItemType Directory
-                { Test-SalesforceDeploy -SourceDir $dir.FullName -TestLevel SpecificTests } | Should -Throw -ExpectedMessage 'Provide one or more -Tests when using -TestLevel SpecificTests.'
+                { Test-SalesforceDeploy -SourceDirectory $dir.FullName -TestLevel SpecificTests } | Should -Throw -ExpectedMessage 'Provide one or more -Tests when using -TestLevel SpecificTests.'
                 Assert-MockCalled Invoke-Salesforce -Times 0
             }
             It 'throws unless exactly one source option is given' {
-                { Test-SalesforceDeploy } | Should -Throw -ExpectedMessage 'Specify exactly one of -Manifest, -SourceDir, -InputDir, or -Metadata.'
-                { Test-SalesforceDeploy -Manifest 'a.xml' -SourceDir 'b' } | Should -Throw -ExpectedMessage 'Specify exactly one of -Manifest, -SourceDir, -InputDir, or -Metadata.'
+                { Test-SalesforceDeploy } | Should -Throw -ExpectedMessage 'Specify exactly one of -Manifest, -SourceDirectory, -InputDirectory, or -Metadata.'
+                { Test-SalesforceDeploy -Manifest 'a.xml' -SourceDirectory 'b' } | Should -Throw -ExpectedMessage 'Specify exactly one of -Manifest, -SourceDirectory, -InputDirectory, or -Metadata.'
                 Assert-MockCalled Invoke-Salesforce -Times 0
             }
             It 'throws for conflicting or missing options' {
                 $dir = New-Item -Path (Join-Path $TestDrive 'src') -ItemType Directory
-                { Test-SalesforceDeploy -SourceDir $dir.FullName -Wait 5 -Async } | Should -Throw -ExpectedMessage 'Specify only one of -Wait or -Async.'
-                { Test-SalesforceDeploy -SourceDir $dir.FullName -ConciseResults -DetailedResults } | Should -Throw -ExpectedMessage 'Specify only one of -ConciseResults or -DetailedResults.'
-                { Test-SalesforceDeploy -SourceDir (Join-Path $TestDrive 'missing') } | Should -Throw -ExpectedMessage "Source path '*missing' does not exist."
+                { Test-SalesforceDeploy -SourceDirectory $dir.FullName -Wait 5 -Async } | Should -Throw -ExpectedMessage 'Specify only one of -Wait or -Async.'
+                { Test-SalesforceDeploy -SourceDirectory $dir.FullName -ConciseResults -DetailedResults } | Should -Throw -ExpectedMessage 'Specify only one of -ConciseResults or -DetailedResults.'
+                { Test-SalesforceDeploy -SourceDirectory (Join-Path $TestDrive 'missing') } | Should -Throw -ExpectedMessage "Source path '*missing' does not exist."
                 { Test-SalesforceDeploy -Manifest (Join-Path $TestDrive 'missing.xml') } | Should -Throw -ExpectedMessage "Manifest file '*missing.xml' does not exist."
                 Assert-MockCalled Invoke-Salesforce -Times 0
             }
             It 'throws when the CLI reports failure' {
                 Mock Invoke-Salesforce { '{"status":1,"message":"Deploy failed"}' }
                 $dir = New-Item -Path (Join-Path $TestDrive 'failsrc') -ItemType Directory
-                { Test-SalesforceDeploy -SourceDir $dir.FullName } | Should -Throw
+                { Test-SalesforceDeploy -SourceDirectory $dir.FullName } | Should -Throw
             }
         }
 
@@ -675,7 +675,7 @@ Describe 'Retrieve-SalesforceComponent without -Type' {
         It 'throws instead of emitting a dangling --metadata flag' {
             Mock Invoke-Salesforce {}
             { Retrieve-SalesforceComponent -Name 'MyClass' } |
-                Should -Throw -ExpectedMessage 'Specify -Type or -SourceDir when retrieving a component.'
+                Should -Throw -ExpectedMessage 'Specify -Type or -SourceDirectory when retrieving a component.'
             Assert-MockCalled Invoke-Salesforce -Times 0
         }
     }
@@ -877,7 +877,7 @@ Describe 'Deploy and retrieve preview' {
         }
         It 'builds the exact deploy preview command and returns the lists' {
             $dir = Join-Path $TestDrive 'my classes'; New-Item -ItemType Directory -Path $dir | Out-Null
-            $p = Get-SalesforceDeployPreview -SourceDir $dir -Metadata 'ApexClass:Foo' -IgnoreConflicts -TargetOrg me
+            $p = Get-SalesforceDeployPreview -SourceDirectory $dir -Metadata 'ApexClass:Foo' -IgnoreConflicts -TargetOrg me
             $expected = "project|deploy|preview|--source-dir|$dir|--metadata|ApexClass:Foo|--ignore-conflicts|--target-org|me|--json"
             Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq $expected }
             $p.Operation | Should -Be 'Deploy'
@@ -899,7 +899,7 @@ Describe 'Deploy and retrieve preview' {
         }
         It 'rejects missing paths without calling the CLI' {
             { Get-SalesforceDeployPreview -Manifest (Join-Path $TestDrive 'nope.xml') } | Should -Throw -ExpectedMessage '*does not exist*'
-            { Get-SalesforceDeployPreview -SourceDir (Join-Path $TestDrive 'nope') } | Should -Throw -ExpectedMessage '*does not exist*'
+            { Get-SalesforceDeployPreview -SourceDirectory (Join-Path $TestDrive 'nope') } | Should -Throw -ExpectedMessage '*does not exist*'
             Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
         }
         It 'builds the exact retrieve preview command' {
@@ -944,16 +944,16 @@ Describe 'Security regressions: deployments can be previewed (issue 112)' {
         }
         It 'deploys nothing under -WhatIf from a manifest, a directory or a component' {
             Deploy-SalesforceMetadata -Manifest $script:manifest -WhatIf | Out-Null
-            Deploy-SalesforceComponent -SourceDir $TestDrive -WhatIf | Out-Null
+            Deploy-SalesforceComponent -SourceDirectory $TestDrive -WhatIf | Out-Null
             Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
         }
         It 'still deploys when not previewing, without a prompt' {
             Deploy-SalesforceMetadata -Manifest $script:manifest | Out-Null
-            Deploy-SalesforceComponent -SourceDir $TestDrive | Out-Null
+            Deploy-SalesforceComponent -SourceDirectory $TestDrive | Out-Null
             Assert-MockCalled Invoke-Salesforce -Times 2 -Exactly
         }
         It 'runs a validation-only deployment (-DryRun) even under -WhatIf, because it changes nothing' {
-            Deploy-SalesforceComponent -SourceDir $TestDrive -DryRun -WhatIf | Out-Null
+            Deploy-SalesforceComponent -SourceDirectory $TestDrive -DryRun -WhatIf | Out-Null
             Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { $Arguments -contains '--dry-run' }
         }
     }
@@ -971,7 +971,7 @@ Describe 'sf project parity: new flags on existing cmdlets (issue 244)' {
             Set-Content -Path $script:pre -Value '<Package/>'
         }
         It 'Deploy-SalesforceMetadata passes destructive changes, async and result flags' {
-            Deploy-SalesforceMetadata -Manifest $script:manifest -PreDestructiveChanges $script:pre -PurgeOnDelete -Async -CoverageFormatters json, lcovonly -Junit -ResultsDir 'out dir' | Out-Null
+            Deploy-SalesforceMetadata -Manifest $script:manifest -PreDestructiveChanges $script:pre -PurgeOnDelete -Async -CoverageFormatters json, lcovonly -Junit -ResultsDirectory 'out dir' | Out-Null
             $expected = "project|deploy|start|--manifest|$($script:manifest)|--pre-destructive-changes|$($script:pre)|--purge-on-delete|--async|--coverage-formatters|json|--coverage-formatters|lcovonly|--junit|--results-dir|out dir|--json"
             Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq $expected }
         }
@@ -984,7 +984,7 @@ Describe 'sf project parity: new flags on existing cmdlets (issue 244)' {
             { Deploy-SalesforceMetadata -Manifest $script:manifest -CoverageFormatters bogus } | Should -Throw
         }
         It 'Deploy-SalesforceComponent passes RunRelevantTests, async and result flags' {
-            Deploy-SalesforceComponent -Type ApexClass -Name Foo -TestLevel RelevantTests -Async -Junit -ResultsDir res | Out-Null
+            Deploy-SalesforceComponent -Type ApexClass -Name Foo -TestLevel RelevantTests -Async -Junit -ResultsDirectory res | Out-Null
             Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'project|deploy|start|--metadata|ApexClass:Foo|--test-level|RunRelevantTests|--async|--junit|--results-dir|res|--json' }
         }
         It 'Deploy-SalesforceComponent refuses -Async with -Wait' {
@@ -992,14 +992,14 @@ Describe 'sf project parity: new flags on existing cmdlets (issue 244)' {
             Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
         }
         It 'Test-SalesforceDeploy accepts -Metadata with destructive changes and result flags' {
-            Test-SalesforceDeploy -Metadata ApexClass:A, ApexClass:B -PostDestructiveChanges $script:pre -CoverageFormatters clover -Junit -ResultsDir r | Out-Null
+            Test-SalesforceDeploy -Metadata ApexClass:A, ApexClass:B -PostDestructiveChanges $script:pre -CoverageFormatters clover -Junit -ResultsDirectory r | Out-Null
             $expected = "project|deploy|validate|--metadata|ApexClass:A|--metadata|ApexClass:B|--post-destructive-changes|$($script:pre)|--coverage-formatters|clover|--junit|--results-dir|r|--test-level|RunLocalTests|--json"
             Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq $expected }
         }
         It 'Get-SalesforceDeployStatus and Resume-SalesforceDeploy pass the result flags' {
-            Get-SalesforceDeployStatus -UseMostRecent -CoverageFormatters text -Junit -ResultsDir r | Out-Null
+            Get-SalesforceDeployStatus -UseMostRecent -CoverageFormatters text -Junit -ResultsDirectory r | Out-Null
             Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'project|deploy|report|--use-most-recent|--coverage-formatters|text|--junit|--results-dir|r|--json' }
-            Resume-SalesforceDeploy -JobId 0Af000000000001AAA -CoverageFormatters none -ResultsDir r | Out-Null
+            Resume-SalesforceDeploy -JobId 0Af000000000001AAA -CoverageFormatters none -ResultsDirectory r | Out-Null
             Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'project|deploy|resume|--job-id|0Af000000000001AAA|--coverage-formatters|none|--results-dir|r|--json' }
         }
         It 'the previews pass --concise' {
@@ -1009,16 +1009,16 @@ Describe 'sf project parity: new flags on existing cmdlets (issue 244)' {
             Assert-MockCalled Get-SalesforcePreviewResult -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'project|deploy|preview|--concise|--target-org|me|--json' }
             Assert-MockCalled Get-SalesforcePreviewResult -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'project|retrieve|preview|--concise|--json' }
         }
-        It 'Retrieve-SalesforceComponent retrieves from -SourceDir with root types, without -Type' {
+        It 'Retrieve-SalesforceComponent retrieves from -SourceDirectory with root types, without -Type' {
             Mock Invoke-Salesforce { '{"status":0,"result":{"done":true,"status":"Succeeded","success":true,"files":[]}}' }
             Mock Find-SalesforceProjectFile { 'C:/project/sfdx-project.json' }
-            Retrieve-SalesforceComponent -SourceDir $TestDrive -RootTypeWithDependencies Bot, AiAgentDefinitionVersion | Out-Null
+            Retrieve-SalesforceComponent -SourceDirectory $TestDrive -RootTypeWithDependencies Bot, AiAgentDefinitionVersion | Out-Null
             Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq "project|retrieve|start|--source-dir|$TestDrive|--root-type-with-dependencies|Bot|--root-type-with-dependencies|AiAgentDefinitionVersion|--json" }
-            { Retrieve-SalesforceComponent } | Should -Throw -ExpectedMessage 'Specify -Type or -SourceDir when retrieving a component.'
-            { Retrieve-SalesforceComponent -SourceDir (Join-Path $TestDrive 'nope') } | Should -Throw -ExpectedMessage '*does not exist.'
+            { Retrieve-SalesforceComponent } | Should -Throw -ExpectedMessage 'Specify -Type or -SourceDirectory when retrieving a component.'
+            { Retrieve-SalesforceComponent -SourceDirectory (Join-Path $TestDrive 'nope') } | Should -Throw -ExpectedMessage '*does not exist.'
         }
         It 'Retrieve-SalesforceMetadata passes --single-package and --zip-file-name' {
-            Retrieve-SalesforceMetadata -Manifest $script:manifest -OutputDir $TestDrive -SinglePackage -ZipFileName pkg.zip | Out-Null
+            Retrieve-SalesforceMetadata -Manifest $script:manifest -OutputDirectory $TestDrive -SinglePackage -ZipFileName pkg.zip | Out-Null
             Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq "project|retrieve|start|--manifest|$($script:manifest)|--target-metadata-dir|$TestDrive|--single-package|--zip-file-name|pkg.zip" }
         }
     }
@@ -1033,37 +1033,37 @@ Describe 'sf project parity: manifest, conversion and ignored files (issue 244)'
             Set-Content -Path $script:manifest -Value '<Package/>'
         }
         It 'New-SalesforceManifest passes every flag' {
-            New-SalesforceManifest -Metadata ApexClass:A -ExcludedMetadata Report -SourceDir $script:src.FullName -FromOrg dev -IncludePackages managed, unlocked -Name pkg -OutputDir $TestDrive -Type destroy | Out-Null
+            New-SalesforceManifest -Metadata ApexClass:A -ExcludedMetadata Report -SourceDirectory $script:src.FullName -FromOrg dev -IncludePackages managed, unlocked -Name pkg -OutputDirectory $TestDrive -Type destroy | Out-Null
             $expected = "project|generate|manifest|--metadata|ApexClass:A|--excluded-metadata|Report|--source-dir|$($script:src.FullName)|--from-org|dev|--include-packages|managed|--include-packages|unlocked|--name|pkg|--output-dir|$TestDrive|--type|destroy|--json"
             Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq $expected }
         }
         It 'New-SalesforceManifest rejects a bad type and a missing folder' {
             { New-SalesforceManifest -Type bogus } | Should -Throw
-            { New-SalesforceManifest -OutputDir (Join-Path $TestDrive 'nope') } | Should -Throw -ExpectedMessage '*does not exist.'
+            { New-SalesforceManifest -OutputDirectory (Join-Path $TestDrive 'nope') } | Should -Throw -ExpectedMessage '*does not exist.'
             Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
         }
         It 'ConvertTo-SalesforceSourceFormat runs sf project convert mdapi' {
-            ConvertTo-SalesforceSourceFormat -RootDir $script:src.FullName -OutputDir out -Manifest $script:manifest -Metadata ApexClass:A -MetadataDir d1, d2 | Out-Null
+            ConvertTo-SalesforceSourceFormat -RootDirectory $script:src.FullName -OutputDirectory out -Manifest $script:manifest -Metadata ApexClass:A -MetadataDirectory d1, d2 | Out-Null
             $expected = "project|convert|mdapi|--root-dir|$($script:src.FullName)|--output-dir|out|--manifest|$($script:manifest)|--metadata|ApexClass:A|--metadata-dir|d1|--metadata-dir|d2|--json"
             Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq $expected }
-            { ConvertTo-SalesforceSourceFormat -RootDir (Join-Path $TestDrive 'nope') } | Should -Throw -ExpectedMessage '*does not exist.'
+            { ConvertTo-SalesforceSourceFormat -RootDirectory (Join-Path $TestDrive 'nope') } | Should -Throw -ExpectedMessage '*does not exist.'
         }
-        It 'ConvertTo-SalesforceMdapiFormat runs sf project convert source' {
-            ConvertTo-SalesforceMdapiFormat -RootDir $script:src.FullName -SourceDir $script:src.FullName -OutputDir out -Manifest $script:manifest -Metadata ApexClass:A -PackageName pkg | Out-Null
+        It 'ConvertTo-SalesforceMetadataApiFormat runs sf project convert source' {
+            ConvertTo-SalesforceMetadataApiFormat -RootDirectory $script:src.FullName -SourceDirectory $script:src.FullName -OutputDirectory out -Manifest $script:manifest -Metadata ApexClass:A -PackageName pkg | Out-Null
             $expected = "project|convert|source|--root-dir|$($script:src.FullName)|--source-dir|$($script:src.FullName)|--output-dir|out|--manifest|$($script:manifest)|--metadata|ApexClass:A|--package-name|pkg|--json"
             Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq $expected }
         }
         It 'Enable-SalesforceSourceBehavior previews with -WhatIf but still runs -DryRun' {
             Enable-SalesforceSourceBehavior -Behavior decomposeWorkflowBeta -WhatIf | Out-Null
             Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
-            Enable-SalesforceSourceBehavior -Behavior decomposeWorkflowBeta -DryRun -PreserveTempDir -TargetOrg me -WhatIf | Out-Null
+            Enable-SalesforceSourceBehavior -Behavior decomposeWorkflowBeta -DryRun -PreserveTempDirectory -TargetOrg me -WhatIf | Out-Null
             Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'project|convert|source-behavior|--behavior|decomposeWorkflowBeta|--dry-run|--preserve-temp-dir|--target-org|me|--json' }
             Enable-SalesforceSourceBehavior -Behavior decomposePermissionSetBeta2 -Confirm:$false | Out-Null
             Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'project|convert|source-behavior|--behavior|decomposePermissionSetBeta2|--json' }
             { Enable-SalesforceSourceBehavior -Behavior nope } | Should -Throw
         }
         It 'Get-SalesforceIgnoredFiles returns the ignored paths' {
-            $files = @(Get-SalesforceIgnoredFiles -SourceDir $script:src.FullName)
+            $files = @(Get-SalesforceIgnoredFiles -SourceDirectory $script:src.FullName)
             $files.Count | Should -Be 2
             Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq "project|list|ignored|--source-dir|$($script:src.FullName)|--json" }
             Get-SalesforceIgnoredFiles | Out-Null
@@ -1084,7 +1084,7 @@ Describe 'sf project parity: delete source and source tracking (issue 244)' {
             Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
         }
         It 'Remove-SalesforceSource passes every flag and never lets the CLI prompt' {
-            Remove-SalesforceSource -SourceDir $script:cls -Metadata ApexClass:Old -ForceOverwrite -TrackSource -TestLevel SpecificTests -Tests T1, T2 -Wait 5 -DetailedResults -NoPrompt -TargetOrg me | Out-Null
+            Remove-SalesforceSource -SourceDirectory $script:cls -Metadata ApexClass:Old -ForceOverwrite -TrackSource -TestLevel SpecificTests -Tests T1, T2 -Wait 5 -DetailedResults -NoPrompt -TargetOrg me | Out-Null
             $expected = "project|delete|source|--source-dir|$($script:cls)|--metadata|ApexClass:Old|--force-overwrite|--track-source|--test-level|RunSpecifiedTests|--tests|T1|--tests|T2|--wait|5|--verbose|--no-prompt|--target-org|me|--json"
             Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq $expected }
         }
@@ -1093,8 +1093,8 @@ Describe 'sf project parity: delete source and source tracking (issue 244)' {
             Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'project|delete|source|--metadata|ApexClass:Old|--check-only|--test-level|RunRelevantTests|--no-prompt|--json' }
         }
         It 'Remove-SalesforceSource validates its input' {
-            { Remove-SalesforceSource } | Should -Throw -ExpectedMessage 'Specify -SourceDir or -Metadata.'
-            { Remove-SalesforceSource -SourceDir (Join-Path $TestDrive 'nope') -Confirm:$false } | Should -Throw -ExpectedMessage '*does not exist.'
+            { Remove-SalesforceSource } | Should -Throw -ExpectedMessage 'Specify -SourceDirectory or -Metadata.'
+            { Remove-SalesforceSource -SourceDirectory (Join-Path $TestDrive 'nope') -Confirm:$false } | Should -Throw -ExpectedMessage '*does not exist.'
             { Remove-SalesforceSource -Metadata ApexClass:Old -Tests T1 -Confirm:$false } | Should -Throw -ExpectedMessage '-Tests needs -TestLevel SpecificTests.'
             Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
         }
@@ -1122,7 +1122,7 @@ Describe 'sf project parity: delete source and source tracking (issue 244)' {
 Describe 'psfdx-metadata exports the sf project parity cmdlets (issue 244)' {
     It 'exports the new cmdlets and keeps the helpers private' {
         $exports = (Get-Module psfdx-metadata).ExportedFunctions.Keys
-        foreach ($n in 'New-SalesforceManifest', 'ConvertTo-SalesforceSourceFormat', 'ConvertTo-SalesforceMdapiFormat', 'Enable-SalesforceSourceBehavior', 'Get-SalesforceIgnoredFiles', 'Remove-SalesforceSource', 'Remove-SalesforceSourceTracking', 'Reset-SalesforceSourceTracking') {
+        foreach ($n in 'New-SalesforceManifest', 'ConvertTo-SalesforceSourceFormat', 'ConvertTo-SalesforceMetadataApiFormat', 'Enable-SalesforceSourceBehavior', 'Get-SalesforceIgnoredFiles', 'Remove-SalesforceSource', 'Remove-SalesforceSourceTracking', 'Reset-SalesforceSourceTracking') {
             $exports | Should -Contain $n
         }
         foreach ($n in 'Get-SalesforceDeployReportArguments', 'Get-SalesforceDestructiveChangeArguments') {
@@ -1243,7 +1243,7 @@ Describe 'psfdx-metadata custom metadata type generators (issue 251)' {
                 Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'cmdt|generate|field|--name|Body|--type|LongTextArea|--json' }
                 New-SalesforceCustomMetadataType -TypeName Cfg -Visibility packageprotected | Out-Null
                 Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'cmdt|generate|object|--type-name|Cfg|--visibility|PackageProtected|--json' }
-                New-SalesforceCustomMetadataTypeFromOrg -DevName X -Sobject Y__c -Visibility PROTECTED | Out-Null
+                New-SalesforceCustomMetadataTypeFromOrg -DevName X -SObject Y__c -Visibility PROTECTED | Out-Null
                 Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'cmdt|generate|fromorg|--dev-name|X|--sobject|Y__c|--visibility|Protected|--json' }
             }
             It 'checks the combinations before running sf' {
@@ -1312,17 +1312,17 @@ Describe 'psfdx-metadata custom metadata type generators (issue 251)' {
 
         Context 'New-SalesforceCustomMetadataTypeFromOrg' {
             It 'passes every option and reads the org' {
-                New-SalesforceCustomMetadataTypeFromOrg -DevName App_Config -Sobject App_Config__c -Label 'App Config' -PluralLabel 'App Configs' -Visibility PackageProtected -IgnoreUnsupported -TypeOutputDirectory 'types' -RecordsOutputDir 'records' -TargetOrg dev1 | Out-Null
+                New-SalesforceCustomMetadataTypeFromOrg -DevName App_Config -SObject App_Config__c -Label 'App Config' -PluralLabel 'App Configs' -Visibility PackageProtected -IgnoreUnsupported -TypeOutputDirectory 'types' -RecordsOutputDirectory 'records' -TargetOrg dev1 | Out-Null
                 Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'cmdt|generate|fromorg|--dev-name|App_Config|--sobject|App_Config__c|--label|App Config|--plural-label|App Configs|--visibility|PackageProtected|--ignore-unsupported|--type-output-directory|types|--records-output-dir|records|--target-org|dev1|--json' }
             }
             It 'needs only the names, and rejects a bad object name' {
-                New-SalesforceCustomMetadataTypeFromOrg -DevName X -Sobject Y__c | Out-Null
+                New-SalesforceCustomMetadataTypeFromOrg -DevName X -SObject Y__c | Out-Null
                 Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'cmdt|generate|fromorg|--dev-name|X|--sobject|Y__c|--json' }
-                { New-SalesforceCustomMetadataTypeFromOrg -DevName X -Sobject 'Y; drop' } | Should -Throw
+                { New-SalesforceCustomMetadataTypeFromOrg -DevName X -SObject 'Y; drop' } | Should -Throw
             }
             It 'throws the CLI message when the object does not exist' {
                 Mock Invoke-Salesforce { '{"status":1,"message":"sObject type ''Nope__c'' is not supported."}' }
-                { New-SalesforceCustomMetadataTypeFromOrg -DevName X -Sobject Nope__c } | Should -Throw -ExpectedMessage '*not supported*'
+                { New-SalesforceCustomMetadataTypeFromOrg -DevName X -SObject Nope__c } | Should -Throw -ExpectedMessage '*not supported*'
             }
         }
 

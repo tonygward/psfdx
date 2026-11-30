@@ -230,16 +230,16 @@ function Get-SalesforceDebugLogs {
     Fetches one debug log, or the newest few, from an org.
 
     .DESCRIPTION
-    Runs sf apex get log with --log-id or --number. Give exactly one of -LogId and -Last. With -OutputDir the CLI saves the logs as files; with -Raw the text is returned as it is.
+    Runs sf apex get log with --log-id or --number. Give exactly one of -LogId and -Last. With -OutputDirectory the CLI saves the logs as files; with -Raw the text is returned as it is.
 
     SALESFORCE CLI
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf apex get log (plugin @salesforce/plugin-apex)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -OutputDir = --output-dir; -LogId = --log-id; -Last = --number; -TargetOrg = --target-org.
+        Parameter to flag: -OutputDirectory = --output-dir; -LogId = --log-id; -Last = --number; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
-    .PARAMETER OutputDir
+    .PARAMETER OutputDirectory
     Directory for saving the log files. Passed to sf as --output-dir.
 
     .PARAMETER LogId
@@ -272,7 +272,7 @@ function Get-SalesforceDebugLogs {
     #>
     [CmdletBinding()]
     Param(
-        [Parameter(Mandatory = $false)][string] $OutputDir,
+        [Parameter(Mandatory = $false)][string] $OutputDirectory,
         [Parameter(Mandatory = $false)][string] $LogId,
         [Parameter(Mandatory = $false)][int] $Last,
         [Parameter(Mandatory = $false)][switch] $Raw,
@@ -287,11 +287,11 @@ function Get-SalesforceDebugLogs {
     }
 
     $arguments = @('apex', 'get', 'log')
-    if ($OutputDir) {
-        if ((Test-Path -Path $OutputDir) -eq $false) {
-            throw "Folder $OutputDir does not exist"
+    if ($OutputDirectory) {
+        if ((Test-Path -Path $OutputDirectory) -eq $false) {
+            throw "Folder $OutputDirectory does not exist"
         }
-        $arguments += @('--output-dir', $OutputDir)
+        $arguments += @('--output-dir', $OutputDirectory)
     }
     if ($LogId) { $arguments += @('--log-id', $LogId) }
     if ($Last) { $arguments += @('--number', $Last) }

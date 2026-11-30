@@ -809,7 +809,7 @@ function Retrieve-SalesforceComponent {
     Retrieves one metadata component from an org.
 
     .DESCRIPTION
-    Runs sf project retrieve start with --metadata Type, Type:Name or Type:Name.ChildName, or with -SourceDir, and returns the CLI's result as an object: status, success, done, the retrieved files (fullName, type, state and filePath of each) and any messages. The type completes from the org's metadata types and the types the CLI lists; a type in neither gives a warning but is still passed to sf. A failed retrieve throws with the CLI's message.
+    Runs sf project retrieve start with --metadata Type, Type:Name or Type:Name.ChildName, or with -SourceDirectory, and returns the CLI's result as an object: status, success, done, the retrieved files (fullName, type, state and filePath of each) and any messages. The type completes from the org's metadata types and the types the CLI lists; a type in neither gives a warning but is still passed to sf. A failed retrieve throws with the CLI's message.
 
     It must run inside a Salesforce DX project, because the CLI writes the files into the project's package directories. If there is no sfdx-project.json in the current folder or any parent folder, it throws before calling the CLI and says how to fix it: change to a project folder, create one with New-SalesforceProject, or use Retrieve-SalesforceMetadata with a package.xml manifest, which needs no project.
 
@@ -817,11 +817,11 @@ function Retrieve-SalesforceComponent {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf project retrieve start (plugin @salesforce/plugin-deploy-retrieve)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -Type = --metadata; -Name = --metadata; -ChildName = --metadata; -SourceDir = --source-dir; -RootTypeWithDependencies = --root-type-with-dependencies; -TargetOrg = --target-org; -Wait = --wait; -OutputDir = --output-dir; -IgnoreConflicts = --ignore-conflicts.
+        Parameter to flag: -Type = --metadata; -Name = --metadata; -ChildName = --metadata; -SourceDirectory = --source-dir; -RootTypeWithDependencies = --root-type-with-dependencies; -TargetOrg = --target-org; -Wait = --wait; -OutputDirectory = --output-dir; -IgnoreConflicts = --ignore-conflicts.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER Type
-    Metadata type, for example ApexClass or CustomField. Required unless you give -SourceDir; completes from the org's metadata types and the types the CLI lists, and warns (without stopping) for a type in neither.
+    Metadata type, for example ApexClass or CustomField. Required unless you give -SourceDirectory; completes from the org's metadata types and the types the CLI lists, and warns (without stopping) for a type in neither.
 
     .PARAMETER Name
     Name of the component, for example an object name for a field. Together with -Type it forms --metadata Type:Name.
@@ -829,7 +829,7 @@ function Retrieve-SalesforceComponent {
     .PARAMETER ChildName
     Metadata component names to retrieve. Wildcards (`*`) supported as long as you use quotes, such as `ApexClass:MyClass*`. Passed to sf as --metadata.
 
-    .PARAMETER SourceDir
+    .PARAMETER SourceDirectory
     Local source folders or files whose components are retrieved from the org. Each path must exist. Use instead of -Type. Passed as one --source-dir per value.
 
     .PARAMETER RootTypeWithDependencies
@@ -841,7 +841,7 @@ function Retrieve-SalesforceComponent {
     .PARAMETER Wait
     Number of minutes to wait for the command to complete and display results to the terminal window. Passed to sf as --wait.
 
-    .PARAMETER OutputDir
+    .PARAMETER OutputDirectory
     Directory root for the retrieved source files. Passed to sf as --output-dir.
 
     .PARAMETER IgnoreConflicts
@@ -875,11 +875,11 @@ function Retrieve-SalesforceComponent {
         [Parameter(Mandatory = $false)][ArgumentCompleter({ & (Get-Module psfdx-metadata -All | Select-Object -First 1) { Complete-SalesforceMetadataType @args } @args })][string] $Type,
         [Parameter(Mandatory = $false)][string] $Name,
         [Parameter(Mandatory = $false)][string] $ChildName,
-        [Parameter(Mandatory = $false)][string[]] $SourceDir,
+        [Parameter(Mandatory = $false)][string[]] $SourceDirectory,
         [Parameter(Mandatory = $false)][ValidateSet('Bot', 'AiAgentDefinitionVersion')][string[]] $RootTypeWithDependencies,
         [Parameter(Mandatory = $false)][string] $TargetOrg,
         [Parameter(Mandatory = $false)][int] $Wait,
-        [Parameter(Mandatory = $false)][string] $OutputDir,
+        [Parameter(Mandatory = $false)][string] $OutputDirectory,
         [Parameter(Mandatory = $false)][switch] $IgnoreConflicts
     )
 
@@ -887,9 +887,9 @@ function Retrieve-SalesforceComponent {
         throw "Specify -Name when using -ChildName."
     }
 
-    $sourceDirs = @($SourceDir | Where-Object { $_ })
+    $sourceDirs = @($SourceDirectory | Where-Object { $_ })
     if ([string]::IsNullOrWhiteSpace($Type) -and $sourceDirs.Count -eq 0) {
-        throw "Specify -Type or -SourceDir when retrieving a component."
+        throw "Specify -Type or -SourceDirectory when retrieving a component."
     }
     if ([string]::IsNullOrWhiteSpace($Type) -and $Name) {
         throw "Specify -Type when using -Name."
@@ -912,18 +912,18 @@ function Retrieve-SalesforceComponent {
     foreach ($rootType in @($RootTypeWithDependencies | Where-Object { $_ })) { $arguments += @('--root-type-with-dependencies', $rootType) }
     if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
     if ($PSBoundParameters.ContainsKey('Wait')) { $arguments += @('--wait', $Wait) }
-    if ($OutputDir) {
-        if (-not (Test-Path -Path $OutputDir -PathType Container)) {
-            throw "Output directory '$OutputDir' does not exist."
+    if ($OutputDirectory) {
+        if (-not (Test-Path -Path $OutputDirectory -PathType Container)) {
+            throw "Output directory '$OutputDirectory' does not exist."
         }
-        $arguments += @('--output-dir', $OutputDir)
+        $arguments += @('--output-dir', $OutputDirectory)
     }
     if ($IgnoreConflicts) { $arguments += '--ignore-conflicts' }
     $arguments += '--json'
     # Checked after the input, so a wrong -Type or path is reported first.
     if (-not (Find-SalesforceProjectFile)) {
         $here = (Get-Location).ProviderPath
-        throw "Retrieve-SalesforceComponent must run inside a Salesforce DX project, but there is no sfdx-project.json in '$here' or any parent folder. Change to your project folder (Set-Location), create a project with New-SalesforceProject, or retrieve into a folder without a project with Retrieve-SalesforceMetadata -Manifest package.xml -OutputDir <folder>."
+        throw "Retrieve-SalesforceComponent must run inside a Salesforce DX project, but there is no sfdx-project.json in '$here' or any parent folder. Change to your project folder (Set-Location), create a project with New-SalesforceProject, or retrieve into a folder without a project with Retrieve-SalesforceMetadata -Manifest package.xml -OutputDirectory <folder>."
     }
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
     $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
@@ -957,13 +957,13 @@ function Retrieve-SalesforceMetadata {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf project retrieve start (plugin @salesforce/plugin-deploy-retrieve)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -Manifest = --manifest; -OutputDir = --target-metadata-dir; -Wait = --wait; -Unzip = --unzip; -SinglePackage = --single-package; -ZipFileName = --zip-file-name; -TargetOrg = --target-org.
+        Parameter to flag: -Manifest = --manifest; -OutputDirectory = --target-metadata-dir; -Wait = --wait; -Unzip = --unzip; -SinglePackage = --single-package; -ZipFileName = --zip-file-name; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER Manifest
     File path for the manifest (package.xml) that specifies the components to retrieve. Passed to sf as --manifest. Required.
 
-    .PARAMETER OutputDir
+    .PARAMETER OutputDirectory
     Folder that receives the retrieved package. Passed as --target-metadata-dir. Required.
 
     .PARAMETER Wait
@@ -982,7 +982,7 @@ function Retrieve-SalesforceMetadata {
     Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 
     .EXAMPLE
-    Retrieve-SalesforceMetadata -Manifest manifest/package.xml -OutputDir .\retrieved -Unzip -TargetOrg dev1
+    Retrieve-SalesforceMetadata -Manifest manifest/package.xml -OutputDirectory .\retrieved -Unzip -TargetOrg dev1
     Retrieve and unzip.
 
     .NOTES
@@ -1003,7 +1003,7 @@ function Retrieve-SalesforceMetadata {
     [CmdletBinding()]
     Param(
         [Parameter(Mandatory = $true)][string] $Manifest,
-        [Parameter(Mandatory = $true)][string] $OutputDir,
+        [Parameter(Mandatory = $true)][string] $OutputDirectory,
         [Parameter(Mandatory = $false)][int] $Wait,
         [Parameter(Mandatory = $false)][switch] $Unzip,
         [Parameter(Mandatory = $false)][switch] $SinglePackage,
@@ -1014,12 +1014,12 @@ function Retrieve-SalesforceMetadata {
     if (-not (Test-Path -Path $Manifest -PathType Leaf)) {
         throw "Manifest file '$Manifest' does not exist."
     }
-    if (-not (Test-Path -Path $OutputDir -PathType Container)) {
-        throw "Output directory '$OutputDir' does not exist."
+    if (-not (Test-Path -Path $OutputDirectory -PathType Container)) {
+        throw "Output directory '$OutputDirectory' does not exist."
     }
 
     $arguments = @('project', 'retrieve', 'start', '--manifest', $Manifest)
-    $arguments += @('--target-metadata-dir', $OutputDir)
+    $arguments += @('--target-metadata-dir', $OutputDirectory)
     if ($PSBoundParameters.ContainsKey('Wait')) { $arguments += @('--wait', $Wait) }
     if ($Unzip) { $arguments += '--unzip' }
     if ($SinglePackage) { $arguments += '--single-package' }
@@ -1041,13 +1041,13 @@ function Retrieve-SalesforcePackage {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf project retrieve start (plugin @salesforce/plugin-deploy-retrieve)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -Name = --package-name; -OutputDir = --output-dir; -Wait = --wait; -TargetOrg = --target-org.
+        Parameter to flag: -Name = --package-name; -OutputDirectory = --output-dir; -Wait = --wait; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER Name
     Name of the package to retrieve. Passed as --package-name. Required.
 
-    .PARAMETER OutputDir
+    .PARAMETER OutputDirectory
     Directory root for the retrieved source files. Passed to sf as --output-dir. Required.
 
     .PARAMETER Wait
@@ -1057,7 +1057,7 @@ function Retrieve-SalesforcePackage {
     Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 
     .EXAMPLE
-    Retrieve-SalesforcePackage -Name MyPackage -OutputDir .\pkg -TargetOrg dev1
+    Retrieve-SalesforcePackage -Name MyPackage -OutputDirectory .\pkg -TargetOrg dev1
     Retrieve one package.
 
     .NOTES
@@ -1078,17 +1078,17 @@ function Retrieve-SalesforcePackage {
     [CmdletBinding()]
     Param(
         [Parameter(Mandatory = $true)][string] $Name,
-        [Parameter(Mandatory = $true)][string] $OutputDir,
+        [Parameter(Mandatory = $true)][string] $OutputDirectory,
         [Parameter(Mandatory = $false)][int] $Wait,
         [Parameter(Mandatory = $false)][string] $TargetOrg
     )
 
-    if (-not (Test-Path -Path $OutputDir -PathType Container)) {
-        throw "Output directory '$OutputDir' does not exist."
+    if (-not (Test-Path -Path $OutputDirectory -PathType Container)) {
+        throw "Output directory '$OutputDirectory' does not exist."
     }
 
     $arguments = @('project', 'retrieve', 'start', '--package-name', $Name)
-    $arguments += @('--output-dir', $OutputDir)
+    $arguments += @('--output-dir', $OutputDirectory)
     if ($PSBoundParameters.ContainsKey('Wait')) { $arguments += @('--wait', $Wait) }
     if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
@@ -1261,16 +1261,16 @@ function Deploy-SalesforceComponent {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf project deploy start (plugin @salesforce/plugin-deploy-retrieve)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -Type = --metadata; -Name = --metadata; -SourceDir = --source-dir; -IgnoreConflicts = --ignore-conflicts; -IgnoreWarnings = --ignore-warnings; -IgnoreErrors = --ignore-errors; -Wait = --wait; -TestLevel = --test-level; -Tests = --tests; -Async = --async; -CoverageFormatters = --coverage-formatters; -Junit = --junit; -ResultsDir = --results-dir; -DryRun = --dry-run; -ConciseResults = --concise; -DetailedResults = --verbose; -TargetOrg = --target-org.
+        Parameter to flag: -Type = --metadata; -Name = --metadata; -SourceDirectory = --source-dir; -IgnoreConflicts = --ignore-conflicts; -IgnoreWarnings = --ignore-warnings; -IgnoreErrors = --ignore-errors; -Wait = --wait; -TestLevel = --test-level; -Tests = --tests; -Async = --async; -CoverageFormatters = --coverage-formatters; -Junit = --junit; -ResultsDirectory = --results-dir; -DryRun = --dry-run; -ConciseResults = --concise; -DetailedResults = --verbose; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER Type
-    Metadata type, for example ApexClass or RecordType. Completes from the org's metadata types and the types the CLI lists; a type in neither gives a warning but is still passed. Needed unless -SourceDir is given. Passed to sf as --metadata.
+    Metadata type, for example ApexClass or RecordType. Completes from the org's metadata types and the types the CLI lists; a type in neither gives a warning but is still passed. Needed unless -SourceDirectory is given. Passed to sf as --metadata.
 
     .PARAMETER Name
     Name of the component. Needs -Type. Passed as --metadata Type:Name.
 
-    .PARAMETER SourceDir
+    .PARAMETER SourceDirectory
     Path to the local source files to deploy. Passed to sf as --source-dir.
 
     .PARAMETER IgnoreConflicts
@@ -1286,7 +1286,7 @@ function Deploy-SalesforceComponent {
     Number of minutes to wait for command to complete and display results. Passed to sf as --wait.
 
     .PARAMETER TestLevel
-    How tests run. psfdx level names are translated to the CLI's (see the value mapping). Passed to sf as --test-level. Default: NoTests. Valid values: NoTests, SpecificTests, ReferencedTests, TestsInFolder, TestsInOrg, TestsInOrgAndPackages, RelevantTests. Value mapping to the CLI: NoTests = NoTestRun, SpecificTests = RunSpecifiedTests, ReferencedTests = RunSpecifiedTests, TestsInFolder = RunSpecifiedTests, TestsInOrg = RunLocalTests, TestsInOrgAndPackages = RunAllTestsInOrg, RelevantTests = RunRelevantTests. Production orgs reject NoTests (NoTestRun), so pass TestsInOrg, SpecificTests or another level when deploying to production. SpecificTests needs -Tests; ReferencedTests and TestsInFolder find the tests from -SourceDir.
+    How tests run. psfdx level names are translated to the CLI's (see the value mapping). Passed to sf as --test-level. Default: NoTests. Valid values: NoTests, SpecificTests, ReferencedTests, TestsInFolder, TestsInOrg, TestsInOrgAndPackages, RelevantTests. Value mapping to the CLI: NoTests = NoTestRun, SpecificTests = RunSpecifiedTests, ReferencedTests = RunSpecifiedTests, TestsInFolder = RunSpecifiedTests, TestsInOrg = RunLocalTests, TestsInOrgAndPackages = RunAllTestsInOrg, RelevantTests = RunRelevantTests. Production orgs reject NoTests (NoTestRun), so pass TestsInOrg, SpecificTests or another level when deploying to production. SpecificTests needs -Tests; ReferencedTests and TestsInFolder find the tests from -SourceDirectory.
 
     .PARAMETER Tests
     Test classes to run for -TestLevel SpecificTests. Passed as one --tests per name.
@@ -1300,7 +1300,7 @@ function Deploy-SalesforceComponent {
     .PARAMETER Junit
     Also write JUnit test results. Adds --junit.
 
-    .PARAMETER ResultsDir
+    .PARAMETER ResultsDirectory
     Folder that receives the test and coverage results. Passed as --results-dir.
 
     .PARAMETER DryRun
@@ -1320,7 +1320,7 @@ function Deploy-SalesforceComponent {
     Preview deploying one class.
 
     .EXAMPLE
-    Deploy-SalesforceComponent -SourceDir force-app -TestLevel TestsInOrg -DryRun -TargetOrg uat
+    Deploy-SalesforceComponent -SourceDirectory force-app -TestLevel TestsInOrg -DryRun -TargetOrg uat
     Validate a deployment with all local tests, deploying nothing.
 
     .NOTES
@@ -1342,7 +1342,7 @@ function Deploy-SalesforceComponent {
     Param(
         [Parameter(Mandatory = $false)][ArgumentCompleter({ & (Get-Module psfdx-metadata -All | Select-Object -First 1) { Complete-SalesforceMetadataType @args } @args })][string] $Type,
         [Parameter(Mandatory = $false)][string] $Name,
-        [Parameter(Mandatory = $false)][string] $SourceDir,
+        [Parameter(Mandatory = $false)][string] $SourceDirectory,
         [Parameter(Mandatory = $false)][switch] $IgnoreConflicts,
         [Parameter(Mandatory = $false)][switch] $IgnoreWarnings,
         [Parameter(Mandatory = $false)][switch] $IgnoreErrors,
@@ -1359,7 +1359,7 @@ function Deploy-SalesforceComponent {
         [Parameter(Mandatory = $false)][switch] $Async,
         [Parameter(Mandatory = $false)][ValidateSet('clover', 'cobertura', 'html-spa', 'html', 'json', 'json-summary', 'lcovonly', 'none', 'teamcity', 'text', 'text-summary')][string[]] $CoverageFormatters,
         [Parameter(Mandatory = $false)][switch] $Junit,
-        [Parameter(Mandatory = $false)][string] $ResultsDir,
+        [Parameter(Mandatory = $false)][string] $ResultsDirectory,
         [Parameter(Mandatory = $false)][switch] $DryRun,
         [Parameter(Mandatory = $false)][switch] $ConciseResults,
         [Parameter(Mandatory = $false)][switch] $DetailedResults,
@@ -1371,8 +1371,8 @@ function Deploy-SalesforceComponent {
     }
     Test-SalesforceDeployWaitParams -HasWait ($PSBoundParameters.ContainsKey('Wait')) -Async ([bool]$Async)
 
-    if (-not $Type -and -not $SourceDir) {
-        throw "Specify -Type or -SourceDir when deploying metadata."
+    if (-not $Type -and -not $SourceDirectory) {
+        throw "Specify -Type or -SourceDirectory when deploying metadata."
     }
 
     if (-not $Type -and $Name) {
@@ -1390,11 +1390,11 @@ function Deploy-SalesforceComponent {
         if ($Name) { $metadata += ":$Name" }
         $arguments += @('--metadata', $metadata)
     }
-    if ($SourceDir) {
-        if (-not (Test-Path -LiteralPath $SourceDir)) {
-            throw "Source path '$SourceDir' does not exist."
+    if ($SourceDirectory) {
+        if (-not (Test-Path -LiteralPath $SourceDirectory)) {
+            throw "Source path '$SourceDirectory' does not exist."
         }
-        $arguments += @('--source-dir', $SourceDir)
+        $arguments += @('--source-dir', $SourceDirectory)
     }
     if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
     if ($IgnoreConflicts) { $arguments += '--ignore-conflicts' }
@@ -1402,16 +1402,16 @@ function Deploy-SalesforceComponent {
     if ($IgnoreErrors) { $arguments += '--ignore-errors' }
     if ($PSBoundParameters.ContainsKey('Wait')) { $arguments += @('--wait', $Wait) }
 
-    $arguments += Get-SalesforceApexCliTestArguments @commonParams -SourceDir $SourceDir -TestLevel $TestLevel -Tests $Tests
+    $arguments += Get-SalesforceApexCliTestArguments @commonParams -SourceDirectory $SourceDirectory -TestLevel $TestLevel -Tests $Tests
 
     if ($Async) { $arguments += '--async' }
-    $arguments += Get-SalesforceDeployReportArguments -CoverageFormatters $CoverageFormatters -Junit:$Junit -ResultsDir $ResultsDir
+    $arguments += Get-SalesforceDeployReportArguments -CoverageFormatters $CoverageFormatters -Junit:$Junit -ResultsDirectory $ResultsDirectory
     if ($DryRun) { $arguments += '--dry-run' }
     if ($ConciseResults) { $arguments += '--concise' }
     if ($DetailedResults) { $arguments += '--verbose' }
     $arguments += '--json'
     # A dry run (--dry-run) deploys nothing, so only a real deployment needs confirming.
-    $what = @($Type, $Name, $SourceDir | Where-Object { $_ }) -join ' '
+    $what = @($Type, $Name, $SourceDirectory | Where-Object { $_ }) -join ' '
     if (-not $DryRun -and -not $PSCmdlet.ShouldProcess("$what to the org", 'Deploy metadata')) { return }
     $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
     return Show-SalesforceResult -Result $result
@@ -1423,19 +1423,19 @@ function Deploy-SalesforceMetadata {
     Deploys metadata described by a manifest or a metadata folder.
 
     .DESCRIPTION
-    Runs sf project deploy start with --manifest, --metadata-dir or --single-package. Give exactly one of -Manifest, -InputDir and -ManifestPackage. Supports -WhatIf and -Confirm (no prompt by default).
+    Runs sf project deploy start with --manifest, --metadata-dir or --single-package. Give exactly one of -Manifest, -InputDirectory and -ManifestPackage. Supports -WhatIf and -Confirm (no prompt by default).
 
     SALESFORCE CLI
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf project deploy start (plugin @salesforce/plugin-deploy-retrieve)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -Manifest = --manifest; -InputDir = --metadata-dir; -ManifestPackage = --single-package; -TargetOrg = --target-org; -IgnoreConflicts = --ignore-conflicts; -IgnoreWarnings = --ignore-warnings; -IgnoreErrors = --ignore-errors; -PreDestructiveChanges = --pre-destructive-changes; -PostDestructiveChanges = --post-destructive-changes; -PurgeOnDelete = --purge-on-delete; -Async = --async; -CoverageFormatters = --coverage-formatters; -Junit = --junit; -ResultsDir = --results-dir.
+        Parameter to flag: -Manifest = --manifest; -InputDirectory = --metadata-dir; -ManifestPackage = --single-package; -TargetOrg = --target-org; -IgnoreConflicts = --ignore-conflicts; -IgnoreWarnings = --ignore-warnings; -IgnoreErrors = --ignore-errors; -PreDestructiveChanges = --pre-destructive-changes; -PostDestructiveChanges = --post-destructive-changes; -PurgeOnDelete = --purge-on-delete; -Async = --async; -CoverageFormatters = --coverage-formatters; -Junit = --junit; -ResultsDirectory = --results-dir.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER Manifest
     Path of package.xml. Passed as --manifest.
 
-    .PARAMETER InputDir
+    .PARAMETER InputDirectory
     Folder of metadata in metadata (mdapi) format. Passed as --metadata-dir.
 
     .PARAMETER ManifestPackage
@@ -1471,7 +1471,7 @@ function Deploy-SalesforceMetadata {
     .PARAMETER Junit
     Also write JUnit test results. Adds --junit.
 
-    .PARAMETER ResultsDir
+    .PARAMETER ResultsDirectory
     Folder that receives the test and coverage results. Passed as --results-dir.
 
     .EXAMPLE
@@ -1500,7 +1500,7 @@ function Deploy-SalesforceMetadata {
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
     Param(
         [Parameter(Mandatory = $false)][string] $Manifest,
-        [Parameter(Mandatory = $false)][string] $InputDir,
+        [Parameter(Mandatory = $false)][string] $InputDirectory,
         [Parameter(Mandatory = $false)][switch] $ManifestPackage,
         [Parameter(Mandatory = $false)][string] $TargetOrg,
         [Parameter(Mandatory = $false)][switch] $IgnoreConflicts,
@@ -1512,27 +1512,27 @@ function Deploy-SalesforceMetadata {
         [Parameter(Mandatory = $false)][switch] $Async,
         [Parameter(Mandatory = $false)][ValidateSet('clover', 'cobertura', 'html-spa', 'html', 'json', 'json-summary', 'lcovonly', 'none', 'teamcity', 'text', 'text-summary')][string[]] $CoverageFormatters,
         [Parameter(Mandatory = $false)][switch] $Junit,
-        [Parameter(Mandatory = $false)][string] $ResultsDir
+        [Parameter(Mandatory = $false)][string] $ResultsDirectory
     )
 
     $optionsProvided = 0
     if ($Manifest) { $optionsProvided++ }
-    if ($InputDir) { $optionsProvided++ }
+    if ($InputDirectory) { $optionsProvided++ }
     if ($ManifestPackage) { $optionsProvided++ }
     if ($optionsProvided -ne 1) {
-        throw "Specify exactly one of -Manifest, -InputDir, or -ManifestPackage."
+        throw "Specify exactly one of -Manifest, -InputDirectory, or -ManifestPackage."
     }
 
     if ($Manifest -and -not (Test-Path -Path $Manifest -PathType Leaf)) {
         throw "Manifest file '$Manifest' does not exist."
     }
-    if ($InputDir -and -not (Test-Path -Path $InputDir -PathType Container)) {
-        throw "Input directory '$InputDir' does not exist."
+    if ($InputDirectory -and -not (Test-Path -Path $InputDirectory -PathType Container)) {
+        throw "Input directory '$InputDirectory' does not exist."
     }
 
     $arguments = @('project', 'deploy', 'start')
     if ($Manifest) { $arguments += @('--manifest', $Manifest) }
-    if ($InputDir) { $arguments += @('--metadata-dir', $InputDir) }
+    if ($InputDirectory) { $arguments += @('--metadata-dir', $InputDirectory) }
     if ($ManifestPackage) { $arguments += '--single-package' }
     if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
     if ($IgnoreConflicts) { $arguments += '--ignore-conflicts' }
@@ -1540,11 +1540,11 @@ function Deploy-SalesforceMetadata {
     if ($IgnoreErrors) { $arguments += '--ignore-errors' }
     $arguments += Get-SalesforceDestructiveChangeArguments -PreDestructiveChanges $PreDestructiveChanges -PostDestructiveChanges $PostDestructiveChanges -PurgeOnDelete:$PurgeOnDelete
     if ($Async) { $arguments += '--async' }
-    $arguments += Get-SalesforceDeployReportArguments -CoverageFormatters $CoverageFormatters -Junit:$Junit -ResultsDir $ResultsDir
+    $arguments += Get-SalesforceDeployReportArguments -CoverageFormatters $CoverageFormatters -Junit:$Junit -ResultsDirectory $ResultsDirectory
     $arguments += '--json'
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
     $commonParams.Remove('WhatIf'); $commonParams.Remove('Confirm')
-    $what = @($Manifest, $InputDir | Where-Object { $_ }) -join ' '
+    $what = @($Manifest, $InputDirectory | Where-Object { $_ }) -join ' '
     if ($ManifestPackage) { $what = 'the manifest package' }
     if (-not $PSCmdlet.ShouldProcess("$what to the org", 'Deploy metadata')) { return }
     $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
@@ -1561,12 +1561,12 @@ function Get-SalesforceDeployReportArguments {
     Param(
         [Parameter(Mandatory = $false)][string[]] $CoverageFormatters,
         [Parameter(Mandatory = $false)][switch] $Junit,
-        [Parameter(Mandatory = $false)][string] $ResultsDir
+        [Parameter(Mandatory = $false)][string] $ResultsDirectory
     )
     $arguments = @()
     foreach ($formatter in @($CoverageFormatters | Where-Object { $_ })) { $arguments += @('--coverage-formatters', $formatter) }
     if ($Junit) { $arguments += '--junit' }
-    if ($ResultsDir) { $arguments += @('--results-dir', $ResultsDir) }
+    if ($ResultsDirectory) { $arguments += @('--results-dir', $ResultsDirectory) }
     return $arguments
 }
 
@@ -1660,20 +1660,20 @@ function Test-SalesforceDeploy {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf project deploy validate (plugin @salesforce/plugin-deploy-retrieve)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -Manifest = --manifest; -SourceDir = --source-dir; -InputDir = --metadata-dir; -Metadata = --metadata; -PreDestructiveChanges = --pre-destructive-changes; -PostDestructiveChanges = --post-destructive-changes; -PurgeOnDelete = --purge-on-delete; -CoverageFormatters = --coverage-formatters; -Junit = --junit; -ResultsDir = --results-dir; -ManifestPackage = --single-package; -TestLevel = --test-level; -Tests = --tests; -IgnoreWarnings = --ignore-warnings; -Wait = --wait; -Async = --async; -ConciseResults = --concise; -DetailedResults = --verbose; -TargetOrg = --target-org.
+        Parameter to flag: -Manifest = --manifest; -SourceDirectory = --source-dir; -InputDirectory = --metadata-dir; -Metadata = --metadata; -PreDestructiveChanges = --pre-destructive-changes; -PostDestructiveChanges = --post-destructive-changes; -PurgeOnDelete = --purge-on-delete; -CoverageFormatters = --coverage-formatters; -Junit = --junit; -ResultsDirectory = --results-dir; -ManifestPackage = --single-package; -TestLevel = --test-level; -Tests = --tests; -IgnoreWarnings = --ignore-warnings; -Wait = --wait; -Async = --async; -ConciseResults = --concise; -DetailedResults = --verbose; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER Manifest
     Full file path for manifest (package.xml) of components to validate for deployment. Passed to sf as --manifest.
 
-    .PARAMETER SourceDir
+    .PARAMETER SourceDirectory
     Path to the local source files to validate for deployment. Passed to sf as --source-dir.
 
-    .PARAMETER InputDir
+    .PARAMETER InputDirectory
     Root of directory or zip file of metadata formatted files to deploy. Passed to sf as --metadata-dir.
 
     .PARAMETER Metadata
-    Metadata components to validate, such as ApexClass:MyClass. Use instead of -Manifest, -SourceDir and -InputDir. Passed as one --metadata per value.
+    Metadata components to validate, such as ApexClass:MyClass. Use instead of -Manifest, -SourceDirectory and -InputDirectory. Passed as one --metadata per value.
 
     .PARAMETER PreDestructiveChanges
     Path of a destructiveChangesPre.xml file; the components it lists are deleted before the deploy. The file must exist. Passed as --pre-destructive-changes.
@@ -1690,7 +1690,7 @@ function Test-SalesforceDeploy {
     .PARAMETER Junit
     Also write JUnit test results. Adds --junit.
 
-    .PARAMETER ResultsDir
+    .PARAMETER ResultsDirectory
     Folder that receives the test and coverage results. Passed as --results-dir.
     .PARAMETER ManifestPackage
     Indicates that the metadata zip file points to a directory structure for a single package. Adds --single-package.
@@ -1720,7 +1720,7 @@ function Test-SalesforceDeploy {
     Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 
     .EXAMPLE
-    Test-SalesforceDeploy -SourceDir force-app -TestLevel TestsInOrg -TargetOrg prod
+    Test-SalesforceDeploy -SourceDirectory force-app -TestLevel TestsInOrg -TargetOrg prod
     Validate against production with all local tests.
 
     .LINK
@@ -1738,15 +1738,15 @@ function Test-SalesforceDeploy {
     [CmdletBinding()]
     Param(
         [Parameter(Mandatory = $false)][string] $Manifest,
-        [Parameter(Mandatory = $false)][string] $SourceDir,
-        [Parameter(Mandatory = $false)][string] $InputDir,
+        [Parameter(Mandatory = $false)][string] $SourceDirectory,
+        [Parameter(Mandatory = $false)][string] $InputDirectory,
         [Parameter(Mandatory = $false)][string[]] $Metadata,
         [Parameter(Mandatory = $false)][string] $PreDestructiveChanges,
         [Parameter(Mandatory = $false)][string] $PostDestructiveChanges,
         [Parameter(Mandatory = $false)][switch] $PurgeOnDelete,
         [Parameter(Mandatory = $false)][ValidateSet('clover', 'cobertura', 'html-spa', 'html', 'json', 'json-summary', 'lcovonly', 'none', 'teamcity', 'text', 'text-summary')][string[]] $CoverageFormatters,
         [Parameter(Mandatory = $false)][switch] $Junit,
-        [Parameter(Mandatory = $false)][string] $ResultsDir,
+        [Parameter(Mandatory = $false)][string] $ResultsDirectory,
         [Parameter(Mandatory = $false)][switch] $ManifestPackage,
         [Parameter(Mandatory = $false)][ValidateSet(
             'SpecificTests',
@@ -1766,14 +1766,14 @@ function Test-SalesforceDeploy {
 
     $optionsProvided = 0
     if ($Manifest) { $optionsProvided++ }
-    if ($SourceDir) { $optionsProvided++ }
-    if ($InputDir) { $optionsProvided++ }
+    if ($SourceDirectory) { $optionsProvided++ }
+    if ($InputDirectory) { $optionsProvided++ }
     if (@($Metadata | Where-Object { $_ }).Count -gt 0) { $optionsProvided++ }
     if ($optionsProvided -ne 1) {
-        throw "Specify exactly one of -Manifest, -SourceDir, -InputDir, or -Metadata."
+        throw "Specify exactly one of -Manifest, -SourceDirectory, -InputDirectory, or -Metadata."
     }
-    if ($ManifestPackage -and -not $InputDir) {
-        throw "-ManifestPackage can only be used with -InputDir."
+    if ($ManifestPackage -and -not $InputDirectory) {
+        throw "-ManifestPackage can only be used with -InputDirectory."
     }
     Test-SalesforceDeployResultOptions -ConciseResults ([bool]$ConciseResults) -DetailedResults ([bool]$DetailedResults)
     Test-SalesforceDeployWaitParams -HasWait ($PSBoundParameters.ContainsKey('Wait')) -Async ([bool]$Async)
@@ -1782,17 +1782,17 @@ function Test-SalesforceDeploy {
     if ($Manifest -and -not (Test-Path -LiteralPath $Manifest -PathType Leaf)) {
         throw "Manifest file '$Manifest' does not exist."
     }
-    if ($SourceDir -and -not (Test-Path -LiteralPath $SourceDir)) {
-        throw "Source path '$SourceDir' does not exist."
+    if ($SourceDirectory -and -not (Test-Path -LiteralPath $SourceDirectory)) {
+        throw "Source path '$SourceDirectory' does not exist."
     }
-    if ($InputDir) {
-        if (-not (Test-Path -LiteralPath $InputDir)) {
-            throw "Input path '$InputDir' does not exist."
+    if ($InputDirectory) {
+        if (-not (Test-Path -LiteralPath $InputDirectory)) {
+            throw "Input path '$InputDirectory' does not exist."
         }
-        if (-not (Test-Path -LiteralPath $InputDir -PathType Container)) {
-            $inputExtension = [System.IO.Path]::GetExtension($InputDir)
+        if (-not (Test-Path -LiteralPath $InputDirectory -PathType Container)) {
+            $inputExtension = [System.IO.Path]::GetExtension($InputDirectory)
             if (-not [string]::Equals($inputExtension, '.zip', [System.StringComparison]::OrdinalIgnoreCase)) {
-                throw "Input path '$InputDir' must be a directory or a .zip file."
+                throw "Input path '$InputDirectory' must be a directory or a .zip file."
             }
         }
     }
@@ -1801,8 +1801,8 @@ function Test-SalesforceDeploy {
 
     $arguments = @('project', 'deploy', 'validate')
     if ($Manifest) { $arguments += @('--manifest', $Manifest) }
-    if ($SourceDir) { $arguments += @('--source-dir', $SourceDir) }
-    if ($InputDir) { $arguments += @('--metadata-dir', $InputDir) }
+    if ($SourceDirectory) { $arguments += @('--source-dir', $SourceDirectory) }
+    if ($InputDirectory) { $arguments += @('--metadata-dir', $InputDirectory) }
     foreach ($component in @($Metadata | Where-Object { $_ })) { $arguments += @('--metadata', $component) }
     if ($ManifestPackage) { $arguments += '--single-package' }
     if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
@@ -1810,8 +1810,8 @@ function Test-SalesforceDeploy {
     if ($PSBoundParameters.ContainsKey('Wait')) { $arguments += @('--wait', $Wait) }
     if ($Async) { $arguments += '--async' }
     $arguments += Get-SalesforceDestructiveChangeArguments -PreDestructiveChanges $PreDestructiveChanges -PostDestructiveChanges $PostDestructiveChanges -PurgeOnDelete:$PurgeOnDelete
-    $arguments += Get-SalesforceDeployReportArguments -CoverageFormatters $CoverageFormatters -Junit:$Junit -ResultsDir $ResultsDir
-    $arguments += Get-SalesforceApexCliTestArguments @commonParams -SourceDir $SourceDir -TestLevel $TestLevel -Tests $Tests
+    $arguments += Get-SalesforceDeployReportArguments -CoverageFormatters $CoverageFormatters -Junit:$Junit -ResultsDirectory $ResultsDirectory
+    $arguments += Get-SalesforceApexCliTestArguments @commonParams -SourceDirectory $SourceDirectory -TestLevel $TestLevel -Tests $Tests
     if ($ConciseResults) { $arguments += '--concise' }
     if ($DetailedResults) { $arguments += '--verbose' }
     $arguments += '--json'
@@ -1919,7 +1919,7 @@ function Get-SalesforceDeployStatus {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf project deploy report (plugin @salesforce/plugin-deploy-retrieve)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -JobId = --job-id; -Wait = --wait; -TargetOrg = --target-org; -CoverageFormatters = --coverage-formatters; -Junit = --junit; -ResultsDir = --results-dir.
+        Parameter to flag: -JobId = --job-id; -Wait = --wait; -TargetOrg = --target-org; -CoverageFormatters = --coverage-formatters; -Junit = --junit; -ResultsDirectory = --results-dir.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER JobId
@@ -1940,7 +1940,7 @@ function Get-SalesforceDeployStatus {
     .PARAMETER Junit
     Also write JUnit test results. Adds --junit.
 
-    .PARAMETER ResultsDir
+    .PARAMETER ResultsDirectory
     Folder that receives the test and coverage results. Passed as --results-dir.
     .EXAMPLE
     Get-SalesforceDeployStatus -UseMostRecent -TargetOrg dev1
@@ -1966,7 +1966,7 @@ function Get-SalesforceDeployStatus {
         [Parameter(Mandatory = $false)][string] $TargetOrg,
         [Parameter(Mandatory = $false)][ValidateSet('clover', 'cobertura', 'html-spa', 'html', 'json', 'json-summary', 'lcovonly', 'none', 'teamcity', 'text', 'text-summary')][string[]] $CoverageFormatters,
         [Parameter(Mandatory = $false)][switch] $Junit,
-        [Parameter(Mandatory = $false)][string] $ResultsDir
+        [Parameter(Mandatory = $false)][string] $ResultsDirectory
     )
 
     $jobParams = Get-SalesforceDeployJobParams -JobId $JobId -UseMostRecent:$UseMostRecent
@@ -1975,7 +1975,7 @@ function Get-SalesforceDeployStatus {
     $arguments = @('project', 'deploy', 'report') + $jobParams
     if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
     if ($PSBoundParameters.ContainsKey('Wait')) { $arguments += @('--wait', $Wait) }
-    $arguments += Get-SalesforceDeployReportArguments -CoverageFormatters $CoverageFormatters -Junit:$Junit -ResultsDir $ResultsDir
+    $arguments += Get-SalesforceDeployReportArguments -CoverageFormatters $CoverageFormatters -Junit:$Junit -ResultsDirectory $ResultsDirectory
     $arguments += '--json'
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
     $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
@@ -1994,7 +1994,7 @@ function Resume-SalesforceDeploy {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf project deploy resume (plugin @salesforce/plugin-deploy-retrieve)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -JobId = --job-id; -Wait = --wait; -ConciseResults = --concise; -DetailedResults = --verbose; -CoverageFormatters = --coverage-formatters; -Junit = --junit; -ResultsDir = --results-dir.
+        Parameter to flag: -JobId = --job-id; -Wait = --wait; -ConciseResults = --concise; -DetailedResults = --verbose; -CoverageFormatters = --coverage-formatters; -Junit = --junit; -ResultsDirectory = --results-dir.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER JobId
@@ -2018,7 +2018,7 @@ function Resume-SalesforceDeploy {
     .PARAMETER Junit
     Also write JUnit test results. Adds --junit.
 
-    .PARAMETER ResultsDir
+    .PARAMETER ResultsDirectory
     Folder that receives the test and coverage results. Passed as --results-dir.
     .EXAMPLE
     Resume-SalesforceDeploy -UseMostRecent -Wait 10
@@ -2045,7 +2045,7 @@ function Resume-SalesforceDeploy {
         [Parameter(Mandatory = $false)][switch] $DetailedResults,
         [Parameter(Mandatory = $false)][ValidateSet('clover', 'cobertura', 'html-spa', 'html', 'json', 'json-summary', 'lcovonly', 'none', 'teamcity', 'text', 'text-summary')][string[]] $CoverageFormatters,
         [Parameter(Mandatory = $false)][switch] $Junit,
-        [Parameter(Mandatory = $false)][string] $ResultsDir
+        [Parameter(Mandatory = $false)][string] $ResultsDirectory
     )
 
     $jobParams = Get-SalesforceDeployJobParams -JobId $JobId -UseMostRecent:$UseMostRecent
@@ -2057,7 +2057,7 @@ function Resume-SalesforceDeploy {
     if ($PSBoundParameters.ContainsKey('Wait')) { $arguments += @('--wait', $Wait) }
     if ($ConciseResults) { $arguments += '--concise' }
     if ($DetailedResults) { $arguments += '--verbose' }
-    $arguments += Get-SalesforceDeployReportArguments -CoverageFormatters $CoverageFormatters -Junit:$Junit -ResultsDir $ResultsDir
+    $arguments += Get-SalesforceDeployReportArguments -CoverageFormatters $CoverageFormatters -Junit:$Junit -ResultsDirectory $ResultsDirectory
     $arguments += '--json'
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
     $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
@@ -2373,16 +2373,16 @@ function Get-SalesforceDeployPreview {
     Read-only: nothing is deployed, retrieved or deleted. Returns one object with ToDeploy, ToRetrieve, ToDelete, Conflicts and Ignored,
     plus HasChanges, HasConflicts and Summary. With no changes the lists are empty and Summary is 'No changes'.
     Source tracking is required: scratch orgs and tracked sandboxes work; other orgs return the CLI error with guidance.
-    Narrow the preview with -SourceDir, -Manifest (one package.xml; the CLI accepts only one) or -Metadata (any combination the CLI accepts).
+    Narrow the preview with -SourceDirectory, -Manifest (one package.xml; the CLI accepts only one) or -Metadata (any combination the CLI accepts).
 
     SALESFORCE CLI
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf project deploy preview (plugin @salesforce/plugin-deploy-retrieve)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -SourceDir = --source-dir; -Manifest = --manifest; -Metadata = --metadata; -IgnoreConflicts = --ignore-conflicts; -ConciseResults = --concise; -TargetOrg = --target-org.
+        Parameter to flag: -SourceDirectory = --source-dir; -Manifest = --manifest; -Metadata = --metadata; -IgnoreConflicts = --ignore-conflicts; -ConciseResults = --concise; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
-    .PARAMETER SourceDir
+    .PARAMETER SourceDirectory
     Path to the local source files to preview. Passed to sf as --source-dir.
 
     .PARAMETER Manifest
@@ -2403,7 +2403,7 @@ function Get-SalesforceDeployPreview {
     Get-SalesforceDeployPreview -TargetOrg my-sandbox
 
     .EXAMPLE
-    $p = Get-SalesforceDeployPreview -SourceDir force-app/main/default/classes; if ($p.HasConflicts) { $p.Conflicts }
+    $p = Get-SalesforceDeployPreview -SourceDirectory force-app/main/default/classes; if ($p.HasConflicts) { $p.Conflicts }
 
     .LINK
     https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html
@@ -2419,7 +2419,7 @@ function Get-SalesforceDeployPreview {
     #>
     [CmdletBinding()]
     Param(
-        [Parameter(Mandatory = $false)][string[]] $SourceDir,
+        [Parameter(Mandatory = $false)][string[]] $SourceDirectory,
         [Parameter(Mandatory = $false)][string] $Manifest,
         [Parameter(Mandatory = $false)][string[]] $Metadata,
         [Parameter(Mandatory = $false)][switch] $IgnoreConflicts,
@@ -2427,11 +2427,11 @@ function Get-SalesforceDeployPreview {
         [Parameter(Mandatory = $false)][string] $TargetOrg
     )
     if ($Manifest -and -not (Test-Path -LiteralPath $Manifest -PathType Leaf)) { throw "Manifest file '$Manifest' does not exist." }
-    foreach ($dir in @($SourceDir)) {
+    foreach ($dir in @($SourceDirectory)) {
         if ($dir -and -not (Test-Path -LiteralPath $dir)) { throw "Source path '$dir' does not exist." }
     }
     $arguments = @('project', 'deploy', 'preview')
-    foreach ($d in @($SourceDir)) { if ($d) { $arguments += @('--source-dir', $d) } }
+    foreach ($d in @($SourceDirectory)) { if ($d) { $arguments += @('--source-dir', $d) } }
     if ($Manifest) { $arguments += @('--manifest', $Manifest) }
     foreach ($m in @($Metadata)) { if ($m) { $arguments += @('--metadata', $m) } }
     if ($IgnoreConflicts) { $arguments += '--ignore-conflicts' }
@@ -2506,13 +2506,13 @@ function New-SalesforceManifest {
     Writes a package.xml manifest from metadata names, local source or an org.
 
     .DESCRIPTION
-    Runs sf project generate manifest and returns the CLI result (the path of the manifest written). Build the manifest from -Metadata names, from -SourceDir files, or from the metadata of an org with -FromOrg. Use -Type to write a destructive-changes or package manifest instead of package.xml. The output folder must already exist.
+    Runs sf project generate manifest and returns the CLI result (the path of the manifest written). Build the manifest from -Metadata names, from -SourceDirectory files, or from the metadata of an org with -FromOrg. Use -Type to write a destructive-changes or package manifest instead of package.xml. The output folder must already exist.
 
     SALESFORCE CLI
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf project generate manifest (plugin @salesforce/plugin-deploy-retrieve)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -Metadata = --metadata; -ExcludedMetadata = --excluded-metadata; -SourceDir = --source-dir; -FromOrg = --from-org; -IncludePackages = --include-packages; -Name = --name; -OutputDir = --output-dir; -Type = --type.
+        Parameter to flag: -Metadata = --metadata; -ExcludedMetadata = --excluded-metadata; -SourceDirectory = --source-dir; -FromOrg = --from-org; -IncludePackages = --include-packages; -Name = --name; -OutputDirectory = --output-dir; -Type = --type.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER Metadata
@@ -2521,7 +2521,7 @@ function New-SalesforceManifest {
     .PARAMETER ExcludedMetadata
     Metadata types to leave out of a manifest built with -FromOrg. Passed as one --excluded-metadata per value.
 
-    .PARAMETER SourceDir
+    .PARAMETER SourceDirectory
     Local source folders or files to build the manifest from. Passed as one --source-dir per value. Each path must exist.
 
     .PARAMETER FromOrg
@@ -2533,14 +2533,14 @@ function New-SalesforceManifest {
     .PARAMETER Name
     File name of the manifest, without the .xml extension. Passed as --name. The CLI chooses a name from -Type when omitted.
 
-    .PARAMETER OutputDir
+    .PARAMETER OutputDirectory
     Folder that receives the manifest. It must exist. Passed as --output-dir.
 
     .PARAMETER Type
     Kind of manifest to write. Valid values: pre, post, destroy, package. Passed as --type.
 
     .EXAMPLE
-    New-SalesforceManifest -SourceDir force-app -Name package -OutputDir manifest
+    New-SalesforceManifest -SourceDirectory force-app -Name package -OutputDirectory manifest
     Write manifest/package.xml for everything in force-app.
 
     .EXAMPLE
@@ -2566,29 +2566,29 @@ function New-SalesforceManifest {
     Param(
         [Parameter(Mandatory = $false)][string[]] $Metadata,
         [Parameter(Mandatory = $false)][string[]] $ExcludedMetadata,
-        [Parameter(Mandatory = $false)][string[]] $SourceDir,
+        [Parameter(Mandatory = $false)][string[]] $SourceDirectory,
         [Parameter(Mandatory = $false)][string] $FromOrg,
         [Parameter(Mandatory = $false)][ValidateSet('managed', 'unlocked')][string[]] $IncludePackages,
         [Parameter(Mandatory = $false)][string] $Name,
-        [Parameter(Mandatory = $false)][string] $OutputDir,
+        [Parameter(Mandatory = $false)][string] $OutputDirectory,
         [Parameter(Mandatory = $false)][ValidateSet('pre', 'post', 'destroy', 'package')][string] $Type
     )
 
-    foreach ($dir in @($SourceDir | Where-Object { $_ })) {
+    foreach ($dir in @($SourceDirectory | Where-Object { $_ })) {
         if (-not (Test-Path -LiteralPath $dir)) { throw "Source path '$dir' does not exist." }
     }
-    if ($OutputDir -and -not (Test-Path -LiteralPath $OutputDir -PathType Container)) {
-        throw "Output directory '$OutputDir' does not exist."
+    if ($OutputDirectory -and -not (Test-Path -LiteralPath $OutputDirectory -PathType Container)) {
+        throw "Output directory '$OutputDirectory' does not exist."
     }
 
     $arguments = @('project', 'generate', 'manifest')
     foreach ($component in @($Metadata | Where-Object { $_ })) { $arguments += @('--metadata', $component) }
     foreach ($component in @($ExcludedMetadata | Where-Object { $_ })) { $arguments += @('--excluded-metadata', $component) }
-    foreach ($dir in @($SourceDir | Where-Object { $_ })) { $arguments += @('--source-dir', $dir) }
+    foreach ($dir in @($SourceDirectory | Where-Object { $_ })) { $arguments += @('--source-dir', $dir) }
     if ($FromOrg) { $arguments += @('--from-org', $FromOrg) }
     foreach ($package in @($IncludePackages | Where-Object { $_ })) { $arguments += @('--include-packages', $package) }
     if ($Name) { $arguments += @('--name', $Name) }
-    if ($OutputDir) { $arguments += @('--output-dir', $OutputDir) }
+    if ($OutputDirectory) { $arguments += @('--output-dir', $OutputDirectory) }
     if ($Type) { $arguments += @('--type', $Type) }
     $arguments += '--json'
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
@@ -2602,19 +2602,19 @@ function ConvertTo-SalesforceSourceFormat {
     Converts Metadata API (mdapi) files into the source format of a Salesforce DX project.
 
     .DESCRIPTION
-    Runs sf project convert mdapi. The files in -RootDir, which you retrieved as a package, are converted into source format and written to -OutputDir, or to the default package folder of the project. Use -Manifest, -Metadata or -MetadataDir to convert only part of them. Works on local files only; it does not touch an org.
+    Runs sf project convert mdapi. The files in -RootDirectory, which you retrieved as a package, are converted into source format and written to -OutputDirectory, or to the default package folder of the project. Use -Manifest, -Metadata or -MetadataDirectory to convert only part of them. Works on local files only; it does not touch an org.
 
     SALESFORCE CLI
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf project convert mdapi (plugin @salesforce/plugin-deploy-retrieve)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -RootDir = --root-dir; -OutputDir = --output-dir; -Manifest = --manifest; -Metadata = --metadata; -MetadataDir = --metadata-dir.
+        Parameter to flag: -RootDirectory = --root-dir; -OutputDirectory = --output-dir; -Manifest = --manifest; -Metadata = --metadata; -MetadataDirectory = --metadata-dir.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
-    .PARAMETER RootDir
+    .PARAMETER RootDirectory
     Folder that holds the Metadata API files. It must exist. Passed as --root-dir. Required.
 
-    .PARAMETER OutputDir
+    .PARAMETER OutputDirectory
     Folder that receives the source format files. Passed as --output-dir. The CLI uses the default package folder when omitted.
 
     .PARAMETER Manifest
@@ -2623,11 +2623,11 @@ function ConvertTo-SalesforceSourceFormat {
     .PARAMETER Metadata
     Metadata components to convert, such as ApexClass:MyClass. Passed as one --metadata per value.
 
-    .PARAMETER MetadataDir
-    Folders inside -RootDir to convert. Passed as one --metadata-dir per value.
+    .PARAMETER MetadataDirectory
+    Folders inside -RootDirectory to convert. Passed as one --metadata-dir per value.
 
     .EXAMPLE
-    ConvertTo-SalesforceSourceFormat -RootDir .\retrieved -OutputDir force-app
+    ConvertTo-SalesforceSourceFormat -RootDirectory .\retrieved -OutputDirectory force-app
     Convert a retrieved package into source format.
 
     .NOTES
@@ -2647,49 +2647,49 @@ function ConvertTo-SalesforceSourceFormat {
     #>
     [CmdletBinding()]
     Param(
-        [Parameter(Mandatory = $true)][string] $RootDir,
-        [Parameter(Mandatory = $false)][string] $OutputDir,
+        [Parameter(Mandatory = $true)][string] $RootDirectory,
+        [Parameter(Mandatory = $false)][string] $OutputDirectory,
         [Parameter(Mandatory = $false)][string] $Manifest,
         [Parameter(Mandatory = $false)][string[]] $Metadata,
-        [Parameter(Mandatory = $false)][string[]] $MetadataDir
+        [Parameter(Mandatory = $false)][string[]] $MetadataDirectory
     )
 
-    if (-not (Test-Path -LiteralPath $RootDir -PathType Container)) { throw "Root directory '$RootDir' does not exist." }
+    if (-not (Test-Path -LiteralPath $RootDirectory -PathType Container)) { throw "Root directory '$RootDirectory' does not exist." }
     if ($Manifest -and -not (Test-Path -LiteralPath $Manifest -PathType Leaf)) { throw "Manifest file '$Manifest' does not exist." }
 
-    $arguments = @('project', 'convert', 'mdapi', '--root-dir', $RootDir)
-    if ($OutputDir) { $arguments += @('--output-dir', $OutputDir) }
+    $arguments = @('project', 'convert', 'mdapi', '--root-dir', $RootDirectory)
+    if ($OutputDirectory) { $arguments += @('--output-dir', $OutputDirectory) }
     if ($Manifest) { $arguments += @('--manifest', $Manifest) }
     foreach ($component in @($Metadata | Where-Object { $_ })) { $arguments += @('--metadata', $component) }
-    foreach ($dir in @($MetadataDir | Where-Object { $_ })) { $arguments += @('--metadata-dir', $dir) }
+    foreach ($dir in @($MetadataDirectory | Where-Object { $_ })) { $arguments += @('--metadata-dir', $dir) }
     $arguments += '--json'
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
     $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
     return Show-SalesforceResult -Result $result
 }
 
-function ConvertTo-SalesforceMdapiFormat {
+function ConvertTo-SalesforceMetadataApiFormat {
     <#
     .SYNOPSIS
     Converts Salesforce DX source files into Metadata API (mdapi) format.
 
     .DESCRIPTION
-    Runs sf project convert source. The source in the project (or in -RootDir or -SourceDir) is converted into the format that Metadata API deploys, and written to -OutputDir. Works on local files only; it does not touch an org.
+    Runs sf project convert source. The source in the project (or in -RootDirectory or -SourceDirectory) is converted into the format that Metadata API deploys, and written to -OutputDirectory. Works on local files only; it does not touch an org.
 
     SALESFORCE CLI
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf project convert source (plugin @salesforce/plugin-deploy-retrieve)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -RootDir = --root-dir; -SourceDir = --source-dir; -OutputDir = --output-dir; -Manifest = --manifest; -Metadata = --metadata; -PackageName = --package-name.
+        Parameter to flag: -RootDirectory = --root-dir; -SourceDirectory = --source-dir; -OutputDirectory = --output-dir; -Manifest = --manifest; -Metadata = --metadata; -PackageName = --package-name.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
-    .PARAMETER RootDir
+    .PARAMETER RootDirectory
     Folder that holds the source files. Passed as --root-dir. The CLI uses the project package folders when omitted.
 
-    .PARAMETER SourceDir
+    .PARAMETER SourceDirectory
     Source folders or files to convert. Each path must exist. Passed as one --source-dir per value.
 
-    .PARAMETER OutputDir
+    .PARAMETER OutputDirectory
     Folder that receives the converted files. Passed as --output-dir.
 
     .PARAMETER Manifest
@@ -2702,7 +2702,7 @@ function ConvertTo-SalesforceMdapiFormat {
     Name of the package the converted files belong to. Passed as --package-name.
 
     .EXAMPLE
-    ConvertTo-SalesforceMdapiFormat -SourceDir force-app -OutputDir .\mdapi
+    ConvertTo-SalesforceMetadataApiFormat -SourceDirectory force-app -OutputDirectory .\mdapi
     Convert force-app to Metadata API format.
 
     .NOTES
@@ -2722,24 +2722,24 @@ function ConvertTo-SalesforceMdapiFormat {
     #>
     [CmdletBinding()]
     Param(
-        [Parameter(Mandatory = $false)][string] $RootDir,
-        [Parameter(Mandatory = $false)][string[]] $SourceDir,
-        [Parameter(Mandatory = $false)][string] $OutputDir,
+        [Parameter(Mandatory = $false)][string] $RootDirectory,
+        [Parameter(Mandatory = $false)][string[]] $SourceDirectory,
+        [Parameter(Mandatory = $false)][string] $OutputDirectory,
         [Parameter(Mandatory = $false)][string] $Manifest,
         [Parameter(Mandatory = $false)][string[]] $Metadata,
         [Parameter(Mandatory = $false)][string] $PackageName
     )
 
-    if ($RootDir -and -not (Test-Path -LiteralPath $RootDir -PathType Container)) { throw "Root directory '$RootDir' does not exist." }
-    foreach ($dir in @($SourceDir | Where-Object { $_ })) {
+    if ($RootDirectory -and -not (Test-Path -LiteralPath $RootDirectory -PathType Container)) { throw "Root directory '$RootDirectory' does not exist." }
+    foreach ($dir in @($SourceDirectory | Where-Object { $_ })) {
         if (-not (Test-Path -LiteralPath $dir)) { throw "Source path '$dir' does not exist." }
     }
     if ($Manifest -and -not (Test-Path -LiteralPath $Manifest -PathType Leaf)) { throw "Manifest file '$Manifest' does not exist." }
 
     $arguments = @('project', 'convert', 'source')
-    if ($RootDir) { $arguments += @('--root-dir', $RootDir) }
-    foreach ($dir in @($SourceDir | Where-Object { $_ })) { $arguments += @('--source-dir', $dir) }
-    if ($OutputDir) { $arguments += @('--output-dir', $OutputDir) }
+    if ($RootDirectory) { $arguments += @('--root-dir', $RootDirectory) }
+    foreach ($dir in @($SourceDirectory | Where-Object { $_ })) { $arguments += @('--source-dir', $dir) }
+    if ($OutputDirectory) { $arguments += @('--output-dir', $OutputDirectory) }
     if ($Manifest) { $arguments += @('--manifest', $Manifest) }
     foreach ($component in @($Metadata | Where-Object { $_ })) { $arguments += @('--metadata', $component) }
     if ($PackageName) { $arguments += @('--package-name', $PackageName) }
@@ -2761,7 +2761,7 @@ function Enable-SalesforceSourceBehavior {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf project convert source-behavior (plugin @salesforce/plugin-deploy-retrieve, beta)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -Behavior = --behavior; -DryRun = --dry-run; -PreserveTempDir = --preserve-temp-dir; -TargetOrg = --target-org.
+        Parameter to flag: -Behavior = --behavior; -DryRun = --dry-run; -PreserveTempDirectory = --preserve-temp-dir; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER Behavior
@@ -2770,7 +2770,7 @@ function Enable-SalesforceSourceBehavior {
     .PARAMETER DryRun
     Show what would change without changing it. Adds --dry-run.
 
-    .PARAMETER PreserveTempDir
+    .PARAMETER PreserveTempDirectory
     Keep the temporary folder the CLI uses during the conversion. Adds --preserve-temp-dir.
 
     .PARAMETER TargetOrg
@@ -2807,13 +2807,13 @@ function Enable-SalesforceSourceBehavior {
             'decomposeWorkflowBeta',
             'decomposeExternalServiceRegistrationBeta')][string] $Behavior,
         [Parameter(Mandatory = $false)][switch] $DryRun,
-        [Parameter(Mandatory = $false)][switch] $PreserveTempDir,
+        [Parameter(Mandatory = $false)][switch] $PreserveTempDirectory,
         [Parameter(Mandatory = $false)][string] $TargetOrg
     )
 
     $arguments = @('project', 'convert', 'source-behavior', '--behavior', $Behavior)
     if ($DryRun) { $arguments += '--dry-run' }
-    if ($PreserveTempDir) { $arguments += '--preserve-temp-dir' }
+    if ($PreserveTempDirectory) { $arguments += '--preserve-temp-dir' }
     if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
     $arguments += '--json'
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
@@ -2830,20 +2830,20 @@ function Get-SalesforceIgnoredFiles {
     Lists the files in the project package folders that .forceignore leaves out.
 
     .DESCRIPTION
-    Runs sf project list ignored and returns one path per ignored file. Read-only. Use -SourceDir to check one folder instead of every package directory.
+    Runs sf project list ignored and returns one path per ignored file. Read-only. Use -SourceDirectory to check one folder instead of every package directory.
 
     SALESFORCE CLI
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf project list ignored (plugin @salesforce/plugin-deploy-retrieve)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -SourceDir = --source-dir.
+        Parameter to flag: -SourceDirectory = --source-dir.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
-    .PARAMETER SourceDir
+    .PARAMETER SourceDirectory
     Folder or file to check. It must exist. Passed as --source-dir. The CLI checks every package directory when omitted.
 
     .EXAMPLE
-    Get-SalesforceIgnoredFiles -SourceDir force-app/main/default/classes
+    Get-SalesforceIgnoredFiles -SourceDirectory force-app/main/default/classes
     Which class files does .forceignore skip.
 
     .LINK
@@ -2860,13 +2860,13 @@ function Get-SalesforceIgnoredFiles {
     #>
     [CmdletBinding()]
     Param(
-        [Parameter(Mandatory = $false)][string] $SourceDir
+        [Parameter(Mandatory = $false)][string] $SourceDirectory
     )
 
-    if ($SourceDir -and -not (Test-Path -LiteralPath $SourceDir)) { throw "Source path '$SourceDir' does not exist." }
+    if ($SourceDirectory -and -not (Test-Path -LiteralPath $SourceDirectory)) { throw "Source path '$SourceDirectory' does not exist." }
 
     $arguments = @('project', 'list', 'ignored')
-    if ($SourceDir) { $arguments += @('--source-dir', $SourceDir) }
+    if ($SourceDirectory) { $arguments += @('--source-dir', $SourceDirectory) }
     $arguments += '--json'
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
     $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
@@ -2883,16 +2883,16 @@ function Remove-SalesforceSource {
     Deletes components from the org and from the local project.
 
     .DESCRIPTION
-    Runs sf project delete source. The named source files or metadata components are deleted from a org that does not use source tracking, and their files are deleted from the project. Asks for confirmation and supports -WhatIf; -NoPrompt skips the question. -CheckOnly validates the delete without making it, so it needs no confirmation. Give -SourceDir or -Metadata. psfdx confirms first, so it always passes --no-prompt and the CLI does not ask a second time.
+    Runs sf project delete source. The named source files or metadata components are deleted from a org that does not use source tracking, and their files are deleted from the project. Asks for confirmation and supports -WhatIf; -NoPrompt skips the question. -CheckOnly validates the delete without making it, so it needs no confirmation. Give -SourceDirectory or -Metadata. psfdx confirms first, so it always passes --no-prompt and the CLI does not ask a second time.
 
     SALESFORCE CLI
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf project delete source (plugin @salesforce/plugin-deploy-retrieve)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -SourceDir = --source-dir; -Metadata = --metadata; -CheckOnly = --check-only; -ForceOverwrite = --force-overwrite; -TrackSource = --track-source; -TestLevel = --test-level; -Tests = --tests; -Wait = --wait; -DetailedResults = --verbose; -NoPrompt = --no-prompt; -TargetOrg = --target-org.
+        Parameter to flag: -SourceDirectory = --source-dir; -Metadata = --metadata; -CheckOnly = --check-only; -ForceOverwrite = --force-overwrite; -TrackSource = --track-source; -TestLevel = --test-level; -Tests = --tests; -Wait = --wait; -DetailedResults = --verbose; -NoPrompt = --no-prompt; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
-    .PARAMETER SourceDir
+    .PARAMETER SourceDirectory
     Source folders or files to delete. Each path must exist. Passed as one --source-dir per value.
 
     .PARAMETER Metadata
@@ -2930,7 +2930,7 @@ function Remove-SalesforceSource {
     Preview deleting one class from the org and the project.
 
     .EXAMPLE
-    Remove-SalesforceSource -SourceDir force-app/main/default/classes/OldHelper.cls -CheckOnly -TargetOrg dev1
+    Remove-SalesforceSource -SourceDirectory force-app/main/default/classes/OldHelper.cls -CheckOnly -TargetOrg dev1
     Validate the delete without making it.
 
     .NOTES
@@ -2951,7 +2951,7 @@ function Remove-SalesforceSource {
     #>
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     Param(
-        [Parameter(Mandatory = $false)][string[]] $SourceDir,
+        [Parameter(Mandatory = $false)][string[]] $SourceDirectory,
         [Parameter(Mandatory = $false)][string[]] $Metadata,
         [Parameter(Mandatory = $false)][switch] $CheckOnly,
         [Parameter(Mandatory = $false)][switch] $ForceOverwrite,
@@ -2969,9 +2969,9 @@ function Remove-SalesforceSource {
         [Parameter(Mandatory = $false)][string] $TargetOrg
     )
 
-    $sourceDirs = @($SourceDir | Where-Object { $_ })
+    $sourceDirs = @($SourceDirectory | Where-Object { $_ })
     $components = @($Metadata | Where-Object { $_ })
-    if ($sourceDirs.Count -eq 0 -and $components.Count -eq 0) { throw "Specify -SourceDir or -Metadata." }
+    if ($sourceDirs.Count -eq 0 -and $components.Count -eq 0) { throw "Specify -SourceDirectory or -Metadata." }
     foreach ($dir in $sourceDirs) {
         if (-not (Test-Path -LiteralPath $dir)) { throw "Source path '$dir' does not exist." }
     }
@@ -4586,13 +4586,13 @@ function New-SalesforceCustomMetadataTypeFromOrg {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf cmdt generate fromorg (plugin @salesforce/plugin-custom-metadata)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -DevName = --dev-name; -Sobject = --sobject; -Label = --label; -PluralLabel = --plural-label; -Visibility = --visibility; -IgnoreUnsupported = --ignore-unsupported; -TypeOutputDirectory = --type-output-directory; -RecordsOutputDir = --records-output-dir; -TargetOrg = --target-org.
+        Parameter to flag: -DevName = --dev-name; -SObject = --sobject; -Label = --label; -PluralLabel = --plural-label; -Visibility = --visibility; -IgnoreUnsupported = --ignore-unsupported; -TypeOutputDirectory = --type-output-directory; -RecordsOutputDirectory = --records-output-dir; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER DevName
     API name for the new custom metadata type, without the __mdt suffix. Passed to sf as --dev-name. Required.
 
-    .PARAMETER Sobject
+    .PARAMETER SObject
     API name of the object in the org to copy, for example My_Settings__c. Passed to sf as --sobject. Required.
 
     .PARAMETER Label
@@ -4610,14 +4610,14 @@ function New-SalesforceCustomMetadataTypeFromOrg {
     .PARAMETER TypeOutputDirectory
     Folder to write the type to. The CLI default is force-app/main/default/objects. Passed to sf as --type-output-directory.
 
-    .PARAMETER RecordsOutputDir
+    .PARAMETER RecordsOutputDirectory
     Folder to write the records to. The CLI default is force-app/main/default/customMetadata. Passed to sf as --records-output-dir.
 
     .PARAMETER TargetOrg
     Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 
     .EXAMPLE
-    New-SalesforceCustomMetadataTypeFromOrg -DevName App_Config -Sobject App_Config__c -IgnoreUnsupported -TargetOrg dev1
+    New-SalesforceCustomMetadataTypeFromOrg -DevName App_Config -SObject App_Config__c -IgnoreUnsupported -TargetOrg dev1
     Turn the App_Config__c custom setting into a custom metadata type.
 
     .LINK
@@ -4635,22 +4635,22 @@ function New-SalesforceCustomMetadataTypeFromOrg {
     [CmdletBinding()]
     Param(
         [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z][A-Za-z0-9_]*\z')][string] $DevName,
-        [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z][A-Za-z0-9_]*\z')][string] $Sobject,
+        [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z][A-Za-z0-9_]*\z')][string] $SObject,
         [Parameter(Mandatory = $false)][string] $Label,
         [Parameter(Mandatory = $false)][string] $PluralLabel,
         [Parameter(Mandatory = $false)][ValidateSet('PackageProtected', 'Protected', 'Public')][string] $Visibility,
         [Parameter(Mandatory = $false)][switch] $IgnoreUnsupported,
         [Parameter(Mandatory = $false)][string] $TypeOutputDirectory,
-        [Parameter(Mandatory = $false)][string] $RecordsOutputDir,
+        [Parameter(Mandatory = $false)][string] $RecordsOutputDirectory,
         [Parameter(Mandatory = $false)][string] $TargetOrg
     )
-    $arguments = @('cmdt', 'generate', 'fromorg', '--dev-name', $DevName, '--sobject', $Sobject)
+    $arguments = @('cmdt', 'generate', 'fromorg', '--dev-name', $DevName, '--sobject', $SObject)
     if ($Label) { $arguments += @('--label', $Label) }
     if ($PluralLabel) { $arguments += @('--plural-label', $PluralLabel) }
     if ($Visibility) { $arguments += @('--visibility', (@('PackageProtected', 'Protected', 'Public') | Where-Object { $_ -eq $Visibility } | Select-Object -First 1)) }
     if ($IgnoreUnsupported) { $arguments += '--ignore-unsupported' }
     if ($TypeOutputDirectory) { $arguments += @('--type-output-directory', $TypeOutputDirectory) }
-    if ($RecordsOutputDir) { $arguments += @('--records-output-dir', $RecordsOutputDir) }
+    if ($RecordsOutputDirectory) { $arguments += @('--records-output-dir', $RecordsOutputDirectory) }
     if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
     $arguments += '--json'
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters

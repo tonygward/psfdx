@@ -8,11 +8,11 @@ Generated from the commands' own help by `site/Update-ModuleReference.ps1`: do n
 
 **Data libraries**: [Add-SalesforceAgentDataLibraryFile](#add-salesforceagentdatalibraryfile), [Get-SalesforceAgentDataLibraries](#get-salesforceagentdatalibraries), [Get-SalesforceAgentDataLibrary](#get-salesforceagentdatalibrary), [Get-SalesforceAgentDataLibraryFiles](#get-salesforceagentdatalibraryfiles), [Get-SalesforceAgentDataLibraryStatus](#get-salesforceagentdatalibrarystatus), [New-SalesforceAgentDataLibrary](#new-salesforceagentdatalibrary), [Remove-SalesforceAgentDataLibrary](#remove-salesforceagentdatalibrary), [Remove-SalesforceAgentDataLibraryFile](#remove-salesforceagentdatalibraryfile), [Send-SalesforceAgentDataLibraryFile](#send-salesforceagentdatalibraryfile), [Update-SalesforceAgentDataLibrary](#update-salesforceagentdatalibrary)
 
-**Agent setup and authoring**: [Disable-SalesforceAgent](#disable-salesforceagent), [Enable-SalesforceAgent](#enable-salesforceagent), [New-SalesforceAgent](#new-salesforceagent), [New-SalesforceAgentAuthoringBundle](#new-salesforceagentauthoringbundle), [New-SalesforceAgentSpec](#new-salesforceagentspec), [New-SalesforceAgentTemplate](#new-salesforceagenttemplate), [New-SalesforceAgentUser](#new-salesforceagentuser), [Open-SalesforceAgent](#open-salesforceagent), [Publish-SalesforceAgentAuthoringBundle](#publish-salesforceagentauthoringbundle), [Test-SalesforceAgentAuthoringBundle](#test-salesforceagentauthoringbundle), [Test-SalesforceAgentPlugin](#test-salesforceagentplugin)
+**Agent setup and authoring**: [Disable-SalesforceAgent](#disable-salesforceagent), [Enable-SalesforceAgent](#enable-salesforceagent), [New-SalesforceAgent](#new-salesforceagent), [New-SalesforceAgentAuthoringBundle](#new-salesforceagentauthoringbundle), [New-SalesforceAgentSpecification](#new-salesforceagentspecification), [New-SalesforceAgentTemplate](#new-salesforceagenttemplate), [New-SalesforceAgentUser](#new-salesforceagentuser), [Open-SalesforceAgent](#open-salesforceagent), [Publish-SalesforceAgentAuthoringBundle](#publish-salesforceagentauthoringbundle), [Test-SalesforceAgentAuthoringBundle](#test-salesforceagentauthoringbundle), [Test-SalesforceAgentPlugin](#test-salesforceagentplugin)
 
 **Preview and traces**: [Get-SalesforceAgentPreviewSessions](#get-salesforceagentpreviewsessions), [Get-SalesforceAgentTraces](#get-salesforceagenttraces), [Invoke-SalesforceAgentPreview](#invoke-salesforceagentpreview), [Read-SalesforceAgentTrace](#read-salesforceagenttrace), [Remove-SalesforceAgentTrace](#remove-salesforceagenttrace), [Send-SalesforceAgentPreviewMessage](#send-salesforceagentpreviewmessage), [Start-SalesforceAgentPreview](#start-salesforceagentpreview), [Stop-SalesforceAgentPreview](#stop-salesforceagentpreview)
 
-**Tests and evaluations**: [Get-SalesforceAgentTestResult](#get-salesforceagenttestresult), [Get-SalesforceAgentTests](#get-salesforceagenttests), [New-SalesforceAgentTest](#new-salesforceagenttest), [New-SalesforceAgentTestSpec](#new-salesforceagenttestspec), [Resume-SalesforceAgentTest](#resume-salesforceagenttest), [Start-SalesforceAgentEvaluation](#start-salesforceagentevaluation), [Start-SalesforceAgentTest](#start-salesforceagenttest)
+**Tests and evaluations**: [Get-SalesforceAgentTestResult](#get-salesforceagenttestresult), [Get-SalesforceAgentTests](#get-salesforceagenttests), [New-SalesforceAgentTest](#new-salesforceagenttest), [New-SalesforceAgentTestSpecification](#new-salesforceagenttestspecification), [Resume-SalesforceAgentTest](#resume-salesforceagenttest), [Start-SalesforceAgentEvaluation](#start-salesforceagentevaluation), [Start-SalesforceAgentTest](#start-salesforceagenttest)
 
 **MCP servers and assets**: [Get-SalesforceMcpAssets](#get-salesforcemcpassets), [Get-SalesforceMcpServer](#get-salesforcemcpserver), [Get-SalesforceMcpServerLiveAssets](#get-salesforcemcpserverliveassets), [Get-SalesforceMcpServers](#get-salesforcemcpservers), [New-SalesforceMcpServer](#new-salesforcemcpserver), [Remove-SalesforceMcpServer](#remove-salesforcemcpserver), [Set-SalesforceMcpAssets](#set-salesforcemcpassets), [Update-SalesforceMcpServer](#update-salesforcemcpserver)
 
@@ -641,7 +641,7 @@ New-SalesforceAgent [[-Spec] <String>] [[-Name] <String>] [[-ApiName] <String>] 
 
 #### Description
 
-Runs sf agent create. The agent spec is the YAML file made by New-SalesforceAgentSpec. With -Preview the CLI shows what it would create without creating it. Supports -WhatIf and -Confirm; it does not prompt by default.
+Runs sf agent create. The agent spec is the YAML file made by New-SalesforceAgentSpecification. With -Preview the CLI shows what it would create without creating it. Supports -WhatIf and -Confirm; it does not prompt by default.
 
 Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below one): the CLI refuses this command anywhere else.
 
@@ -690,12 +690,12 @@ Generates an authoring bundle (Agent Script) for an agent (sf agent generate aut
 #### Syntax
 
 ```powershell
-New-SalesforceAgentAuthoringBundle [-Name] <String> [[-ApiName] <String>] [[-Spec] <String>] [-NoSpec] [[-OutputDir] <String>] [-ForceOverwrite] [[-TargetOrg] <String>] [-WhatIf] [-Confirm] [<CommonParameters>]
+New-SalesforceAgentAuthoringBundle [-Name] <String> [[-ApiName] <String>] [[-Spec] <String>] [-NoSpec] [[-OutputDirectory] <String>] [-ForceOverwrite] [[-TargetOrg] <String>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 #### Description
 
-Writes files into the project, so it asks for confirmation and supports -WhatIf. The CLI requires -Name (the agent label) and either -Spec (an agent spec file made by the agent plugin) or -NoSpec to generate a blank bundle; both are checked before the CLI is called. -OutputDir is where the bundle goes (the CLI default is the project's authoring bundle folder). Returns the CLI result, which includes the paths written. Needs the @salesforce/plugin-agent plugin, a recent version, and Agentforce enabled in the org.
+Writes files into the project, so it asks for confirmation and supports -WhatIf. The CLI requires -Name (the agent label) and either -Spec (an agent spec file made by the agent plugin) or -NoSpec to generate a blank bundle; both are checked before the CLI is called. -OutputDirectory is where the bundle goes (the CLI default is the project's authoring bundle folder). Returns the CLI result, which includes the paths written. Needs the @salesforce/plugin-agent plugin, a recent version, and Agentforce enabled in the org.
 
 Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below one): the CLI refuses this command anywhere else.
 
@@ -705,7 +705,7 @@ Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below
 - `-ApiName` (String): API name of the new authoring bundle; if not specified, the API name is derived from the authoring bundle name (label); the API name can't exist in the org. Passed to sf as --api-name.
 - `-Spec` (String): Path to the agent spec YAML file. If you don't specify the flag, the command provides a list that you can choose from. Use the --no-spec flag to skip using an agent spec entirely.
 - `-NoSpec` (switch): Skip prompting for an agent spec and use the default Agent Script boilerplate in the generated authoring bundle. Adds --no-spec.
-- `-OutputDir` (String): Directory where the authoring bundle files are generated. Passed to sf as --output-dir.
+- `-OutputDirectory` (String): Directory where the authoring bundle files are generated. Passed to sf as --output-dir.
 - `-ForceOverwrite` (switch): Overwrite an existing authoring bundle of that name without asking. Without it the CLI refuses to replace one. Adds --force-overwrite.
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 - `-WhatIf` (switch): 
@@ -735,7 +735,7 @@ PS> New-SalesforceAgentAuthoringBundle -Name 'Service Agent' -ApiName Service_Ag
 - <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
 - <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
 
-### New-SalesforceAgentSpec
+### New-SalesforceAgentSpecification
 
 #### Synopsis
 
@@ -744,7 +744,7 @@ Generates an agent spec: a YAML file that describes what an agent can do, with A
 #### Syntax
 
 ```powershell
-New-SalesforceAgentSpec [[-Role] <String>] [[-CompanyName] <String>] [[-CompanyDescription] <String>] [[-CompanyWebsite] <String>] [[-Type] <String>] [[-Tone] <String>] [[-AgentUser] <String>] [[-MaxTopics] <Int32>] [[-GroundingContext] <String>] [[-PromptTemplate] <String>] [[-EnrichLogs] <String>] [[-Spec] <String>] [[-OutputFile] <String>] [-ForceOverwrite] [-FullInterview] [[-TargetOrg] <String>] [<CommonParameters>]
+New-SalesforceAgentSpecification [[-Role] <String>] [[-CompanyName] <String>] [[-CompanyDescription] <String>] [[-CompanyWebsite] <String>] [[-Type] <String>] [[-Tone] <String>] [[-AgentUser] <String>] [[-MaxTopics] <Int32>] [[-GroundingContext] <String>] [[-PromptTemplate] <String>] [[-EnrichLogs] <String>] [[-Spec] <String>] [[-OutputFile] <String>] [-ForceOverwrite] [-FullInterview] [[-TargetOrg] <String>] [<CommonParameters>]
 ```
 
 #### Description
@@ -779,17 +779,17 @@ Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below
 #### Examples
 
 ```powershell
-PS> New-SalesforceAgentSpec -Role 'Answers order questions' -CompanyName Acme -CompanyDescription 'We sell anvils' -Type customer -Tone casual -OutputFile .\specs\orders.yaml -TargetOrg dev1
+PS> New-SalesforceAgentSpecification -Role 'Answers order questions' -CompanyName Acme -CompanyDescription 'We sell anvils' -Type customer -Tone casual -OutputFile .\specs\orders.yaml -TargetOrg dev1
 ```
 
 Generate a spec without any questions.
 
 #### Remarks
 
-- To see the examples, type: "Get-Help New-SalesforceAgentSpec -Examples"
-- For more information, type: "Get-Help New-SalesforceAgentSpec -Detailed"
-- For technical information, type: "Get-Help New-SalesforceAgentSpec -Full"
-- For online help, type: "Get-Help New-SalesforceAgentSpec -Online"
+- To see the examples, type: "Get-Help New-SalesforceAgentSpecification -Examples"
+- For more information, type: "Get-Help New-SalesforceAgentSpecification -Detailed"
+- For technical information, type: "Get-Help New-SalesforceAgentSpecification -Full"
+- For online help, type: "Get-Help New-SalesforceAgentSpecification -Online"
 
 #### Related Links
 
@@ -807,7 +807,7 @@ Generates an agent template from an agent in the project, to package in a manage
 #### Syntax
 
 ```powershell
-New-SalesforceAgentTemplate [-AgentFile] <String> [-AgentVersion] <Int32> [-SourceOrg] <String> [[-OutputDir] <String>] [<CommonParameters>]
+New-SalesforceAgentTemplate [-AgentFile] <String> [-AgentVersion] <Int32> [-SourceOrg] <String> [[-OutputDirectory] <String>] [<CommonParameters>]
 ```
 
 #### Description
@@ -821,7 +821,7 @@ Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below
 - `-AgentFile` (String, required): Path of the agent's bot metadata file in the project. It must exist. Passed to sf as --agent-file. Required.
 - `-AgentVersion` (Int32, required): Version of the agent to turn into a template. Passed to sf as --agent-version. Required.
 - `-SourceOrg` (String, required): Username or alias of the org the agent was retrieved from. Passed to sf as --source-org. Required.
-- `-OutputDir` (String): Folder to write the template to. The CLI default is the project's default package folder. Passed to sf as --output-dir.
+- `-OutputDirectory` (String): Folder to write the template to. The CLI default is the project's default package folder. Passed to sf as --output-dir.
 
 #### Salesforce CLI
 
@@ -1200,7 +1200,7 @@ Talks to an agent in the terminal to see how it responds.
 #### Syntax
 
 ```powershell
-Invoke-SalesforceAgentPreview [[-ApiName] <String>] [[-AuthoringBundle] <String>] [[-ContextVariables] <IDictionary>] [[-ContextVariablesJson] <String>] [-ApexDebug] [-UseLiveActions] [[-OutputDir] <String>] [[-TargetOrg] <String>] [<CommonParameters>]
+Invoke-SalesforceAgentPreview [[-ApiName] <String>] [[-AuthoringBundle] <String>] [[-ContextVariables] <IDictionary>] [[-ContextVariablesJson] <String>] [-ApexDebug] [-UseLiveActions] [[-OutputDirectory] <String>] [[-TargetOrg] <String>] [<CommonParameters>]
 ```
 
 #### Description
@@ -1217,7 +1217,7 @@ Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below
 - `-ContextVariablesJson` (String): Context variables as a JSON string, for example '{"order":"1001"}'. It must be valid JSON. On Windows the CLI's .cmd launcher cannot take an argument with double quotes, which JSON always has, so this does not work there: use -ContextVariables. Cannot be used with -ContextVariables. Passed to sf as --context-variables-json.
 - `-ApexDebug` (switch): Show Apex debug logs of the agent's actions. Adds --apex-debug.
 - `-UseLiveActions` (switch): Run the real actions of the agent, which can change data. Only for an authoring bundle. Adds --use-live-actions.
-- `-OutputDir` (String): Folder to save the conversation transcript and traces to. Passed to sf as --output-dir.
+- `-OutputDirectory` (String): Folder to save the conversation transcript and traces to. Passed to sf as --output-dir.
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 
 #### Salesforce CLI
@@ -1522,7 +1522,7 @@ Gets the results of an Agentforce agent test run.
 #### Syntax
 
 ```powershell
-Get-SalesforceAgentTestResult [-JobId] <String> [-ExtendedDetails] [[-OutputDir] <String>] [[-ResultFormat] <String>] [[-TestRunner] <String>] [[-TargetOrg] <String>] [<CommonParameters>]
+Get-SalesforceAgentTestResult [-JobId] <String> [-ExtendedDetails] [[-OutputDirectory] <String>] [[-ResultFormat] <String>] [[-TestRunner] <String>] [[-TargetOrg] <String>] [<CommonParameters>]
 ```
 
 #### Description
@@ -1533,7 +1533,7 @@ Runs sf agent test results for a job ID returned by Start-SalesforceAgentTest. N
 
 - `-JobId` (String, required): Job ID of the completed agent test run. Passed to sf as --job-id. Required.
 - `-ExtendedDetails` (switch): Show the generated data, such as the full response of each test, in the results. Adds --verbose.
-- `-OutputDir` (String): Folder to write the results files to. Passed to sf as --output-dir.
+- `-OutputDirectory` (String): Folder to write the results files to. Passed to sf as --output-dir.
 - `-ResultFormat` (String): Format of the results. Passed to sf as --result-format. Valid values: json, human, junit, tap. Without it the cmdlet returns the result as an object, as before. With json it does too; with human, junit or tap the CLI text is returned as it is.
 - `-TestRunner` (String): The test runner that holds the test. Passed to sf as --test-runner. Valid values: agentforce-studio, testing-center.
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
@@ -1624,7 +1624,7 @@ New-SalesforceAgentTest [[-Spec] <String>] [[-ApiName] <String>] [-Preview] [-Fo
 
 #### Description
 
-Runs sf agent test create. The spec is the YAML file made by New-SalesforceAgentTestSpec. With -Preview the CLI shows what it would create without creating it. Supports -WhatIf and -Confirm; it does not prompt by default.
+Runs sf agent test create. The spec is the YAML file made by New-SalesforceAgentTestSpecification. With -Preview the CLI shows what it would create without creating it. Supports -WhatIf and -Confirm; it does not prompt by default.
 
 #### Parameters
 
@@ -1663,7 +1663,7 @@ Preview the create.
 - <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
 - <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
 
-### New-SalesforceAgentTestSpec
+### New-SalesforceAgentTestSpecification
 
 #### Synopsis
 
@@ -1672,7 +1672,7 @@ Generates an agent test spec: a YAML file that lists the test cases of an agent.
 #### Syntax
 
 ```powershell
-New-SalesforceAgentTestSpec [[-FromDefinition] <String>] [[-OutputFile] <String>] [-ForceOverwrite] [[-TestRunner] <String>] [<CommonParameters>]
+New-SalesforceAgentTestSpecification [[-FromDefinition] <String>] [[-OutputFile] <String>] [-ForceOverwrite] [[-TestRunner] <String>] [<CommonParameters>]
 ```
 
 #### Description
@@ -1693,17 +1693,17 @@ Runs sf agent generate test-spec, the first step of making an agent test. By def
 #### Examples
 
 ```powershell
-PS> New-SalesforceAgentTestSpec -OutputFile .\specs\orders-testSpec.yaml
+PS> New-SalesforceAgentTestSpecification -OutputFile .\specs\orders-testSpec.yaml
 ```
 
 Answer the questions to build a spec.
 
 #### Remarks
 
-- To see the examples, type: "Get-Help New-SalesforceAgentTestSpec -Examples"
-- For more information, type: "Get-Help New-SalesforceAgentTestSpec -Detailed"
-- For technical information, type: "Get-Help New-SalesforceAgentTestSpec -Full"
-- For online help, type: "Get-Help New-SalesforceAgentTestSpec -Online"
+- To see the examples, type: "Get-Help New-SalesforceAgentTestSpecification -Examples"
+- For more information, type: "Get-Help New-SalesforceAgentTestSpecification -Detailed"
+- For technical information, type: "Get-Help New-SalesforceAgentTestSpecification -Full"
+- For online help, type: "Get-Help New-SalesforceAgentTestSpecification -Online"
 
 #### Related Links
 
@@ -1721,8 +1721,8 @@ Waits for an agent test run you started earlier and returns its results.
 #### Syntax
 
 ```powershell
-Resume-SalesforceAgentTest -JobId <String> [-WaitMinutes <Int32>] [-ExtendedDetails] [-OutputDir <String>] [-ResultFormat <String>] [-TestRunner <String>] [-TargetOrg <String>] [<CommonParameters>]
-Resume-SalesforceAgentTest -UseMostRecent [-WaitMinutes <Int32>] [-ExtendedDetails] [-OutputDir <String>] [-ResultFormat <String>] [-TestRunner <String>] [-TargetOrg <String>] [<CommonParameters>]
+Resume-SalesforceAgentTest -JobId <String> [-WaitMinutes <Int32>] [-ExtendedDetails] [-OutputDirectory <String>] [-ResultFormat <String>] [-TestRunner <String>] [-TargetOrg <String>] [<CommonParameters>]
+Resume-SalesforceAgentTest -UseMostRecent [-WaitMinutes <Int32>] [-ExtendedDetails] [-OutputDirectory <String>] [-ResultFormat <String>] [-TestRunner <String>] [-TargetOrg <String>] [<CommonParameters>]
 ```
 
 #### Description
@@ -1735,7 +1735,7 @@ Runs sf agent test resume for the job ID that Start-SalesforceAgentTest returned
 - `-UseMostRecent` (switch, required): Resume the most recent test run instead of giving -JobId. Adds --use-most-recent. Required.
 - `-WaitMinutes` (Int32): Number of minutes to wait for the run to finish. Passed to sf as --wait.
 - `-ExtendedDetails` (switch): Show the generated data, such as the full response of each test, in the results. Adds --verbose.
-- `-OutputDir` (String): Folder to write the results files to. Passed to sf as --output-dir.
+- `-OutputDirectory` (String): Folder to write the results files to. Passed to sf as --output-dir.
 - `-ResultFormat` (String): Format of the results. Valid values: json, human, junit, tap. With json the result is returned as an object; with the others the CLI text is returned as it is. Passed to sf as --result-format.
 - `-TestRunner` (String): The test runner that holds or runs the test. Valid values: agentforce-studio, testing-center. Passed to sf as --test-runner.
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
@@ -1826,7 +1826,7 @@ Starts an Agentforce agent test and optionally waits for it.
 #### Syntax
 
 ```powershell
-Start-SalesforceAgentTest [-ApiName] <String> [[-WaitMinutes] <Int32>] [-ExtendedDetails] [[-OutputDir] <String>] [[-ResultFormat] <String>] [[-TestRunner] <String>] [[-TargetOrg] <String>] [<CommonParameters>]
+Start-SalesforceAgentTest [-ApiName] <String> [[-WaitMinutes] <Int32>] [-ExtendedDetails] [[-OutputDirectory] <String>] [[-ResultFormat] <String>] [[-TestRunner] <String>] [[-TargetOrg] <String>] [<CommonParameters>]
 ```
 
 #### Description
@@ -1838,7 +1838,7 @@ Runs sf agent test run for the test API name. Without -WaitMinutes the run is st
 - `-ApiName` (String, required): API name of the agent test to run; corresponds to the name of the AiEvaluationDefinition metadata component that implements the agent test. Passed to sf as --api-name. Required.
 - `-WaitMinutes` (Int32): Number of minutes to wait for the command to complete and display results to the terminal window. Passed to sf as --wait. Range: 1 to 1440.
 - `-ExtendedDetails` (switch): Show the generated data, such as the full response of each test, in the results. Adds --verbose.
-- `-OutputDir` (String): Folder to write the results files to. Passed to sf as --output-dir.
+- `-OutputDirectory` (String): Folder to write the results files to. Passed to sf as --output-dir.
 - `-ResultFormat` (String): Format of the results. Passed to sf as --result-format. Valid values: json, human, junit, tap. Without it the cmdlet returns the result as an object, as before. With json it does too; with human, junit or tap the CLI text is returned as it is.
 - `-TestRunner` (String): The test runner that holds the test. Passed to sf as --test-runner. Valid values: agentforce-studio, testing-center.
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.

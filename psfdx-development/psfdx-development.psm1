@@ -389,7 +389,7 @@ function Remove-SalesforceTargetOrg {
     return (Show-SalesforceResult -Result $result).successes
 }
 
-function Get-SalesforceConfig {
+function Get-SalesforceConfiguration {
     <#
     .SYNOPSIS
     Lists the Salesforce CLI configuration variables that are set.
@@ -404,7 +404,7 @@ function Get-SalesforceConfig {
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .EXAMPLE
-    Get-SalesforceConfig
+    Get-SalesforceConfiguration
     Every variable that is set.
 
     .LINK
@@ -1140,7 +1140,7 @@ function Invoke-SalesforceCodeAnalyzer {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf code-analyzer run (plugin @salesforce/plugin-code-analyzer)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -Workspace = --workspace; -Target = --target; -RuleSelector = --rule-selector; -ConfigFile = --config-file; -SeverityThreshold = --severity-threshold; -IncludeFixes = --include-fixes; -IncludeSuggestions = --include-suggestions; -NoSuppressions = --no-suppressions; -TargetOrg = --target-org; -View = --view; -OutputFile = --output-file (psfdx also passes its own temporary --output-file to read the results).
+        Parameter to flag: -Workspace = --workspace; -Target = --target; -RuleSelector = --rule-selector; -ConfigurationFile = --config-file; -SeverityThreshold = --severity-threshold; -IncludeFixes = --include-fixes; -IncludeSuggestions = --include-suggestions; -NoSuppressions = --no-suppressions; -TargetOrg = --target-org; -View = --view; -OutputFile = --output-file (psfdx also passes its own temporary --output-file to read the results).
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER Workspace
@@ -1152,7 +1152,7 @@ function Invoke-SalesforceCodeAnalyzer {
     .PARAMETER RuleSelector
     Selection of rules, based on engine name, severity level, rule name, tag, or a combination of criteria separated by colons. Passed to sf as --rule-selector.
 
-    .PARAMETER ConfigFile
+    .PARAMETER ConfigurationFile
     Path to the configuration file used to customize the engines and rules. Passed to sf as --config-file.
 
     .PARAMETER SeverityThreshold
@@ -1202,7 +1202,7 @@ function Invoke-SalesforceCodeAnalyzer {
         [Parameter(Mandatory = $false)][string[]] $Workspace,
         [Parameter(Mandatory = $false)][string[]] $Target,
         [Parameter(Mandatory = $false)][string[]] $RuleSelector,
-        [Parameter(Mandatory = $false)][string] $ConfigFile,
+        [Parameter(Mandatory = $false)][string] $ConfigurationFile,
         [Parameter(Mandatory = $false)][ValidateSet('1', '2', '3', '4', '5', 'Critical', 'High', 'Moderate', 'Low', 'Info')][string] $SeverityThreshold,
         [Parameter(Mandatory = $false)][switch] $ThrowOnThreshold,
         [Parameter(Mandatory = $false)][switch] $IncludeFixes,
@@ -1221,14 +1221,14 @@ function Invoke-SalesforceCodeAnalyzer {
         $parent = Split-Path -Path $file -Parent
         if ($parent -and -not (Test-Path -LiteralPath $parent -PathType Container)) { throw "Output folder '$parent' does not exist." }
     }
-    if ($ConfigFile -and -not (Test-Path -LiteralPath $ConfigFile -PathType Leaf)) { throw "Config file '$ConfigFile' does not exist." }
+    if ($ConfigurationFile -and -not (Test-Path -LiteralPath $ConfigurationFile -PathType Leaf)) { throw "Config file '$ConfigurationFile' does not exist." }
 
     $report = New-SalesforceCodeAnalyzerReportPath
     $arguments = @('code-analyzer', 'run')
     foreach ($w in @($Workspace)) { if ($w) { $arguments += @('--workspace', $w) } }
     foreach ($t in @($Target)) { if ($t) { $arguments += @('--target', $t) } }
     foreach ($r in @($RuleSelector)) { if ($r) { $arguments += @('--rule-selector', $r) } }
-    if ($ConfigFile) { $arguments += @('--config-file', $ConfigFile) }
+    if ($ConfigurationFile) { $arguments += @('--config-file', $ConfigurationFile) }
     if ($SeverityThreshold) { $arguments += @('--severity-threshold', $SeverityThreshold) }
     if ($IncludeFixes) { $arguments += '--include-fixes' }
     if ($IncludeSuggestions) { $arguments += '--include-suggestions' }
@@ -1337,7 +1337,7 @@ function Get-SalesforceCodeAnalyzerRule {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf code-analyzer rules (plugin @salesforce/plugin-code-analyzer)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -RuleSelector = --rule-selector; -Workspace = --workspace; -Target = --target; -ConfigFile = --config-file; -View = --view.
+        Parameter to flag: -RuleSelector = --rule-selector; -Workspace = --workspace; -Target = --target; -ConfigurationFile = --config-file; -View = --view.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER RuleSelector
@@ -1349,7 +1349,7 @@ function Get-SalesforceCodeAnalyzerRule {
     .PARAMETER Target
     Subset of files within your workspace that you want to target for analysis. Passed to sf as --target.
 
-    .PARAMETER ConfigFile
+    .PARAMETER ConfigurationFile
     Path to the configuration file used to customize the engines and rules. Passed to sf as --config-file.
 
     .PARAMETER View
@@ -1375,21 +1375,21 @@ function Get-SalesforceCodeAnalyzerRule {
         [Parameter(Mandatory = $false)][string[]] $RuleSelector,
         [Parameter(Mandatory = $false)][string[]] $Workspace,
         [Parameter(Mandatory = $false)][string[]] $Target,
-        [Parameter(Mandatory = $false)][string] $ConfigFile,
+        [Parameter(Mandatory = $false)][string] $ConfigurationFile,
         [Parameter(Mandatory = $false)][ValidateSet('detail', 'table')][string] $View
     )
 
     foreach ($path in @($Workspace)) {
         if ($path -and -not (Test-Path -LiteralPath $path)) { throw "Workspace path '$path' does not exist." }
     }
-    if ($ConfigFile -and -not (Test-Path -LiteralPath $ConfigFile -PathType Leaf)) { throw "Config file '$ConfigFile' does not exist." }
+    if ($ConfigurationFile -and -not (Test-Path -LiteralPath $ConfigurationFile -PathType Leaf)) { throw "Config file '$ConfigurationFile' does not exist." }
 
     $report = New-SalesforceCodeAnalyzerReportPath
     $arguments = @('code-analyzer', 'rules')
     foreach ($r in @($RuleSelector)) { if ($r) { $arguments += @('--rule-selector', $r) } }
     foreach ($w in @($Workspace)) { if ($w) { $arguments += @('--workspace', $w) } }
     foreach ($t in @($Target)) { if ($t) { $arguments += @('--target', $t) } }
-    if ($ConfigFile) { $arguments += @('--config-file', $ConfigFile) }
+    if ($ConfigurationFile) { $arguments += @('--config-file', $ConfigurationFile) }
     if ($View) { $arguments += @('--view', $View) }
     $arguments += @('--output-file', $report)
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
@@ -1414,19 +1414,19 @@ function Get-SalesforceCodeAnalyzerRule {
     return @()
 }
 
-function Get-SalesforceCodeAnalyzerConfig {
+function Get-SalesforceCodeAnalyzerConfiguration {
     <#
     .SYNOPSIS
     Shows the current Code Analyzer configuration as YAML.
 
     .DESCRIPTION
-    Runs sf code-analyzer config and returns the configuration as one YAML string: the top-level settings and the engine and rule overrides for the selected rules, with any code-analyzer.yml in the current folder (or -ConfigFile) applied. The CLI has no --json flag, so the YAML is read from a file. Give -OutputFile to keep that file, for example to save the state as the new code-analyzer.yml (the CLI keeps the values and overwrites the comments); without it a temporary file is used and removed. A plugin or engine failure throws the CLI message with install guidance.
+    Runs sf code-analyzer config and returns the configuration as one YAML string: the top-level settings and the engine and rule overrides for the selected rules, with any code-analyzer.yml in the current folder (or -ConfigurationFile) applied. The CLI has no --json flag, so the YAML is read from a file. Give -OutputFile to keep that file, for example to save the state as the new code-analyzer.yml (the CLI keeps the values and overwrites the comments); without it a temporary file is used and removed. A plugin or engine failure throws the CLI message with install guidance.
 
     SALESFORCE CLI
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf code-analyzer config (plugin @salesforce/plugin-code-analyzer)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -Workspace = --workspace; -Target = --target; -RuleSelector = --rule-selector; -ConfigFile = --config-file; -OutputFile = --output-file; -IncludeUnmodifiedRules = --include-unmodified-rules; -NoSuppressions = --no-suppressions.
+        Parameter to flag: -Workspace = --workspace; -Target = --target; -RuleSelector = --rule-selector; -ConfigurationFile = --config-file; -OutputFile = --output-file; -IncludeUnmodifiedRules = --include-unmodified-rules; -NoSuppressions = --no-suppressions.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER Workspace
@@ -1438,7 +1438,7 @@ function Get-SalesforceCodeAnalyzerConfig {
     .PARAMETER RuleSelector
     Selection of rules, based on engine name, severity level, rule name, tag, or a combination of criteria. Each is passed to sf as its own --rule-selector. The CLI default is all. Passed to sf as --rule-selector.
 
-    .PARAMETER ConfigFile
+    .PARAMETER ConfigurationFile
     Path to an existing configuration file to start from. It must exist. Passed to sf as --config-file.
 
     .PARAMETER OutputFile
@@ -1451,11 +1451,11 @@ function Get-SalesforceCodeAnalyzerConfig {
     Leave suppressions out of the output configuration. Adds --no-suppressions.
 
     .EXAMPLE
-    Get-SalesforceCodeAnalyzerConfig
+    Get-SalesforceCodeAnalyzerConfiguration
     The YAML for all rules, with the code-analyzer.yml of the current folder applied.
 
     .EXAMPLE
-    Get-SalesforceCodeAnalyzerConfig -ConfigFile .\code-analyzer.yml -OutputFile .\code-analyzer.yml | Out-Null
+    Get-SalesforceCodeAnalyzerConfiguration -ConfigurationFile .\code-analyzer.yml -OutputFile .\code-analyzer.yml | Out-Null
     Rewrite the configuration file with its current state.
 
     .LINK
@@ -1475,7 +1475,7 @@ function Get-SalesforceCodeAnalyzerConfig {
         [Parameter(Mandatory = $false)][string[]] $Workspace,
         [Parameter(Mandatory = $false)][string[]] $Target,
         [Parameter(Mandatory = $false)][string[]] $RuleSelector,
-        [Parameter(Mandatory = $false)][string] $ConfigFile,
+        [Parameter(Mandatory = $false)][string] $ConfigurationFile,
         [Parameter(Mandatory = $false)][string] $OutputFile,
         [Parameter(Mandatory = $false)][switch] $IncludeUnmodifiedRules,
         [Parameter(Mandatory = $false)][switch] $NoSuppressions
@@ -1483,7 +1483,7 @@ function Get-SalesforceCodeAnalyzerConfig {
     foreach ($path in @($Workspace)) {
         if ($path -and -not (Test-Path -LiteralPath $path)) { throw "Workspace path '$path' does not exist." }
     }
-    if ($ConfigFile -and -not (Test-Path -LiteralPath $ConfigFile -PathType Leaf)) { throw "Config file '$ConfigFile' does not exist." }
+    if ($ConfigurationFile -and -not (Test-Path -LiteralPath $ConfigurationFile -PathType Leaf)) { throw "Config file '$ConfigurationFile' does not exist." }
     if ($OutputFile) {
         $parent = Split-Path -Path $OutputFile -Parent
         if ($parent -and -not (Test-Path -LiteralPath $parent -PathType Container)) { throw "Output folder '$parent' does not exist." }
@@ -1495,7 +1495,7 @@ function Get-SalesforceCodeAnalyzerConfig {
     foreach ($w in @($Workspace)) { if ($w) { $arguments += @('--workspace', $w) } }
     foreach ($t in @($Target)) { if ($t) { $arguments += @('--target', $t) } }
     foreach ($r in @($RuleSelector)) { if ($r) { $arguments += @('--rule-selector', $r) } }
-    if ($ConfigFile) { $arguments += @('--config-file', $ConfigFile) }
+    if ($ConfigurationFile) { $arguments += @('--config-file', $ConfigurationFile) }
     $arguments += @('--output-file', $report)
     if ($IncludeUnmodifiedRules) { $arguments += '--include-unmodified-rules' }
     if ($NoSuppressions) { $arguments += '--no-suppressions' }
@@ -1516,7 +1516,7 @@ function Get-SalesforceCodeAnalyzerConfig {
     return $yaml
 }
 
-function Get-SalesforceCodeAnalyzerAst {
+function Get-SalesforceCodeAnalyzerSyntaxTree {
     <#
     .SYNOPSIS
     Shows the syntax tree that PMD builds for a source file.
@@ -1544,11 +1544,11 @@ function Get-SalesforceCodeAnalyzerAst {
     File to write the tree to. The folder must exist. An existing file is overwritten. Passed to sf as --output-file.
 
     .EXAMPLE
-    Get-SalesforceCodeAnalyzerAst -File .\force-app\main\default\classes\MyClass.cls | Select-Object -First 5
+    Get-SalesforceCodeAnalyzerSyntaxTree -File .\force-app\main\default\classes\MyClass.cls | Select-Object -First 5
     The first nodes of an Apex class's tree.
 
     .EXAMPLE
-    ([xml](Get-SalesforceCodeAnalyzerAst -File .\page.page -Language visualforce -Format xml)).OuterXml
+    ([xml](Get-SalesforceCodeAnalyzerSyntaxTree -File .\page.page -Language visualforce -Format xml)).OuterXml
     The raw XML tree of a Visualforce page.
 
     .LINK

@@ -178,10 +178,10 @@ Commands psfdx runs, with the cmdlets that run them. "Flags passed" counts the c
 | `sf agent adl upload` | wrapped | `Send-SalesforceAgentDataLibraryFile` | 4 of 4 |  |  |
 | `sf agent create` | wrapped | `New-SalesforceAgent` | 5 of 5 |  |  |
 | `sf agent deactivate` | wrapped | `Disable-SalesforceAgent` | 2 of 2 |  |  |
-| `sf agent generate agent-spec` | wrapped | `New-SalesforceAgentSpec` | 16 of 16 |  |  |
+| `sf agent generate agent-spec` | wrapped | `New-SalesforceAgentSpecification` | 16 of 16 |  |  |
 | `sf agent generate authoring-bundle` | wrapped | `New-SalesforceAgentAuthoringBundle` | 7 of 7 |  |  |
 | `sf agent generate template` | wrapped | `New-SalesforceAgentTemplate` | 4 of 4 |  |  |
-| `sf agent generate test-spec` | wrapped | `New-SalesforceAgentTestSpec` | 4 of 4 |  |  |
+| `sf agent generate test-spec` | wrapped | `New-SalesforceAgentTestSpecification` | 4 of 4 |  |  |
 | `sf agent mcp asset list` | wrapped | `Get-SalesforceMcpAssets` | 2 of 2 |  |  |
 | `sf agent mcp asset replace` | wrapped | `Set-SalesforceMcpAssets` | 4 of 4 |  |  |
 | `sf agent mcp create` | wrapped | `New-SalesforceMcpServer` | 10 of 10 |  |  |
@@ -251,8 +251,8 @@ Commands psfdx runs, with the cmdlets that run them. "Flags passed" counts the c
 
 | Command | Status | psfdx cmdlets | Flags passed | Flags not passed | Values not reachable |
 | :--- | :--- | :--- | ---: | :--- | :--- |
-| `sf code-analyzer ast-dump` | wrapped | `Get-SalesforceCodeAnalyzerAst` | 4 of 4 |  |  |
-| `sf code-analyzer config` | wrapped | `Get-SalesforceCodeAnalyzerConfig` | 7 of 7 |  |  |
+| `sf code-analyzer ast-dump` | wrapped | `Get-SalesforceCodeAnalyzerSyntaxTree` | 4 of 4 |  |  |
+| `sf code-analyzer config` | wrapped | `Get-SalesforceCodeAnalyzerConfiguration` | 7 of 7 |  |  |
 | `sf code-analyzer rules` | wrapped | `Get-SalesforceCodeAnalyzerRule` | 6 of 6 |  |  |
 | `sf code-analyzer run` | wrapped | `Invoke-SalesforceCodeAnalyzer` | 11 of 11 |  |  |
 
@@ -269,7 +269,7 @@ Commands psfdx runs, with the cmdlets that run them. "Flags passed" counts the c
 | Command | Status | psfdx cmdlets | Flags passed | Flags not passed | Values not reachable |
 | :--- | :--- | :--- | ---: | :--- | :--- |
 | `sf config get` | wrapped | `Get-SalesforceTargetDevHub`, `Get-SalesforceTargetOrg` | 0 of 0 |  |  |
-| `sf config list` | wrapped | `Get-SalesforceConfig` | 0 of 0 |  |  |
+| `sf config list` | wrapped | `Get-SalesforceConfiguration` | 0 of 0 |  |  |
 | `sf config set` | wrapped | `Set-SalesforceTargetDevHub`, `Set-SalesforceTargetOrg` | 1 of 1 |  |  |
 | `sf config unset` | wrapped | `Remove-SalesforceTargetDevHub`, `Remove-SalesforceTargetOrg` | 1 of 1 |  |  |
 
@@ -387,7 +387,7 @@ Commands psfdx runs, with the cmdlets that run them. "Flags passed" counts the c
 | `sf org list metadata-types` | wrapped | `Describe-SalesforceMetadataTypes` | 2 of 2 |  |  |
 | `sf org list shape` | wrapped | `Get-SalesforceOrgShapes` | 0 of 0 |  |  |
 | `sf org list snapshot` | wrapped | `Get-SalesforceOrgSnapshots` | 1 of 1 |  |  |
-| `sf org list sobject record-counts` | wrapped | `Get-SalesforceSObjectRecordCount` | 2 of 2 |  |  |
+| `sf org list sobject record-counts` | wrapped | `Get-SalesforceObjectRecordCount` | 2 of 2 |  |  |
 | `sf org list users` | wrapped | `Get-SalesforceAuthenticatedUser` | 1 of 1 |  |  |
 | `sf org login access-token` | wrapped | `Connect-SalesforceAccessToken` | 5 of 5 |  |  |
 | `sf org login jwt` | wrapped | `Connect-SalesforceJwt` | 7 of 7 |  |  |
@@ -460,7 +460,7 @@ Commands psfdx runs, with the cmdlets that run them. "Flags passed" counts the c
 | Command | Status | psfdx cmdlets | Flags passed | Flags not passed | Values not reachable |
 | :--- | :--- | :--- | ---: | :--- | :--- |
 | `sf project convert mdapi` | wrapped | `ConvertTo-SalesforceSourceFormat` | 5 of 5 |  |  |
-| `sf project convert source` | wrapped | `ConvertTo-SalesforceMdapiFormat` | 6 of 6 |  |  |
+| `sf project convert source` | wrapped | `ConvertTo-SalesforceMetadataApiFormat` | 6 of 6 |  |  |
 | `sf project convert source-behavior` | wrapped | `Enable-SalesforceSourceBehavior` | 4 of 4 |  |  |
 | `sf project delete source` | wrapped | `Remove-SalesforceSource` | 11 of 11 |  |  |
 | `sf project delete tracking` | wrapped | `Remove-SalesforceSourceTracking` | 2 of 2 |  |  |

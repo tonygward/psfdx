@@ -227,7 +227,7 @@ $commandGroups = @{
         'Tools and org information' = 'Salesforce(Cli|Doctor|File|DateTime|Limits|DataStorage|OrgDetails)$'
     }
     'psfdx-data' = [ordered]@{
-        'Records and queries' = 'Salesforce(Records?|RecordType|SObjectRecordCount|File)$'
+        'Records and queries' = 'Salesforce(Records?|RecordType|ObjectRecordCount|File)$'
         'Tree data' = 'SalesforceTreeData$'
         'Bulk API 2.0' = 'SalesforceBulk'
     }
@@ -264,7 +264,7 @@ $commandGroups = @{
         'Retrieval' = '^Retrieve-|SalesforceRetrievePreview$'
         'Objects, fields and metadata discovery' = '^(Describe|Build)-|Salesforce(MetadataTypeCache|MetadataComponents)$'
         'Metadata generation' = '^New-Salesforce'
-        'Source and tracking' = 'Salesforce(MdapiFormat|Source.*|IgnoredFiles)$'
+        'Source and tracking' = 'Salesforce(MetadataApiFormat|Source.*|IgnoredFiles)$'
     }
     'psfdx-packages' = [ordered]@{
         'First-generation packages' = 'SalesforceFirstGen|^Convert-SalesforcePackage$'

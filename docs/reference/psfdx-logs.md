@@ -357,16 +357,16 @@ Fetches one debug log, or the newest few, from an org.
 #### Syntax
 
 ```powershell
-Get-SalesforceDebugLogs [[-OutputDir] <String>] [[-LogId] <String>] [[-Last] <Int32>] [-Raw] [[-TargetOrg] <String>] [<CommonParameters>]
+Get-SalesforceDebugLogs [[-OutputDirectory] <String>] [[-LogId] <String>] [[-Last] <Int32>] [-Raw] [[-TargetOrg] <String>] [<CommonParameters>]
 ```
 
 #### Description
 
-Runs sf apex get log with --log-id or --number. Give exactly one of -LogId and -Last. With -OutputDir the CLI saves the logs as files; with -Raw the text is returned as it is.
+Runs sf apex get log with --log-id or --number. Give exactly one of -LogId and -Last. With -OutputDirectory the CLI saves the logs as files; with -Raw the text is returned as it is.
 
 #### Parameters
 
-- `-OutputDir` (String): Directory for saving the log files. Passed to sf as --output-dir.
+- `-OutputDirectory` (String): Directory for saving the log files. Passed to sf as --output-dir.
 - `-LogId` (String): ID of the specific log to display. Passed to sf as --log-id.
 - `-Last` (Int32): Fetch this many of the newest logs. Passed as --number. Use instead of -LogId.
 - `-Raw` (switch): Return the log text as the CLI prints it.

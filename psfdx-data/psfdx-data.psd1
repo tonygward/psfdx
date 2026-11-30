@@ -18,7 +18,7 @@
         'Import-SalesforceTreeData',
         'New-SalesforceFile',
         'Get-SalesforceRecordType',
-        'Get-SalesforceSObjectRecordCount',
+        'Get-SalesforceObjectRecordCount',
         'Export-SalesforceBulkData',
         'Import-SalesforceBulkData',
         'Update-SalesforceBulkData',

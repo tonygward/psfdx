@@ -10,7 +10,7 @@ Generated from the commands' own help by `site/Update-ModuleReference.ps1`: do n
 
 **Other commands**: [Compare-SalesforceFields](#compare-salesforcefields), [Compare-SalesforceMetadata](#compare-salesforcemetadata), [Compare-SalesforcePermissions](#compare-salesforcepermissions), [Get-SalesforceFieldInventory](#get-salesforcefieldinventory), [Get-SalesforceFlows](#get-salesforceflows)
 
-**Source and tracking**: [ConvertTo-SalesforceMdapiFormat](#convertto-salesforcemdapiformat), [ConvertTo-SalesforceSourceFormat](#convertto-salesforcesourceformat), [Enable-SalesforceSourceBehavior](#enable-salesforcesourcebehavior), [Get-SalesforceIgnoredFiles](#get-salesforceignoredfiles), [Remove-SalesforceSource](#remove-salesforcesource), [Remove-SalesforceSourceTracking](#remove-salesforcesourcetracking), [Reset-SalesforceSourceTracking](#reset-salesforcesourcetracking)
+**Source and tracking**: [ConvertTo-SalesforceMetadataApiFormat](#convertto-salesforcemetadataapiformat), [ConvertTo-SalesforceSourceFormat](#convertto-salesforcesourceformat), [Enable-SalesforceSourceBehavior](#enable-salesforcesourcebehavior), [Get-SalesforceIgnoredFiles](#get-salesforceignoredfiles), [Remove-SalesforceSource](#remove-salesforcesource), [Remove-SalesforceSourceTracking](#remove-salesforcesourcetracking), [Reset-SalesforceSourceTracking](#reset-salesforcesourcetracking)
 
 **Deployments**: [Deploy-SalesforceComponent](#deploy-salesforcecomponent), [Deploy-SalesforceMetadata](#deploy-salesforcemetadata), [Get-SalesforceDeployPreview](#get-salesforcedeploypreview), [Get-SalesforceDeployStatus](#get-salesforcedeploystatus), [Get-SalesforceDeploySummary](#get-salesforcedeploysummary), [Resume-SalesforceDeploy](#resume-salesforcedeploy), [Start-SalesforceQuickDeploy](#start-salesforcequickdeploy), [Stop-SalesforceDeploy](#stop-salesforcedeploy), [Test-SalesforceDeploy](#test-salesforcedeploy)
 
@@ -586,7 +586,7 @@ The active flows, their active version and its API version.
 
 ## Source and tracking
 
-### ConvertTo-SalesforceMdapiFormat
+### ConvertTo-SalesforceMetadataApiFormat
 
 #### Synopsis
 
@@ -595,18 +595,18 @@ Converts Salesforce DX source files into Metadata API (mdapi) format.
 #### Syntax
 
 ```powershell
-ConvertTo-SalesforceMdapiFormat [[-RootDir] <String>] [[-SourceDir] <String[]>] [[-OutputDir] <String>] [[-Manifest] <String>] [[-Metadata] <String[]>] [[-PackageName] <String>] [<CommonParameters>]
+ConvertTo-SalesforceMetadataApiFormat [[-RootDirectory] <String>] [[-SourceDirectory] <String[]>] [[-OutputDirectory] <String>] [[-Manifest] <String>] [[-Metadata] <String[]>] [[-PackageName] <String>] [<CommonParameters>]
 ```
 
 #### Description
 
-Runs sf project convert source. The source in the project (or in -RootDir or -SourceDir) is converted into the format that Metadata API deploys, and written to -OutputDir. Works on local files only; it does not touch an org.
+Runs sf project convert source. The source in the project (or in -RootDirectory or -SourceDirectory) is converted into the format that Metadata API deploys, and written to -OutputDirectory. Works on local files only; it does not touch an org.
 
 #### Parameters
 
-- `-RootDir` (String): Folder that holds the source files. Passed as --root-dir. The CLI uses the project package folders when omitted.
-- `-SourceDir` (String[]): Source folders or files to convert. Each path must exist. Passed as one --source-dir per value.
-- `-OutputDir` (String): Folder that receives the converted files. Passed as --output-dir.
+- `-RootDirectory` (String): Folder that holds the source files. Passed as --root-dir. The CLI uses the project package folders when omitted.
+- `-SourceDirectory` (String[]): Source folders or files to convert. Each path must exist. Passed as one --source-dir per value.
+- `-OutputDirectory` (String): Folder that receives the converted files. Passed as --output-dir.
 - `-Manifest` (String): Path of a package.xml that selects what to convert. The file must exist. Passed as --manifest.
 - `-Metadata` (String[]): Metadata components to convert, such as ApexClass:MyClass. Passed as one --metadata per value.
 - `-PackageName` (String): Name of the package the converted files belong to. Passed as --package-name.
@@ -618,17 +618,17 @@ Runs sf project convert source. The source in the project (or in -RootDir or -So
 #### Examples
 
 ```powershell
-PS> ConvertTo-SalesforceMdapiFormat -SourceDir force-app -OutputDir .\mdapi
+PS> ConvertTo-SalesforceMetadataApiFormat -SourceDirectory force-app -OutputDirectory .\mdapi
 ```
 
 Convert force-app to Metadata API format.
 
 #### Remarks
 
-- To see the examples, type: "Get-Help ConvertTo-SalesforceMdapiFormat -Examples"
-- For more information, type: "Get-Help ConvertTo-SalesforceMdapiFormat -Detailed"
-- For technical information, type: "Get-Help ConvertTo-SalesforceMdapiFormat -Full"
-- For online help, type: "Get-Help ConvertTo-SalesforceMdapiFormat -Online"
+- To see the examples, type: "Get-Help ConvertTo-SalesforceMetadataApiFormat -Examples"
+- For more information, type: "Get-Help ConvertTo-SalesforceMetadataApiFormat -Detailed"
+- For technical information, type: "Get-Help ConvertTo-SalesforceMetadataApiFormat -Full"
+- For online help, type: "Get-Help ConvertTo-SalesforceMetadataApiFormat -Online"
 
 #### Related Links
 
@@ -646,20 +646,20 @@ Converts Metadata API (mdapi) files into the source format of a Salesforce DX pr
 #### Syntax
 
 ```powershell
-ConvertTo-SalesforceSourceFormat [-RootDir] <String> [[-OutputDir] <String>] [[-Manifest] <String>] [[-Metadata] <String[]>] [[-MetadataDir] <String[]>] [<CommonParameters>]
+ConvertTo-SalesforceSourceFormat [-RootDirectory] <String> [[-OutputDirectory] <String>] [[-Manifest] <String>] [[-Metadata] <String[]>] [[-MetadataDirectory] <String[]>] [<CommonParameters>]
 ```
 
 #### Description
 
-Runs sf project convert mdapi. The files in -RootDir, which you retrieved as a package, are converted into source format and written to -OutputDir, or to the default package folder of the project. Use -Manifest, -Metadata or -MetadataDir to convert only part of them. Works on local files only; it does not touch an org.
+Runs sf project convert mdapi. The files in -RootDirectory, which you retrieved as a package, are converted into source format and written to -OutputDirectory, or to the default package folder of the project. Use -Manifest, -Metadata or -MetadataDirectory to convert only part of them. Works on local files only; it does not touch an org.
 
 #### Parameters
 
-- `-RootDir` (String, required): Folder that holds the Metadata API files. It must exist. Passed as --root-dir. Required.
-- `-OutputDir` (String): Folder that receives the source format files. Passed as --output-dir. The CLI uses the default package folder when omitted.
+- `-RootDirectory` (String, required): Folder that holds the Metadata API files. It must exist. Passed as --root-dir. Required.
+- `-OutputDirectory` (String): Folder that receives the source format files. Passed as --output-dir. The CLI uses the default package folder when omitted.
 - `-Manifest` (String): Path of a package.xml that selects what to convert. The file must exist. Passed as --manifest.
 - `-Metadata` (String[]): Metadata components to convert, such as ApexClass:MyClass. Passed as one --metadata per value.
-- `-MetadataDir` (String[]): Folders inside -RootDir to convert. Passed as one --metadata-dir per value.
+- `-MetadataDirectory` (String[]): Folders inside -RootDirectory to convert. Passed as one --metadata-dir per value.
 
 #### Salesforce CLI
 
@@ -668,7 +668,7 @@ Runs sf project convert mdapi. The files in -RootDir, which you retrieved as a p
 #### Examples
 
 ```powershell
-PS> ConvertTo-SalesforceSourceFormat -RootDir .\retrieved -OutputDir force-app
+PS> ConvertTo-SalesforceSourceFormat -RootDirectory .\retrieved -OutputDirectory force-app
 ```
 
 Convert a retrieved package into source format.
@@ -696,7 +696,7 @@ Turns on a beta source behavior, such as decomposed permission sets, and updates
 #### Syntax
 
 ```powershell
-Enable-SalesforceSourceBehavior [-Behavior] <String> [-DryRun] [-PreserveTempDir] [[-TargetOrg] <String>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Enable-SalesforceSourceBehavior [-Behavior] <String> [-DryRun] [-PreserveTempDirectory] [[-TargetOrg] <String>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 #### Description
@@ -707,7 +707,7 @@ Runs sf project convert source-behavior, a beta command, so its name, flags and 
 
 - `-Behavior` (String, required): The behavior to turn on. Valid values: decomposeCustomLabelsBeta2, decomposeCustomLabelsBeta, decomposePermissionSetBeta, decomposePermissionSetBeta2, decomposeSharingRulesBeta, decomposeWorkflowBeta, decomposeExternalServiceRegistrationBeta. Passed as --behavior. Required.
 - `-DryRun` (switch): Show what would change without changing it. Adds --dry-run.
-- `-PreserveTempDir` (switch): Keep the temporary folder the CLI uses during the conversion. Adds --preserve-temp-dir.
+- `-PreserveTempDirectory` (switch): Keep the temporary folder the CLI uses during the conversion. Adds --preserve-temp-dir.
 - `-TargetOrg` (String): Username or alias of the target org. Passed to sf as --target-org.
 - `-WhatIf` (switch): 
 - `-Confirm` (switch): 
@@ -747,16 +747,16 @@ Lists the files in the project package folders that .forceignore leaves out.
 #### Syntax
 
 ```powershell
-Get-SalesforceIgnoredFiles [[-SourceDir] <String>] [<CommonParameters>]
+Get-SalesforceIgnoredFiles [[-SourceDirectory] <String>] [<CommonParameters>]
 ```
 
 #### Description
 
-Runs sf project list ignored and returns one path per ignored file. Read-only. Use -SourceDir to check one folder instead of every package directory.
+Runs sf project list ignored and returns one path per ignored file. Read-only. Use -SourceDirectory to check one folder instead of every package directory.
 
 #### Parameters
 
-- `-SourceDir` (String): Folder or file to check. It must exist. Passed as --source-dir. The CLI checks every package directory when omitted.
+- `-SourceDirectory` (String): Folder or file to check. It must exist. Passed as --source-dir. The CLI checks every package directory when omitted.
 
 #### Salesforce CLI
 
@@ -765,7 +765,7 @@ Runs sf project list ignored and returns one path per ignored file. Read-only. U
 #### Examples
 
 ```powershell
-PS> Get-SalesforceIgnoredFiles -SourceDir force-app/main/default/classes
+PS> Get-SalesforceIgnoredFiles -SourceDirectory force-app/main/default/classes
 ```
 
 Which class files does .forceignore skip.
@@ -793,16 +793,16 @@ Deletes components from the org and from the local project.
 #### Syntax
 
 ```powershell
-Remove-SalesforceSource [[-SourceDir] <String[]>] [[-Metadata] <String[]>] [-CheckOnly] [-ForceOverwrite] [-TrackSource] [[-TestLevel] <String>] [[-Tests] <String[]>] [[-Wait] <Int32>] [-DetailedResults] [-NoPrompt] [[-TargetOrg] <String>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Remove-SalesforceSource [[-SourceDirectory] <String[]>] [[-Metadata] <String[]>] [-CheckOnly] [-ForceOverwrite] [-TrackSource] [[-TestLevel] <String>] [[-Tests] <String[]>] [[-Wait] <Int32>] [-DetailedResults] [-NoPrompt] [[-TargetOrg] <String>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 #### Description
 
-Runs sf project delete source. The named source files or metadata components are deleted from a org that does not use source tracking, and their files are deleted from the project. Asks for confirmation and supports -WhatIf; -NoPrompt skips the question. -CheckOnly validates the delete without making it, so it needs no confirmation. Give -SourceDir or -Metadata. psfdx confirms first, so it always passes --no-prompt and the CLI does not ask a second time.
+Runs sf project delete source. The named source files or metadata components are deleted from a org that does not use source tracking, and their files are deleted from the project. Asks for confirmation and supports -WhatIf; -NoPrompt skips the question. -CheckOnly validates the delete without making it, so it needs no confirmation. Give -SourceDirectory or -Metadata. psfdx confirms first, so it always passes --no-prompt and the CLI does not ask a second time.
 
 #### Parameters
 
-- `-SourceDir` (String[]): Source folders or files to delete. Each path must exist. Passed as one --source-dir per value.
+- `-SourceDirectory` (String[]): Source folders or files to delete. Each path must exist. Passed as one --source-dir per value.
 - `-Metadata` (String[]): Metadata components to delete, such as ApexClass:MyClass. Passed as one --metadata per value.
 - `-CheckOnly` (switch): Validate the delete, run any tests, and change nothing. Adds --check-only.
 - `-ForceOverwrite` (switch): Delete even if it overwrites changes in a source-tracked org. Adds --force-overwrite.
@@ -952,7 +952,7 @@ Deploys one metadata component, or a source path, to an org.
 #### Syntax
 
 ```powershell
-Deploy-SalesforceComponent [[-Type] <String>] [[-Name] <String>] [[-SourceDir] <String>] [-IgnoreConflicts] [-IgnoreWarnings] [-IgnoreErrors] [[-Wait] <Int32>] [[-TestLevel] <String>] [[-Tests] <String[]>] [-Async] [[-CoverageFormatters] <String[]>] [-Junit] [[-ResultsDir] <String>] [-DryRun] [-ConciseResults] [-DetailedResults] [[-TargetOrg] <String>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Deploy-SalesforceComponent [[-Type] <String>] [[-Name] <String>] [[-SourceDirectory] <String>] [-IgnoreConflicts] [-IgnoreWarnings] [-IgnoreErrors] [[-Wait] <Int32>] [[-TestLevel] <String>] [[-Tests] <String[]>] [-Async] [[-CoverageFormatters] <String[]>] [-Junit] [[-ResultsDirectory] <String>] [-DryRun] [-ConciseResults] [-DetailedResults] [[-TargetOrg] <String>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 #### Description
@@ -961,19 +961,19 @@ Runs sf project deploy start with --metadata Type:Name or --source-dir, with opt
 
 #### Parameters
 
-- `-Type` (String): Metadata type, for example ApexClass or RecordType. Completes from the org's metadata types and the types the CLI lists; a type in neither gives a warning but is still passed. Needed unless -SourceDir is given. Passed to sf as --metadata.
+- `-Type` (String): Metadata type, for example ApexClass or RecordType. Completes from the org's metadata types and the types the CLI lists; a type in neither gives a warning but is still passed. Needed unless -SourceDirectory is given. Passed to sf as --metadata.
 - `-Name` (String): Name of the component. Needs -Type. Passed as --metadata Type:Name.
-- `-SourceDir` (String): Path to the local source files to deploy. Passed to sf as --source-dir.
+- `-SourceDirectory` (String): Path to the local source files to deploy. Passed to sf as --source-dir.
 - `-IgnoreConflicts` (switch): Ignore conflicts and deploy local files, even if they overwrite changes in the org. Adds --ignore-conflicts.
 - `-IgnoreWarnings` (switch): Ignore warnings and allow a deployment to complete successfully. Adds --ignore-warnings.
 - `-IgnoreErrors` (switch): Ignore any errors and don't roll back deployment. Adds --ignore-errors.
 - `-Wait` (Int32): Number of minutes to wait for command to complete and display results. Passed to sf as --wait.
-- `-TestLevel` (String): How tests run. psfdx level names are translated to the CLI's (see the value mapping). Passed to sf as --test-level. Default: NoTests. Valid values: NoTests, SpecificTests, ReferencedTests, TestsInFolder, TestsInOrg, TestsInOrgAndPackages, RelevantTests. Value mapping to the CLI: NoTests = NoTestRun, SpecificTests = RunSpecifiedTests, ReferencedTests = RunSpecifiedTests, TestsInFolder = RunSpecifiedTests, TestsInOrg = RunLocalTests, TestsInOrgAndPackages = RunAllTestsInOrg, RelevantTests = RunRelevantTests. Production orgs reject NoTests (NoTestRun), so pass TestsInOrg, SpecificTests or another level when deploying to production. SpecificTests needs -Tests; ReferencedTests and TestsInFolder find the tests from -SourceDir.
+- `-TestLevel` (String): How tests run. psfdx level names are translated to the CLI's (see the value mapping). Passed to sf as --test-level. Default: NoTests. Valid values: NoTests, SpecificTests, ReferencedTests, TestsInFolder, TestsInOrg, TestsInOrgAndPackages, RelevantTests. Value mapping to the CLI: NoTests = NoTestRun, SpecificTests = RunSpecifiedTests, ReferencedTests = RunSpecifiedTests, TestsInFolder = RunSpecifiedTests, TestsInOrg = RunLocalTests, TestsInOrgAndPackages = RunAllTestsInOrg, RelevantTests = RunRelevantTests. Production orgs reject NoTests (NoTestRun), so pass TestsInOrg, SpecificTests or another level when deploying to production. SpecificTests needs -Tests; ReferencedTests and TestsInFolder find the tests from -SourceDirectory.
 - `-Tests` (String[]): Test classes to run for -TestLevel SpecificTests. Passed as one --tests per name.
 - `-Async` (switch): Start the deployment and return without waiting for it (use Get-SalesforceDeployStatus or Resume-SalesforceDeploy later). Adds --async.
 - `-CoverageFormatters` (String[]): Format of the code coverage results written to the results folder. Valid values: clover, cobertura, html-spa, html, json, json-summary, lcovonly, none, teamcity, text, text-summary. Passed as one --coverage-formatters per value.
 - `-Junit` (switch): Also write JUnit test results. Adds --junit.
-- `-ResultsDir` (String): Folder that receives the test and coverage results. Passed as --results-dir.
+- `-ResultsDirectory` (String): Folder that receives the test and coverage results. Passed as --results-dir.
 - `-DryRun` (switch): Validate only. Passed as --dry-run; nothing is deployed.
 - `-ConciseResults` (switch): Show concise output of the deploy result. Adds --concise.
 - `-DetailedResults` (switch): Show verbose output of the deploy result. Adds --verbose.
@@ -1016,17 +1016,17 @@ Deploys metadata described by a manifest or a metadata folder.
 #### Syntax
 
 ```powershell
-Deploy-SalesforceMetadata [[-Manifest] <String>] [[-InputDir] <String>] [-ManifestPackage] [[-TargetOrg] <String>] [-IgnoreConflicts] [-IgnoreWarnings] [-IgnoreErrors] [[-PreDestructiveChanges] <String>] [[-PostDestructiveChanges] <String>] [-PurgeOnDelete] [-Async] [[-CoverageFormatters] <String[]>] [-Junit] [[-ResultsDir] <String>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Deploy-SalesforceMetadata [[-Manifest] <String>] [[-InputDirectory] <String>] [-ManifestPackage] [[-TargetOrg] <String>] [-IgnoreConflicts] [-IgnoreWarnings] [-IgnoreErrors] [[-PreDestructiveChanges] <String>] [[-PostDestructiveChanges] <String>] [-PurgeOnDelete] [-Async] [[-CoverageFormatters] <String[]>] [-Junit] [[-ResultsDirectory] <String>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 #### Description
 
-Runs sf project deploy start with --manifest, --metadata-dir or --single-package. Give exactly one of -Manifest, -InputDir and -ManifestPackage. Supports -WhatIf and -Confirm (no prompt by default).
+Runs sf project deploy start with --manifest, --metadata-dir or --single-package. Give exactly one of -Manifest, -InputDirectory and -ManifestPackage. Supports -WhatIf and -Confirm (no prompt by default).
 
 #### Parameters
 
 - `-Manifest` (String): Path of package.xml. Passed as --manifest.
-- `-InputDir` (String): Folder of metadata in metadata (mdapi) format. Passed as --metadata-dir.
+- `-InputDirectory` (String): Folder of metadata in metadata (mdapi) format. Passed as --metadata-dir.
 - `-ManifestPackage` (switch): Treat the metadata directory as a single package. Passed as --single-package.
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 - `-IgnoreConflicts` (switch): Ignore conflicts and deploy local files, even if they overwrite changes in the org. Adds --ignore-conflicts.
@@ -1038,7 +1038,7 @@ Runs sf project deploy start with --manifest, --metadata-dir or --single-package
 - `-Async` (switch): Start the deployment and return without waiting for it (use Get-SalesforceDeployStatus or Resume-SalesforceDeploy later). Adds --async.
 - `-CoverageFormatters` (String[]): Format of the code coverage results written to the results folder. Valid values: clover, cobertura, html-spa, html, json, json-summary, lcovonly, none, teamcity, text, text-summary. Passed as one --coverage-formatters per value.
 - `-Junit` (switch): Also write JUnit test results. Adds --junit.
-- `-ResultsDir` (String): Folder that receives the test and coverage results. Passed as --results-dir.
+- `-ResultsDirectory` (String): Folder that receives the test and coverage results. Passed as --results-dir.
 - `-WhatIf` (switch): 
 - `-Confirm` (switch): 
 
@@ -1077,16 +1077,16 @@ Shows what a deploy would send, and what conflicts with the org, without deployi
 #### Syntax
 
 ```powershell
-Get-SalesforceDeployPreview [[-SourceDir] <String[]>] [[-Manifest] <String>] [[-Metadata] <String[]>] [-IgnoreConflicts] [-ConciseResults] [[-TargetOrg] <String>] [<CommonParameters>]
+Get-SalesforceDeployPreview [[-SourceDirectory] <String[]>] [[-Manifest] <String>] [[-Metadata] <String[]>] [-IgnoreConflicts] [-ConciseResults] [[-TargetOrg] <String>] [<CommonParameters>]
 ```
 
 #### Description
 
-Read-only: nothing is deployed, retrieved or deleted. Returns one object with ToDeploy, ToRetrieve, ToDelete, Conflicts and Ignored, plus HasChanges, HasConflicts and Summary. With no changes the lists are empty and Summary is 'No changes'. Source tracking is required: scratch orgs and tracked sandboxes work; other orgs return the CLI error with guidance. Narrow the preview with -SourceDir, -Manifest (one package.xml; the CLI accepts only one) or -Metadata (any combination the CLI accepts).
+Read-only: nothing is deployed, retrieved or deleted. Returns one object with ToDeploy, ToRetrieve, ToDelete, Conflicts and Ignored, plus HasChanges, HasConflicts and Summary. With no changes the lists are empty and Summary is 'No changes'. Source tracking is required: scratch orgs and tracked sandboxes work; other orgs return the CLI error with guidance. Narrow the preview with -SourceDirectory, -Manifest (one package.xml; the CLI accepts only one) or -Metadata (any combination the CLI accepts).
 
 #### Parameters
 
-- `-SourceDir` (String[]): Path to the local source files to preview. Passed to sf as --source-dir.
+- `-SourceDirectory` (String[]): Path to the local source files to preview. Passed to sf as --source-dir.
 - `-Manifest` (String): Full file path for manifest (package.xml) of components to preview. Passed to sf as --manifest.
 - `-Metadata` (String[]): Metadata component names to preview. Passed to sf as --metadata.
 - `-IgnoreConflicts` (switch): Don't display conflicts in preview of the deployment. Adds --ignore-conflicts.
@@ -1126,7 +1126,7 @@ Reports the status of a deployment.
 #### Syntax
 
 ```powershell
-Get-SalesforceDeployStatus [[-JobId] <String>] [-UseMostRecent] [[-Wait] <Int32>] [[-TargetOrg] <String>] [[-CoverageFormatters] <String[]>] [-Junit] [[-ResultsDir] <String>] [<CommonParameters>]
+Get-SalesforceDeployStatus [[-JobId] <String>] [-UseMostRecent] [[-Wait] <Int32>] [[-TargetOrg] <String>] [[-CoverageFormatters] <String[]>] [-Junit] [[-ResultsDirectory] <String>] [<CommonParameters>]
 ```
 
 #### Description
@@ -1141,7 +1141,7 @@ Runs sf project deploy report for a job ID, or for the most recent deployment wi
 - `-TargetOrg` (String): Username or alias of the target org. Passed to sf as --target-org.
 - `-CoverageFormatters` (String[]): Format of the code coverage results written to the results folder. Valid values: clover, cobertura, html-spa, html, json, json-summary, lcovonly, none, teamcity, text, text-summary. Passed as one --coverage-formatters per value.
 - `-Junit` (switch): Also write JUnit test results. Adds --junit.
-- `-ResultsDir` (String): Folder that receives the test and coverage results. Passed as --results-dir.
+- `-ResultsDirectory` (String): Folder that receives the test and coverage results. Passed as --results-dir.
 
 #### Salesforce CLI
 
@@ -1229,7 +1229,7 @@ Resumes watching a deployment that is still running.
 #### Syntax
 
 ```powershell
-Resume-SalesforceDeploy [[-JobId] <String>] [-UseMostRecent] [[-Wait] <Int32>] [-ConciseResults] [-DetailedResults] [[-CoverageFormatters] <String[]>] [-Junit] [[-ResultsDir] <String>] [<CommonParameters>]
+Resume-SalesforceDeploy [[-JobId] <String>] [-UseMostRecent] [[-Wait] <Int32>] [-ConciseResults] [-DetailedResults] [[-CoverageFormatters] <String[]>] [-Junit] [[-ResultsDirectory] <String>] [<CommonParameters>]
 ```
 
 #### Description
@@ -1245,7 +1245,7 @@ Runs sf project deploy resume for a job ID, or the most recent one with -UseMost
 - `-DetailedResults` (switch): Show verbose output of the deploy operation result. Adds --verbose.
 - `-CoverageFormatters` (String[]): Format of the code coverage results written to the results folder. Valid values: clover, cobertura, html-spa, html, json, json-summary, lcovonly, none, teamcity, text, text-summary. Passed as one --coverage-formatters per value.
 - `-Junit` (switch): Also write JUnit test results. Adds --junit.
-- `-ResultsDir` (String): Folder that receives the test and coverage results. Passed as --results-dir.
+- `-ResultsDirectory` (String): Folder that receives the test and coverage results. Passed as --results-dir.
 
 #### Salesforce CLI
 
@@ -1388,7 +1388,7 @@ Validates a deployment, running tests, without deploying it.
 #### Syntax
 
 ```powershell
-Test-SalesforceDeploy [[-Manifest] <String>] [[-SourceDir] <String>] [[-InputDir] <String>] [[-Metadata] <String[]>] [[-PreDestructiveChanges] <String>] [[-PostDestructiveChanges] <String>] [-PurgeOnDelete] [[-CoverageFormatters] <String[]>] [-Junit] [[-ResultsDir] <String>] [-ManifestPackage] [[-TestLevel] <String>] [[-Tests] <String[]>] [-IgnoreWarnings] [[-Wait] <Int32>] [-Async] [-ConciseResults] [-DetailedResults] [[-TargetOrg] <String>] [<CommonParameters>]
+Test-SalesforceDeploy [[-Manifest] <String>] [[-SourceDirectory] <String>] [[-InputDirectory] <String>] [[-Metadata] <String[]>] [[-PreDestructiveChanges] <String>] [[-PostDestructiveChanges] <String>] [-PurgeOnDelete] [[-CoverageFormatters] <String[]>] [-Junit] [[-ResultsDirectory] <String>] [-ManifestPackage] [[-TestLevel] <String>] [[-Tests] <String[]>] [-IgnoreWarnings] [[-Wait] <Int32>] [-Async] [-ConciseResults] [-DetailedResults] [[-TargetOrg] <String>] [<CommonParameters>]
 ```
 
 #### Description
@@ -1398,15 +1398,15 @@ Runs sf project deploy validate. Nothing is deployed; a passing validation can b
 #### Parameters
 
 - `-Manifest` (String): Full file path for manifest (package.xml) of components to validate for deployment. Passed to sf as --manifest.
-- `-SourceDir` (String): Path to the local source files to validate for deployment. Passed to sf as --source-dir.
-- `-InputDir` (String): Root of directory or zip file of metadata formatted files to deploy. Passed to sf as --metadata-dir.
-- `-Metadata` (String[]): Metadata components to validate, such as ApexClass:MyClass. Use instead of -Manifest, -SourceDir and -InputDir. Passed as one --metadata per value.
+- `-SourceDirectory` (String): Path to the local source files to validate for deployment. Passed to sf as --source-dir.
+- `-InputDirectory` (String): Root of directory or zip file of metadata formatted files to deploy. Passed to sf as --metadata-dir.
+- `-Metadata` (String[]): Metadata components to validate, such as ApexClass:MyClass. Use instead of -Manifest, -SourceDirectory and -InputDirectory. Passed as one --metadata per value.
 - `-PreDestructiveChanges` (String): Path of a destructiveChangesPre.xml file; the components it lists are deleted before the deploy. The file must exist. Passed as --pre-destructive-changes.
 - `-PostDestructiveChanges` (String): Path of a destructiveChangesPost.xml file; the components it lists are deleted after the deploy. The file must exist. Passed as --post-destructive-changes.
 - `-PurgeOnDelete` (switch): Delete the destructive-changes components permanently instead of keeping them in the Recycle Bin. Needs -PreDestructiveChanges or -PostDestructiveChanges. Adds --purge-on-delete.
 - `-CoverageFormatters` (String[]): Format of the code coverage results written to the results folder. Valid values: clover, cobertura, html-spa, html, json, json-summary, lcovonly, none, teamcity, text, text-summary. Passed as one --coverage-formatters per value.
 - `-Junit` (switch): Also write JUnit test results. Adds --junit.
-- `-ResultsDir` (String): Folder that receives the test and coverage results. Passed as --results-dir.
+- `-ResultsDirectory` (String): Folder that receives the test and coverage results. Passed as --results-dir.
 - `-ManifestPackage` (switch): Indicates that the metadata zip file points to a directory structure for a single package. Adds --single-package.
 - `-TestLevel` (String): Deployment Apex testing level. Passed to sf as --test-level. Default: TestsInOrg. Valid values: SpecificTests, ReferencedTests, TestsInFolder, TestsInOrg, TestsInOrgAndPackages, RelevantTests. NoTests is not offered, because a validation is a check that tests pass. Value mapping to the CLI: SpecificTests = RunSpecifiedTests, ReferencedTests = RunSpecifiedTests, TestsInFolder = RunSpecifiedTests, TestsInOrg = RunLocalTests, TestsInOrgAndPackages = RunAllTestsInOrg, RelevantTests = RunRelevantTests.
 - `-Tests` (String[]): Apex tests to run when --test-level is RunSpecifiedTests.
@@ -1424,7 +1424,7 @@ Runs sf project deploy validate. Nothing is deployed; a passing validation can b
 #### Examples
 
 ```powershell
-PS> Test-SalesforceDeploy -SourceDir force-app -TestLevel TestsInOrg -TargetOrg prod
+PS> Test-SalesforceDeploy -SourceDirectory force-app -TestLevel TestsInOrg -TargetOrg prod
 ```
 
 Validate against production with all local tests.
@@ -1500,25 +1500,25 @@ Retrieves one metadata component from an org.
 #### Syntax
 
 ```powershell
-Retrieve-SalesforceComponent [[-Type] <String>] [[-Name] <String>] [[-ChildName] <String>] [[-SourceDir] <String[]>] [[-RootTypeWithDependencies] <String[]>] [[-TargetOrg] <String>] [[-Wait] <Int32>] [[-OutputDir] <String>] [-IgnoreConflicts] [<CommonParameters>]
+Retrieve-SalesforceComponent [[-Type] <String>] [[-Name] <String>] [[-ChildName] <String>] [[-SourceDirectory] <String[]>] [[-RootTypeWithDependencies] <String[]>] [[-TargetOrg] <String>] [[-Wait] <Int32>] [[-OutputDirectory] <String>] [-IgnoreConflicts] [<CommonParameters>]
 ```
 
 #### Description
 
-Runs sf project retrieve start with --metadata Type, Type:Name or Type:Name.ChildName, or with -SourceDir, and returns the CLI's result as an object: status, success, done, the retrieved files (fullName, type, state and filePath of each) and any messages. The type completes from the org's metadata types and the types the CLI lists; a type in neither gives a warning but is still passed to sf. A failed retrieve throws with the CLI's message.
+Runs sf project retrieve start with --metadata Type, Type:Name or Type:Name.ChildName, or with -SourceDirectory, and returns the CLI's result as an object: status, success, done, the retrieved files (fullName, type, state and filePath of each) and any messages. The type completes from the org's metadata types and the types the CLI lists; a type in neither gives a warning but is still passed to sf. A failed retrieve throws with the CLI's message.
 
 It must run inside a Salesforce DX project, because the CLI writes the files into the project's package directories. If there is no sfdx-project.json in the current folder or any parent folder, it throws before calling the CLI and says how to fix it: change to a project folder, create one with New-SalesforceProject, or use Retrieve-SalesforceMetadata with a package.xml manifest, which needs no project.
 
 #### Parameters
 
-- `-Type` (String): Metadata type, for example ApexClass or CustomField. Required unless you give -SourceDir; completes from the org's metadata types and the types the CLI lists, and warns (without stopping) for a type in neither.
+- `-Type` (String): Metadata type, for example ApexClass or CustomField. Required unless you give -SourceDirectory; completes from the org's metadata types and the types the CLI lists, and warns (without stopping) for a type in neither.
 - `-Name` (String): Name of the component, for example an object name for a field. Together with -Type it forms --metadata Type:Name.
 - `-ChildName` (String): Metadata component names to retrieve. Wildcards (`*`) supported as long as you use quotes, such as `ApexClass:MyClass*`. Passed to sf as --metadata.
-- `-SourceDir` (String[]): Local source folders or files whose components are retrieved from the org. Each path must exist. Use instead of -Type. Passed as one --source-dir per value.
+- `-SourceDirectory` (String[]): Local source folders or files whose components are retrieved from the org. Each path must exist. Use instead of -Type. Passed as one --source-dir per value.
 - `-RootTypeWithDependencies` (String[]): Metadata types to retrieve together with the components they depend on. Valid values: Bot, AiAgentDefinitionVersion. Passed as one --root-type-with-dependencies per value.
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 - `-Wait` (Int32): Number of minutes to wait for the command to complete and display results to the terminal window. Passed to sf as --wait.
-- `-OutputDir` (String): Directory root for the retrieved source files. Passed to sf as --output-dir.
+- `-OutputDirectory` (String): Directory root for the retrieved source files. Passed to sf as --output-dir.
 - `-IgnoreConflicts` (switch): Ignore conflicts and retrieve and save files to your local filesystem, even if they overwrite your local changes. Adds --ignore-conflicts.
 
 #### Salesforce CLI
@@ -1602,7 +1602,7 @@ Retrieves the metadata a manifest lists, as a package, into a folder.
 #### Syntax
 
 ```powershell
-Retrieve-SalesforceMetadata [-Manifest] <String> [-OutputDir] <String> [[-Wait] <Int32>] [-Unzip] [-SinglePackage] [[-ZipFileName] <String>] [[-TargetOrg] <String>] [<CommonParameters>]
+Retrieve-SalesforceMetadata [-Manifest] <String> [-OutputDirectory] <String> [[-Wait] <Int32>] [-Unzip] [-SinglePackage] [[-ZipFileName] <String>] [[-TargetOrg] <String>] [<CommonParameters>]
 ```
 
 #### Description
@@ -1612,7 +1612,7 @@ Runs sf project retrieve start with --manifest and --target-metadata-dir, option
 #### Parameters
 
 - `-Manifest` (String, required): File path for the manifest (package.xml) that specifies the components to retrieve. Passed to sf as --manifest. Required.
-- `-OutputDir` (String, required): Folder that receives the retrieved package. Passed as --target-metadata-dir. Required.
+- `-OutputDirectory` (String, required): Folder that receives the retrieved package. Passed as --target-metadata-dir. Required.
 - `-Wait` (Int32): Number of minutes to wait for the command to complete and display results to the terminal window. Passed to sf as --wait.
 - `-Unzip` (switch): Extract the retrieved zip. Passed as --unzip.
 - `-SinglePackage` (switch): Treat the manifest as a single package (the retrieved zip holds one package folder). Adds --single-package.
@@ -1626,7 +1626,7 @@ Runs sf project retrieve start with --manifest and --target-metadata-dir, option
 #### Examples
 
 ```powershell
-PS> Retrieve-SalesforceMetadata -Manifest manifest/package.xml -OutputDir .\retrieved -Unzip -TargetOrg dev1
+PS> Retrieve-SalesforceMetadata -Manifest manifest/package.xml -OutputDirectory .\retrieved -Unzip -TargetOrg dev1
 ```
 
 Retrieve and unzip.
@@ -1702,7 +1702,7 @@ Retrieves a package's metadata into a folder.
 #### Syntax
 
 ```powershell
-Retrieve-SalesforcePackage [-Name] <String> [-OutputDir] <String> [[-Wait] <Int32>] [[-TargetOrg] <String>] [<CommonParameters>]
+Retrieve-SalesforcePackage [-Name] <String> [-OutputDirectory] <String> [[-Wait] <Int32>] [[-TargetOrg] <String>] [<CommonParameters>]
 ```
 
 #### Description
@@ -1712,7 +1712,7 @@ Runs sf project retrieve start with --package-name and --output-dir. The output 
 #### Parameters
 
 - `-Name` (String, required): Name of the package to retrieve. Passed as --package-name. Required.
-- `-OutputDir` (String, required): Directory root for the retrieved source files. Passed to sf as --output-dir. Required.
+- `-OutputDirectory` (String, required): Directory root for the retrieved source files. Passed to sf as --output-dir. Required.
 - `-Wait` (Int32): Number of minutes to wait for the command to complete and display results to the terminal window. Passed to sf as --wait.
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 
@@ -1723,7 +1723,7 @@ Runs sf project retrieve start with --package-name and --output-dir. The output 
 #### Examples
 
 ```powershell
-PS> Retrieve-SalesforcePackage -Name MyPackage -OutputDir .\pkg -TargetOrg dev1
+PS> Retrieve-SalesforcePackage -Name MyPackage -OutputDirectory .\pkg -TargetOrg dev1
 ```
 
 Retrieve one package.
@@ -2049,7 +2049,7 @@ Creates a custom metadata type, and a record for every row, from an object in an
 #### Syntax
 
 ```powershell
-New-SalesforceCustomMetadataTypeFromOrg [-DevName] <String> [-Sobject] <String> [[-Label] <String>] [[-PluralLabel] <String>] [[-Visibility] <String>] [-IgnoreUnsupported] [[-TypeOutputDirectory] <String>] [[-RecordsOutputDir] <String>] [[-TargetOrg] <String>] [<CommonParameters>]
+New-SalesforceCustomMetadataTypeFromOrg [-DevName] <String> [-SObject] <String> [[-Label] <String>] [[-PluralLabel] <String>] [[-Visibility] <String>] [-IgnoreUnsupported] [[-TypeOutputDirectory] <String>] [[-RecordsOutputDirectory] <String>] [[-TargetOrg] <String>] [<CommonParameters>]
 ```
 
 #### Description
@@ -2059,13 +2059,13 @@ Runs sf cmdt generate fromorg. It reads the fields and the records of a custom o
 #### Parameters
 
 - `-DevName` (String, required): API name for the new custom metadata type, without the __mdt suffix. Passed to sf as --dev-name. Required.
-- `-Sobject` (String, required): API name of the object in the org to copy, for example My_Settings__c. Passed to sf as --sobject. Required.
+- `-SObject` (String, required): API name of the object in the org to copy, for example My_Settings__c. Passed to sf as --sobject. Required.
 - `-Label` (String): Label of the type. By default the CLI uses the name. Passed to sf as --label.
 - `-PluralLabel` (String): Plural form of the label. By default the CLI uses the label. Passed to sf as --plural-label.
 - `-Visibility` (String): Who can see the type. Valid values: PackageProtected, Protected, Public. The CLI default is Public. Passed to sf as --visibility.
 - `-IgnoreUnsupported` (switch): Leave out fields of an unsupported type instead of turning them into text fields. Adds --ignore-unsupported.
 - `-TypeOutputDirectory` (String): Folder to write the type to. The CLI default is force-app/main/default/objects. Passed to sf as --type-output-directory.
-- `-RecordsOutputDir` (String): Folder to write the records to. The CLI default is force-app/main/default/customMetadata. Passed to sf as --records-output-dir.
+- `-RecordsOutputDirectory` (String): Folder to write the records to. The CLI default is force-app/main/default/customMetadata. Passed to sf as --records-output-dir.
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 
 #### Salesforce CLI
@@ -2075,7 +2075,7 @@ Runs sf cmdt generate fromorg. It reads the fields and the records of a custom o
 #### Examples
 
 ```powershell
-PS> New-SalesforceCustomMetadataTypeFromOrg -DevName App_Config -Sobject App_Config__c -IgnoreUnsupported -TargetOrg dev1
+PS> New-SalesforceCustomMetadataTypeFromOrg -DevName App_Config -SObject App_Config__c -IgnoreUnsupported -TargetOrg dev1
 ```
 
 Turn the App_Config__c custom setting into a custom metadata type.
@@ -2198,22 +2198,22 @@ Writes a package.xml manifest from metadata names, local source or an org.
 #### Syntax
 
 ```powershell
-New-SalesforceManifest [[-Metadata] <String[]>] [[-ExcludedMetadata] <String[]>] [[-SourceDir] <String[]>] [[-FromOrg] <String>] [[-IncludePackages] <String[]>] [[-Name] <String>] [[-OutputDir] <String>] [[-Type] <String>] [<CommonParameters>]
+New-SalesforceManifest [[-Metadata] <String[]>] [[-ExcludedMetadata] <String[]>] [[-SourceDirectory] <String[]>] [[-FromOrg] <String>] [[-IncludePackages] <String[]>] [[-Name] <String>] [[-OutputDirectory] <String>] [[-Type] <String>] [<CommonParameters>]
 ```
 
 #### Description
 
-Runs sf project generate manifest and returns the CLI result (the path of the manifest written). Build the manifest from -Metadata names, from -SourceDir files, or from the metadata of an org with -FromOrg. Use -Type to write a destructive-changes or package manifest instead of package.xml. The output folder must already exist.
+Runs sf project generate manifest and returns the CLI result (the path of the manifest written). Build the manifest from -Metadata names, from -SourceDirectory files, or from the metadata of an org with -FromOrg. Use -Type to write a destructive-changes or package manifest instead of package.xml. The output folder must already exist.
 
 #### Parameters
 
 - `-Metadata` (String[]): Metadata components to put in the manifest, such as ApexClass:MyClass. Passed as one --metadata per value.
 - `-ExcludedMetadata` (String[]): Metadata types to leave out of a manifest built with -FromOrg. Passed as one --excluded-metadata per value.
-- `-SourceDir` (String[]): Local source folders or files to build the manifest from. Passed as one --source-dir per value. Each path must exist.
+- `-SourceDirectory` (String[]): Local source folders or files to build the manifest from. Passed as one --source-dir per value. Each path must exist.
 - `-FromOrg` (String): Username or alias of an org to build the manifest from. Passed as --from-org.
 - `-IncludePackages` (String[]): Also include the contents of managed or unlocked packages when building from an org. Valid values: managed, unlocked. Passed as one --include-packages per value.
 - `-Name` (String): File name of the manifest, without the .xml extension. Passed as --name. The CLI chooses a name from -Type when omitted.
-- `-OutputDir` (String): Folder that receives the manifest. It must exist. Passed as --output-dir.
+- `-OutputDirectory` (String): Folder that receives the manifest. It must exist. Passed as --output-dir.
 - `-Type` (String): Kind of manifest to write. Valid values: pre, post, destroy, package. Passed as --type.
 
 #### Salesforce CLI
@@ -2223,7 +2223,7 @@ Runs sf project generate manifest and returns the CLI result (the path of the ma
 #### Examples
 
 ```powershell
-PS> New-SalesforceManifest -SourceDir force-app -Name package -OutputDir manifest
+PS> New-SalesforceManifest -SourceDirectory force-app -Name package -OutputDirectory manifest
 ```
 
 Write manifest/package.xml for everything in force-app.

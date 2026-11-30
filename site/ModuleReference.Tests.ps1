@@ -58,11 +58,11 @@ Describe 'Website command reference' {
     }
 
     It 'preserves the record-count help and its inline example' {
-        $entry = [regex]::Match($script:Pages['psfdx-data'], '(?s)<details class="cmd" id="Get-SalesforceSObjectRecordCount">.*?</details>').Value
+        $entry = [regex]::Match($script:Pages['psfdx-data'], '(?s)<details class="cmd" id="Get-SalesforceObjectRecordCount">.*?</details>').Value
         $entry | Should -Match 'Shows how many records objects have in an org\.'
         $entry | Should -Match 'approximate counts.*SOQL COUNT\(\)'
         $entry | Should -Match '<code>sf org list sobject record-counts</code>'
-        $entry | Should -Match 'PS&gt;</span> Get-SalesforceSObjectRecordCount -SObject Account, Contact -TargetOrg dev1'
+        $entry | Should -Match 'PS&gt;</span> Get-SalesforceObjectRecordCount -SObject Account, Contact -TargetOrg dev1'
     }
 
     It 'shows just the command name for the alias mapping' {

@@ -68,14 +68,14 @@ function Get-SalesforceApexCliTestArguments {
     RunSpecifiedTests, TestsInOrg=RunLocalTests, TestsInOrgAndPackages=
     RunAllTestsInOrg, RelevantTests=RunRelevantTests.
 
-    .PARAMETER SourceDir
+    .PARAMETER SourceDirectory
     Apex source file for ReferencedTests; folder or file whose directory is
     searched for TestsInFolder. If omitted with TestsInFolder, uses current directory.
 
     .PARAMETER TestLevel
     Test selection mode. Default: NoTests. Valid values: NoTests, SpecificTests,
     ReferencedTests, TestsInFolder, TestsInOrg, TestsInOrgAndPackages, RelevantTests.
-    ReferencedTests requires SourceDir; SpecificTests requires non-empty Tests.
+    ReferencedTests requires SourceDirectory; SpecificTests requires non-empty Tests.
 
     .PARAMETER Tests
     Apex test class names when TestLevel is SpecificTests. Blank values are removed
@@ -86,7 +86,7 @@ function Get-SalesforceApexCliTestArguments {
     Produces --test-level RunSpecifiedTests with two --tests arguments.
 
     .EXAMPLE
-    Get-SalesforceApexCliTestArguments -TestLevel TestsInFolder -SourceDir './force-app/main/default/classes'
+    Get-SalesforceApexCliTestArguments -TestLevel TestsInFolder -SourceDirectory './force-app/main/default/classes'
     Searches the directory recursively for .cls files containing @isTest and
     emits RunSpecifiedTests with the discovered test class names.
 
@@ -108,7 +108,7 @@ function Get-SalesforceApexCliTestArguments {
     #>
     [CmdletBinding()]
     Param(
-        [Parameter(Mandatory = $false)][string] $SourceDir,
+        [Parameter(Mandatory = $false)][string] $SourceDirectory,
         [Parameter(Mandatory = $false)][ValidateSet(
             'NoTests',
             'SpecificTests',
@@ -133,26 +133,26 @@ function Get-SalesforceApexCliTestArguments {
     $value += @('--test-level', $testLevelMap[$TestLevel])
 
     if ($TestLevel -eq 'ReferencedTests') {
-        if (-not $SourceDir) {
-            throw "Specify -SourceDir when using -TestLevel ReferencedTests."
+        if (-not $SourceDirectory) {
+            throw "Specify -SourceDirectory when using -TestLevel ReferencedTests."
         }
-        if (-not (Test-Path -LiteralPath $SourceDir)) {
-            throw "Source path '$SourceDir' does not exist."
+        if (-not (Test-Path -LiteralPath $SourceDirectory)) {
+            throw "Source path '$SourceDirectory' does not exist."
         }
 
-        $item = Get-Item -LiteralPath $SourceDir
+        $item = Get-Item -LiteralPath $SourceDirectory
         if ($item.PSIsContainer) {
-            throw "Provide a file path for -SourceDir when using -TestLevel ReferencedTests."
+            throw "Provide a file path for -SourceDirectory when using -TestLevel ReferencedTests."
         }
 
         $className = [System.IO.Path]::GetFileNameWithoutExtension($item.Name)
         if (-not $className) {
-            throw "Unable to determine class name from '$SourceDir'."
+            throw "Unable to determine class name from '$SourceDirectory'."
         }
 
         $searchRoot = $item.Directory
         if (-not $searchRoot) {
-            throw "Unable to determine directory for '$SourceDir'."
+            throw "Unable to determine directory for '$SourceDirectory'."
         }
 
         $Tests = Get-ChildItem -LiteralPath $searchRoot.FullName -Filter '*.cls' -File -ErrorAction SilentlyContinue |
@@ -168,7 +168,7 @@ function Get-SalesforceApexCliTestArguments {
             throw "No Apex test classes in '$($searchRoot.FullName)' reference '$className'."
         }
     } elseif ($TestLevel -eq 'TestsInFolder') {
-        $TestsPath = $SourceDir
+        $TestsPath = $SourceDirectory
         if (-not $TestsPath) {
             $TestsPath = Get-Location
         }

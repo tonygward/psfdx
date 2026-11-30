@@ -13,9 +13,9 @@ Scope of the `psfdx-agentforce` module against the Salesforce CLI agent plugin (
 | `sf plugins --core --json` | `Test-SalesforceAgentPlugin` | Read |
 | `sf agent activate` / `deactivate` | `Enable-SalesforceAgent` / `Disable-SalesforceAgent` | Org change, `ShouldProcess` High |
 | `sf agent create` | `New-SalesforceAgent` | Org change, `ShouldProcess` Medium |
-| `sf agent generate agent-spec` | `New-SalesforceAgentSpec` | Local file; interactive only with `-FullInterview` |
+| `sf agent generate agent-spec` | `New-SalesforceAgentSpecification` | Local file; interactive only with `-FullInterview` |
 | `sf agent generate template` | `New-SalesforceAgentTemplate` | Local file |
-| `sf agent generate test-spec` | `New-SalesforceAgentTestSpec` | Local file; interactive unless `-FromDefinition` |
+| `sf agent generate test-spec` | `New-SalesforceAgentTestSpecification` | Local file; interactive unless `-FromDefinition` |
 | `sf agent generate authoring-bundle` | `New-SalesforceAgentAuthoringBundle` | Local files |
 | `sf agent validate` / `publish authoring-bundle` | `Test-SalesforceAgentAuthoringBundle` / `Publish-SalesforceAgentAuthoringBundle` | Read / org change (High) |
 | `sf agent test list` / `run` / `results` | `Get-SalesforceAgentTests` / `Start-SalesforceAgentTest` / `Get-SalesforceAgentTestResult` | Read / creates a run / read |

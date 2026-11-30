@@ -397,7 +397,7 @@ Describe 'psfdx-data module ownership (issues 274 and 294)' {
         $script:Exports = @((Import-PowerShellDataFile -Path (Join-Path $PSScriptRoot 'psfdx-data.psd1')).FunctionsToExport)
         $script:CoreExports = @((Import-PowerShellDataFile -Path (Join-Path (Join-Path $script:Root 'psfdx') 'psfdx.psd1')).FunctionsToExport)
         $script:Bulk = 'Export-SalesforceBulkData', 'Get-SalesforceBulkJobStatus', 'Get-SalesforceBulkResult', 'Import-SalesforceBulkData', 'Remove-SalesforceBulkData', 'Resume-SalesforceBulkJob', 'Update-SalesforceBulkData', 'Upsert-SalesforceBulkData'
-        $script:Records = 'Select-SalesforceRecords', 'Search-SalesforceRecords', 'New-SalesforceRecord', 'Set-SalesforceRecord', 'Get-SalesforceRecord', 'Remove-SalesforceRecord', 'Upsert-SalesforceRecord', 'Export-SalesforceTreeData', 'Import-SalesforceTreeData', 'New-SalesforceFile', 'Get-SalesforceRecordType', 'Get-SalesforceSObjectRecordCount'
+        $script:Records = 'Select-SalesforceRecords', 'Search-SalesforceRecords', 'New-SalesforceRecord', 'Set-SalesforceRecord', 'Get-SalesforceRecord', 'Remove-SalesforceRecord', 'Upsert-SalesforceRecord', 'Export-SalesforceTreeData', 'Import-SalesforceTreeData', 'New-SalesforceFile', 'Get-SalesforceRecordType', 'Get-SalesforceObjectRecordCount'
     }
     It 'exports the Bulk API 2.0 cmdlets and the record, query, file and tree cmdlets that moved here from psfdx, and nothing else' {
         @($script:Exports | Sort-Object) | Should -Be @(($script:Bulk + $script:Records) | Sort-Object)
@@ -630,21 +630,21 @@ Context 'field values stay out of the verbose stream' {
     }
 }
 
-Context 'Get-SalesforceSObjectRecordCount' {
+Context 'Get-SalesforceObjectRecordCount' {
     It 'passes each object as its own --sobject' {
         Mock Invoke-Salesforce { '{"status":0,"result":[{"name":"Account","count":12},{"name":"Contact","count":40}]}' }
-        $counts = @(Get-SalesforceSObjectRecordCount -SObject Account, Contact, Invoice__c -TargetOrg dev1)
+        $counts = @(Get-SalesforceObjectRecordCount -SObject Account, Contact, Invoice__c -TargetOrg dev1)
         Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'org|list|sobject|record-counts|--sobject|Account|--sobject|Contact|--sobject|Invoice__c|--target-org|dev1|--json' }
         $counts.Count | Should -Be 2
         $counts[1].count | Should -Be 40
     }
     It 'counts every object when none is named' {
-        Get-SalesforceSObjectRecordCount | Out-Null
+        Get-SalesforceObjectRecordCount | Out-Null
         Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'org|list|sobject|record-counts|--json' }
     }
     It 'rejects names that are not API names, including a trailing line break' {
         foreach ($bad in 'Account;drop', 'Acc ount', "Account`n", '1Account') {
-            { Get-SalesforceSObjectRecordCount -SObject $bad } | Should -Throw
+            { Get-SalesforceObjectRecordCount -SObject $bad } | Should -Throw
         }
         Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
     }

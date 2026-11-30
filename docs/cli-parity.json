@@ -643,7 +643,7 @@
           "reason": null,
           "issue": null,
           "psfdx": [
-            "New-SalesforceAgentSpec"
+            "New-SalesforceAgentSpecification"
           ],
           "flags": {
             "total": 16,
@@ -724,7 +724,7 @@
           "reason": null,
           "issue": null,
           "psfdx": [
-            "New-SalesforceAgentTestSpec"
+            "New-SalesforceAgentTestSpecification"
           ],
           "flags": {
             "total": 4,
@@ -2066,7 +2066,7 @@
           "reason": null,
           "issue": null,
           "psfdx": [
-            "Get-SalesforceCodeAnalyzerAst"
+            "Get-SalesforceCodeAnalyzerSyntaxTree"
           ],
           "flags": {
             "total": 4,
@@ -2093,7 +2093,7 @@
           "reason": null,
           "issue": null,
           "psfdx": [
-            "Get-SalesforceCodeAnalyzerConfig"
+            "Get-SalesforceCodeAnalyzerConfiguration"
           ],
           "flags": {
             "total": 7,
@@ -2364,7 +2364,7 @@
           "reason": null,
           "issue": null,
           "psfdx": [
-            "Get-SalesforceConfig"
+            "Get-SalesforceConfiguration"
           ],
           "flags": {
             "total": 0,
@@ -5336,7 +5336,7 @@
           "reason": null,
           "issue": null,
           "psfdx": [
-            "Get-SalesforceSObjectRecordCount"
+            "Get-SalesforceObjectRecordCount"
           ],
           "flags": {
             "total": 2,
@@ -6949,7 +6949,7 @@
           "reason": null,
           "issue": null,
           "psfdx": [
-            "ConvertTo-SalesforceMdapiFormat"
+            "ConvertTo-SalesforceMetadataApiFormat"
           ],
           "flags": {
             "total": 6,

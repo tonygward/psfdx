@@ -24,8 +24,8 @@ Describe 'psfdx-agentforce module' {
                     'Get-SalesforceAgentTests', 'New-SalesforceAgentAuthoringBundle', 'Publish-SalesforceAgentAuthoringBundle',
                     'Start-SalesforceAgentTest', 'Test-SalesforceAgentAuthoringBundle', 'Test-SalesforceAgentPlugin',
                     # Issue 255
-                    'New-SalesforceAgentUser', 'Open-SalesforceAgent', 'New-SalesforceAgent', 'New-SalesforceAgentSpec',
-                    'New-SalesforceAgentTemplate', 'New-SalesforceAgentTestSpec', 'New-SalesforceAgentTest', 'Resume-SalesforceAgentTest',
+                    'New-SalesforceAgentUser', 'Open-SalesforceAgent', 'New-SalesforceAgent', 'New-SalesforceAgentSpecification',
+                    'New-SalesforceAgentTemplate', 'New-SalesforceAgentTestSpecification', 'New-SalesforceAgentTest', 'Resume-SalesforceAgentTest',
                     'Start-SalesforceAgentEvaluation', 'Start-SalesforceAgentPreview', 'Send-SalesforceAgentPreviewMessage',
                     'Stop-SalesforceAgentPreview', 'Get-SalesforceAgentPreviewSessions', 'Invoke-SalesforceAgentPreview',
                     'Get-SalesforceAgentTraces', 'Read-SalesforceAgentTrace', 'Remove-SalesforceAgentTrace',
@@ -208,7 +208,7 @@ Describe 'Agent authoring bundles' {
         Context 'New-SalesforceAgentAuthoringBundle' {
             It 'builds the exact command, including a spec and output folder with spaces' {
                 $spec = Join-Path $TestDrive 'my spec.yaml'; Set-Content -Path $spec -Value 'x'
-                $out = New-SalesforceAgentAuthoringBundle -Name 'Service Agent' -ApiName Service_Agent -Spec $spec -OutputDir 'my bundles' -TargetOrg me -Confirm:$false
+                $out = New-SalesforceAgentAuthoringBundle -Name 'Service Agent' -ApiName Service_Agent -Spec $spec -OutputDirectory 'my bundles' -TargetOrg me -Confirm:$false
                 $expected = "agent|generate|authoring-bundle|--name|Service Agent|--api-name|Service_Agent|--spec|$spec|--output-dir|my bundles|--target-org|me|--json"
                 Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq $expected }
                 $out.ok | Should -BeTrue
@@ -332,10 +332,10 @@ Describe 'psfdx-agentforce full sf agent parity (issue 255)' {
             It '<Cmdlet> runs sf <Expected>' -ForEach @(
                 @{ Cmdlet = 'New-SalesforceAgentUser'; Splat = @{ BaseUsername = 'svc@x.com'; FirstName = 'Svc'; LastName = 'Agent'; TargetOrg = 'dev'; Confirm = $false }; Expected = 'org|create|agent-user|--base-username|svc@x.com|--first-name|Svc|--last-name|Agent|--target-org|dev|--json' }
                 @{ Cmdlet = 'New-SalesforceAgent'; Splat = @{ Spec = '{dir}\spec.yaml'; Name = 'Svc Agent'; ApiName = 'Svc_Agent'; Preview = $true; TargetOrg = 'dev'; Confirm = $false }; Expected = 'agent|create|--spec|{dir}\spec.yaml|--name|Svc Agent|--api-name|Svc_Agent|--preview|--target-org|dev|--json' }
-                @{ Cmdlet = 'New-SalesforceAgentSpec'; Splat = @{ Role = 'Answers orders'; CompanyName = 'Acme'; CompanyDescription = "We sell 'anvils'"; CompanyWebsite = 'https://acme.example.com'; Type = 'customer'; Tone = 'casual'; AgentUser = 'svc@x.com'; MaxTopics = 5; GroundingContext = 'ctx'; PromptTemplate = 'Tpl'; EnrichLogs = 'true'; Spec = '{dir}\spec.yaml'; OutputFile = '{dir}\out.yaml'; ForceOverwrite = $true; TargetOrg = 'dev' }; Expected = "agent|generate|agent-spec|--role|Answers orders|--company-name|Acme|--company-description|We sell 'anvils'|--company-website|https://acme.example.com|--type|customer|--tone|casual|--agent-user|svc@x.com|--max-topics|5|--grounding-context|ctx|--prompt-template|Tpl|--enrich-logs|true|--spec|{dir}\spec.yaml|--output-file|{dir}\out.yaml|--force-overwrite|--target-org|dev|--json" }
-                @{ Cmdlet = 'New-SalesforceAgentTemplate'; Splat = @{ AgentFile = '{dir}\agent.bot-meta.xml'; AgentVersion = 2; SourceOrg = 'dev'; OutputDir = 'out' }; Expected = 'agent|generate|template|--agent-file|{dir}\agent.bot-meta.xml|--agent-version|2|--source-org|dev|--output-dir|out|--json' }
+                @{ Cmdlet = 'New-SalesforceAgentSpecification'; Splat = @{ Role = 'Answers orders'; CompanyName = 'Acme'; CompanyDescription = "We sell 'anvils'"; CompanyWebsite = 'https://acme.example.com'; Type = 'customer'; Tone = 'casual'; AgentUser = 'svc@x.com'; MaxTopics = 5; GroundingContext = 'ctx'; PromptTemplate = 'Tpl'; EnrichLogs = 'true'; Spec = '{dir}\spec.yaml'; OutputFile = '{dir}\out.yaml'; ForceOverwrite = $true; TargetOrg = 'dev' }; Expected = "agent|generate|agent-spec|--role|Answers orders|--company-name|Acme|--company-description|We sell 'anvils'|--company-website|https://acme.example.com|--type|customer|--tone|casual|--agent-user|svc@x.com|--max-topics|5|--grounding-context|ctx|--prompt-template|Tpl|--enrich-logs|true|--spec|{dir}\spec.yaml|--output-file|{dir}\out.yaml|--force-overwrite|--target-org|dev|--json" }
+                @{ Cmdlet = 'New-SalesforceAgentTemplate'; Splat = @{ AgentFile = '{dir}\agent.bot-meta.xml'; AgentVersion = 2; SourceOrg = 'dev'; OutputDirectory = 'out' }; Expected = 'agent|generate|template|--agent-file|{dir}\agent.bot-meta.xml|--agent-version|2|--source-org|dev|--output-dir|out|--json' }
                 @{ Cmdlet = 'New-SalesforceAgentTest'; Splat = @{ Spec = '{dir}\spec.yaml'; ApiName = 'Orders_Test'; Preview = $true; ForceOverwrite = $true; TestRunner = 'testing-center'; TargetOrg = 'dev'; Confirm = $false }; Expected = 'agent|test|create|--spec|{dir}\spec.yaml|--api-name|Orders_Test|--preview|--force-overwrite|--test-runner|testing-center|--target-org|dev|--json' }
-                @{ Cmdlet = 'Resume-SalesforceAgentTest'; Splat = @{ JobId = '4KBxx0000000001AAA'; WaitMinutes = 10; ExtendedDetails = $true; OutputDir = 'out'; TestRunner = 'agentforce-studio'; TargetOrg = 'dev' }; Expected = 'agent|test|resume|--job-id|4KBxx0000000001AAA|--wait|10|--verbose|--output-dir|out|--test-runner|agentforce-studio|--target-org|dev|--json' }
+                @{ Cmdlet = 'Resume-SalesforceAgentTest'; Splat = @{ JobId = '4KBxx0000000001AAA'; WaitMinutes = 10; ExtendedDetails = $true; OutputDirectory = 'out'; TestRunner = 'agentforce-studio'; TargetOrg = 'dev' }; Expected = 'agent|test|resume|--job-id|4KBxx0000000001AAA|--wait|10|--verbose|--output-dir|out|--test-runner|agentforce-studio|--target-org|dev|--json' }
                 @{ Cmdlet = 'Resume-SalesforceAgentTest'; Splat = @{ UseMostRecent = $true; ResultFormat = 'json' }; Expected = 'agent|test|resume|--use-most-recent|--result-format|json|--json' }
                 @{ Cmdlet = 'Start-SalesforceAgentEvaluation'; Splat = @{ Spec = '{dir}\spec.yaml'; ApiName = 'Svc_Agent'; BatchSize = 3; NoNormalize = $true; ResultFormat = 'json'; TargetOrg = 'dev' }; Expected = 'agent|test|run-eval|--spec|{dir}\spec.yaml|--api-name|Svc_Agent|--batch-size|3|--no-normalize|--result-format|json|--target-org|dev|--json' }
                 @{ Cmdlet = 'Start-SalesforceAgentPreview'; Splat = @{ AuthoringBundle = 'My_Bundle'; ContextVariables = [ordered]@{ order = '1001'; vip = $true }; SimulateActions = $true; TargetOrg = 'dev' }; Expected = 'agent|preview|start|--authoring-bundle|My_Bundle|--context-variables|order=1001|--context-variables|vip=true|--simulate-actions|--target-org|dev|--json' }
@@ -421,23 +421,23 @@ Describe 'psfdx-agentforce full sf agent parity (issue 255)' {
 
         Context 'what the interactive cmdlets ask the CLI, and that they need a terminal' {
             It 'Invoke-SalesforceAgentPreview runs interactively, without --json' {
-                Invoke-SalesforceAgentPreview -ApiName Svc_Agent -ContextVariables @{ order = '1' } -ApexDebug -UseLiveActions -OutputDir out -TargetOrg dev
+                Invoke-SalesforceAgentPreview -ApiName Svc_Agent -ContextVariables @{ order = '1' } -ApexDebug -UseLiveActions -OutputDirectory out -TargetOrg dev
                 @($script:Seen).Count | Should -Be 1
                 $script:Seen[0].Args | Should -Be 'agent|preview|--api-name|Svc_Agent|--context-variables|order=1|--apex-debug|--use-live-actions|--output-dir|out|--target-org|dev'
                 $script:Seen[0].Interactive | Should -BeTrue
                 Assert-MockCalled Assert-SalesforceAgentInteractiveSession -Times 1 -Exactly -ParameterFilter { $Command -eq 'sf agent preview' }
             }
-            It 'New-SalesforceAgentTestSpec asks questions unless -FromDefinition is given' {
-                New-SalesforceAgentTestSpec -OutputFile (Join-Path $script:dir 'ts.yaml') -ForceOverwrite -TestRunner testing-center
+            It 'New-SalesforceAgentTestSpecification asks questions unless -FromDefinition is given' {
+                New-SalesforceAgentTestSpecification -OutputFile (Join-Path $script:dir 'ts.yaml') -ForceOverwrite -TestRunner testing-center
                 $script:Seen[0].Interactive | Should -BeTrue
                 $script:Seen[0].Args | Should -Be "agent|generate|test-spec|--output-file|$(Join-Path $script:dir 'ts.yaml')|--force-overwrite|--test-runner|testing-center"
                 Assert-MockCalled Assert-SalesforceAgentInteractiveSession -Times 1 -Exactly
-                New-SalesforceAgentTestSpec -FromDefinition (Join-Path $script:dir 'def.json')
+                New-SalesforceAgentTestSpecification -FromDefinition (Join-Path $script:dir 'def.json')
                 Assert-MockCalled Assert-SalesforceAgentInteractiveSession -Times 1 -Exactly
                 $script:Seen[1].Args | Should -Be "agent|generate|test-spec|--from-definition|$(Join-Path $script:dir 'def.json')"
             }
-            It 'New-SalesforceAgentSpec is interactive only with -FullInterview' {
-                New-SalesforceAgentSpec -FullInterview -TargetOrg dev
+            It 'New-SalesforceAgentSpecification is interactive only with -FullInterview' {
+                New-SalesforceAgentSpecification -FullInterview -TargetOrg dev
                 $script:Seen[0].Interactive | Should -BeTrue
                 $script:Seen[0].Args | Should -Be 'agent|generate|agent-spec|--full-interview|--target-org|dev'
                 Assert-MockCalled Assert-SalesforceAgentInteractiveSession -Times 1 -Exactly -ParameterFilter { $Command -like '*--full-interview' }
@@ -445,7 +445,7 @@ Describe 'psfdx-agentforce full sf agent parity (issue 255)' {
             It 'refuse to run without a terminal, with the helper really called' {
                 Mock Assert-SalesforceAgentInteractiveSession { throw 'needs a terminal' }
                 { Invoke-SalesforceAgentPreview -ApiName Svc_Agent } | Should -Throw -ExpectedMessage '*needs a terminal*'
-                { New-SalesforceAgentTestSpec } | Should -Throw -ExpectedMessage '*needs a terminal*'
+                { New-SalesforceAgentTestSpecification } | Should -Throw -ExpectedMessage '*needs a terminal*'
                 @($script:Seen).Count | Should -Be 0
             }
         }
@@ -464,7 +464,7 @@ Describe 'psfdx-agentforce full sf agent parity (issue 255)' {
             It 'checks files and folders exist' {
                 { New-SalesforceAgent -Spec (Join-Path $script:dir 'nope.yaml') -Confirm:$false } | Should -Throw -ExpectedMessage '*does not exist*'
                 { New-SalesforceAgentTemplate -AgentFile (Join-Path $script:dir 'nope.xml') -AgentVersion 1 -SourceOrg dev } | Should -Throw -ExpectedMessage '*does not exist*'
-                { New-SalesforceAgentSpec -OutputFile (Join-Path $script:dir 'nofolder\o.yaml') } | Should -Throw -ExpectedMessage '*does not exist*'
+                { New-SalesforceAgentSpecification -OutputFile (Join-Path $script:dir 'nofolder\o.yaml') } | Should -Throw -ExpectedMessage '*does not exist*'
                 { New-SalesforceAgentTest -Spec (Join-Path $script:dir 'nope.yaml') -Confirm:$false } | Should -Throw -ExpectedMessage '*does not exist*'
                 { Add-SalesforceAgentDataLibraryFile -LibraryId 1JDxx0000000001 -Path (Join-Path $script:dir 'nope.pdf') -Confirm:$false } | Should -Throw -ExpectedMessage '*does not exist*'
                 { Send-SalesforceAgentDataLibraryFile -LibraryId 1JDxx0000000001 -File (Join-Path $script:dir 'nope.pdf') -Confirm:$false } | Should -Throw -ExpectedMessage '*does not exist*'
@@ -681,9 +681,9 @@ Describe 'psfdx-agentforce full sf agent parity (issue 255)' {
 
         Context 'flags added to the existing cmdlets' {
             It 'Start-SalesforceAgentTest and Get-SalesforceAgentTestResult pass the new options' {
-                Start-SalesforceAgentTest -ApiName Orders_Test -ExtendedDetails -OutputDir out -TestRunner testing-center -ResultFormat json -TargetOrg dev | Out-Null
+                Start-SalesforceAgentTest -ApiName Orders_Test -ExtendedDetails -OutputDirectory out -TestRunner testing-center -ResultFormat json -TargetOrg dev | Out-Null
                 $script:Seen[0].Args | Should -Be 'agent|test|run|--api-name|Orders_Test|--verbose|--output-dir|out|--test-runner|testing-center|--result-format|json|--target-org|dev|--json'
-                Get-SalesforceAgentTestResult -JobId 4KBxx0000000001AAA -ExtendedDetails -OutputDir out -TestRunner agentforce-studio -ResultFormat json | Out-Null
+                Get-SalesforceAgentTestResult -JobId 4KBxx0000000001AAA -ExtendedDetails -OutputDirectory out -TestRunner agentforce-studio -ResultFormat json | Out-Null
                 $script:Seen[1].Args | Should -Be 'agent|test|results|--job-id|4KBxx0000000001AAA|--verbose|--output-dir|out|--test-runner|agentforce-studio|--result-format|json|--json'
             }
             It 'they are unchanged without the new options' {
