@@ -1202,7 +1202,7 @@ function Invoke-SalesforceCodeAnalyzer {
         [Parameter(Mandatory = $false)][string[]] $Workspace,
         [Parameter(Mandatory = $false)][string[]] $Target,
         [Parameter(Mandatory = $false)][string[]] $RuleSelector,
-        [Parameter(Mandatory = $false)][string] $ConfigurationFile,
+        [Parameter(Mandatory = $false)][Alias('ConfigFile')][string] $ConfigurationFile,
         [Parameter(Mandatory = $false)][ValidateSet('1', '2', '3', '4', '5', 'Critical', 'High', 'Moderate', 'Low', 'Info')][string] $SeverityThreshold,
         [Parameter(Mandatory = $false)][switch] $ThrowOnThreshold,
         [Parameter(Mandatory = $false)][switch] $IncludeFixes,
@@ -1375,7 +1375,7 @@ function Get-SalesforceCodeAnalyzerRule {
         [Parameter(Mandatory = $false)][string[]] $RuleSelector,
         [Parameter(Mandatory = $false)][string[]] $Workspace,
         [Parameter(Mandatory = $false)][string[]] $Target,
-        [Parameter(Mandatory = $false)][string] $ConfigurationFile,
+        [Parameter(Mandatory = $false)][Alias('ConfigFile')][string] $ConfigurationFile,
         [Parameter(Mandatory = $false)][ValidateSet('detail', 'table')][string] $View
     )
 
@@ -1475,7 +1475,7 @@ function Get-SalesforceCodeAnalyzerConfiguration {
         [Parameter(Mandatory = $false)][string[]] $Workspace,
         [Parameter(Mandatory = $false)][string[]] $Target,
         [Parameter(Mandatory = $false)][string[]] $RuleSelector,
-        [Parameter(Mandatory = $false)][string] $ConfigurationFile,
+        [Parameter(Mandatory = $false)][Alias('ConfigFile')][string] $ConfigurationFile,
         [Parameter(Mandatory = $false)][string] $OutputFile,
         [Parameter(Mandatory = $false)][switch] $IncludeUnmodifiedRules,
         [Parameter(Mandatory = $false)][switch] $NoSuppressions

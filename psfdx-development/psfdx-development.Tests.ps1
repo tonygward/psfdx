@@ -1252,6 +1252,13 @@ Describe 'Code Analyzer' {
                 { Invoke-SalesforceCodeAnalyzer -SeverityThreshold 9 } | Should -Throw
                 Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
             }
+            It 'still accepts the old -ConfigFile name on every code analyzer command' {
+                { Invoke-SalesforceCodeAnalyzer -ConfigFile (Join-Path $TestDrive 'nope.yml') } | Should -Throw -ExpectedMessage '*does not exist*'
+                foreach ($name in 'Invoke-SalesforceCodeAnalyzer', 'Get-SalesforceCodeAnalyzerRule', 'Get-SalesforceCodeAnalyzerConfiguration') {
+                    (Get-Command $name).Parameters['ConfigurationFile'].Aliases | Should -Contain 'ConfigFile'
+                }
+                Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
+            }
         }
 
         Context 'Get-SalesforceCodeAnalyzerRule' {
