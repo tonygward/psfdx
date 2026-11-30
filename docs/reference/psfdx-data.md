@@ -10,7 +10,7 @@ Generated from the commands' own help by `site/Update-ModuleReference.ps1`: do n
 
 **Tree data**: [Export-SalesforceTreeData](#export-salesforcetreedata), [Import-SalesforceTreeData](#import-salesforcetreedata)
 
-**Records and queries**: [Get-SalesforceRecord](#get-salesforcerecord), [Get-SalesforceRecordType](#get-salesforcerecordtype), [Get-SalesforceSObjectRecordCount](#get-salesforcesobjectrecordcount), [New-SalesforceFile](#new-salesforcefile), [New-SalesforceRecord](#new-salesforcerecord), [Remove-SalesforceRecord](#remove-salesforcerecord), [Search-SalesforceRecords](#search-salesforcerecords), [Select-SalesforceRecords](#select-salesforcerecords), [Set-SalesforceRecord](#set-salesforcerecord), [Upsert-SalesforceRecord](#upsert-salesforcerecord)
+**Records and queries**: [Get-SalesforceObjectRecordCount](#get-salesforceobjectrecordcount), [Get-SalesforceRecord](#get-salesforcerecord), [Get-SalesforceRecordType](#get-salesforcerecordtype), [New-SalesforceFile](#new-salesforcefile), [New-SalesforceRecord](#new-salesforcerecord), [Remove-SalesforceRecord](#remove-salesforcerecord), [Search-SalesforceRecords](#search-salesforcerecords), [Select-SalesforceRecords](#select-salesforcerecords), [Set-SalesforceRecord](#set-salesforcerecord), [Upsert-SalesforceRecord](#upsert-salesforcerecord)
 
 ## Bulk API 2.0
 
@@ -522,6 +522,53 @@ PS> Import-SalesforceTreeData -Plan .\data\Account-Contact-plan.json -TargetOrg 
 
 ## Records and queries
 
+### Get-SalesforceObjectRecordCount
+
+#### Synopsis
+
+Shows how many records objects have in an org.
+
+#### Syntax
+
+```powershell
+Get-SalesforceObjectRecordCount [[-SObject] <String[]>] [[-TargetOrg] <String>] [<CommonParameters>]
+```
+
+#### Description
+
+Returns approximate counts from the org's stored totals, which can differ from the results of a SOQL COUNT() query. By default it includes every standard and custom object that supports this operation. Use -SObject to request counts for specific objects.
+
+#### Parameters
+
+- `-SObject` (String[]): API names of the objects to count, for example Account, Contact or Invoice__c. Each name is passed as its own --sobject. Names may contain only letters, digits and underscores.
+- `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+
+#### Salesforce CLI
+
+- `sf org list sobject record-counts`
+
+#### Examples
+
+```powershell
+PS> Get-SalesforceObjectRecordCount -SObject Account, Contact -TargetOrg dev1
+```
+
+Record counts of Account and Contact.
+
+#### Remarks
+
+- To see the examples, type: "Get-Help Get-SalesforceObjectRecordCount -Examples"
+- For more information, type: "Get-Help Get-SalesforceObjectRecordCount -Detailed"
+- For technical information, type: "Get-Help Get-SalesforceObjectRecordCount -Full"
+- For online help, type: "Get-Help Get-SalesforceObjectRecordCount -Online"
+
+#### Related Links
+
+- <https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html>
+- <https://github.com/salesforcecli/plugin-limits>
+- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
+- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
+
 ### Get-SalesforceRecord
 
 #### Synopsis
@@ -613,53 +660,6 @@ Record types of Account.
 
 #### Related Links
 
-- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
-- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
-
-### Get-SalesforceSObjectRecordCount
-
-#### Synopsis
-
-Shows how many records objects have in an org.
-
-#### Syntax
-
-```powershell
-Get-SalesforceSObjectRecordCount [[-SObject] <String[]>] [[-TargetOrg] <String>] [<CommonParameters>]
-```
-
-#### Description
-
-Returns approximate counts from the org's stored totals, which can differ from the results of a SOQL COUNT() query. By default it includes every standard and custom object that supports this operation. Use -SObject to request counts for specific objects.
-
-#### Parameters
-
-- `-SObject` (String[]): API names of the objects to count, for example Account, Contact or Invoice__c. Each name is passed as its own --sobject. Names may contain only letters, digits and underscores.
-- `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
-
-#### Salesforce CLI
-
-- `sf org list sobject record-counts`
-
-#### Examples
-
-```powershell
-PS> Get-SalesforceSObjectRecordCount -SObject Account, Contact -TargetOrg dev1
-```
-
-Record counts of Account and Contact.
-
-#### Remarks
-
-- To see the examples, type: "Get-Help Get-SalesforceSObjectRecordCount -Examples"
-- For more information, type: "Get-Help Get-SalesforceSObjectRecordCount -Detailed"
-- For technical information, type: "Get-Help Get-SalesforceSObjectRecordCount -Full"
-- For online help, type: "Get-Help Get-SalesforceSObjectRecordCount -Online"
-
-#### Related Links
-
-- <https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html>
-- <https://github.com/salesforcecli/plugin-limits>
 - <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
 - <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
 

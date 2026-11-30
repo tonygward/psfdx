@@ -27,8 +27,8 @@ Pass `-TargetOrg <alias>` to every org command. Replace `my-sandbox`, object nam
 | Active flows and their versions | `Get-SalesforceFlows -ActiveOnly -TargetOrg my-sandbox` |
 | Components of a metadata type | `Get-SalesforceMetadataComponents -MetadataType ApexClass -TargetOrg my-sandbox` |
 | Retrieve a component into the current project | `Retrieve-SalesforceComponent -Type ApexClass -Name AccountService -TargetOrg my-sandbox` |
-| Preview what a deployment would change | `Get-SalesforceDeployPreview -SourceDir force-app -TargetOrg my-sandbox` |
-| Validate a deployment without deploying | `Test-SalesforceDeploy -SourceDir force-app -TestLevel TestsInOrg -TargetOrg my-sandbox` |
+| Preview what a deployment would change | `Get-SalesforceDeployPreview -SourceDirectory force-app -TargetOrg my-sandbox` |
+| Validate a deployment without deploying | `Test-SalesforceDeploy -SourceDirectory force-app -TestLevel TestsInOrg -TargetOrg my-sandbox` |
 | Summarise a deployment or validation | `Get-SalesforceDeploySummary -JobId 0Af000000000001AAA -TargetOrg my-sandbox` |
 | Compare fields, permissions or metadata between orgs | `Compare-SalesforceFields -SourceOrg uat -TargetOrg prod -ObjectName Account` |
 | Active users | `Get-SalesforceUsers -ActiveOnly -TargetOrg my-sandbox` |

@@ -321,7 +321,7 @@ function Start-SalesforceAgentTest {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf agent test run (plugin @salesforce/plugin-agent)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -ApiName = --api-name; -WaitMinutes = --wait; -ExtendedDetails = --verbose; -OutputDir = --output-dir; -ResultFormat = --result-format; -TestRunner = --test-runner; -TargetOrg = --target-org.
+        Parameter to flag: -ApiName = --api-name; -WaitMinutes = --wait; -ExtendedDetails = --verbose; -OutputDirectory = --output-dir; -ResultFormat = --result-format; -TestRunner = --test-runner; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER ApiName
@@ -333,7 +333,7 @@ function Start-SalesforceAgentTest {
     .PARAMETER ExtendedDetails
     Show the generated data, such as the full response of each test, in the results. Adds --verbose.
 
-    .PARAMETER OutputDir
+    .PARAMETER OutputDirectory
     Folder to write the results files to. Passed to sf as --output-dir.
 
     .PARAMETER ResultFormat
@@ -369,7 +369,7 @@ function Start-SalesforceAgentTest {
         [Parameter(Mandatory = $true)][string] $ApiName,
         [Parameter(Mandatory = $false)][ValidateRange(1, 1440)][int] $WaitMinutes,
         [Parameter(Mandatory = $false)][switch] $ExtendedDetails,
-        [Parameter(Mandatory = $false)][string] $OutputDir,
+        [Parameter(Mandatory = $false)][string] $OutputDirectory,
         [Parameter(Mandatory = $false)][ValidateSet('json', 'human', 'junit', 'tap')][string] $ResultFormat,
         [Parameter(Mandatory = $false)][ValidateSet('agentforce-studio', 'testing-center')][string] $TestRunner,
         [Parameter(Mandatory = $false)][string] $TargetOrg
@@ -382,7 +382,7 @@ function Start-SalesforceAgentTest {
     $arguments = @('agent', 'test', 'run', '--api-name', $ApiName)
     if ($PSBoundParameters.ContainsKey('WaitMinutes')) { $arguments += @('--wait', $WaitMinutes) }
     if ($ExtendedDetails) { $arguments += '--verbose' }
-    if ($OutputDir) { $arguments += @('--output-dir', $OutputDir) }
+    if ($OutputDirectory) { $arguments += @('--output-dir', $OutputDirectory) }
     if ($TestRunner) { $arguments += @('--test-runner', $TestRunner) }
     if ($ResultFormat) { $arguments += @('--result-format', $ResultFormat) }
     if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
@@ -405,7 +405,7 @@ function Get-SalesforceAgentTestResult {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf agent test results (plugin @salesforce/plugin-agent)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -JobId = --job-id; -ExtendedDetails = --verbose; -OutputDir = --output-dir; -ResultFormat = --result-format; -TestRunner = --test-runner; -TargetOrg = --target-org.
+        Parameter to flag: -JobId = --job-id; -ExtendedDetails = --verbose; -OutputDirectory = --output-dir; -ResultFormat = --result-format; -TestRunner = --test-runner; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER JobId
@@ -414,7 +414,7 @@ function Get-SalesforceAgentTestResult {
     .PARAMETER ExtendedDetails
     Show the generated data, such as the full response of each test, in the results. Adds --verbose.
 
-    .PARAMETER OutputDir
+    .PARAMETER OutputDirectory
     Folder to write the results files to. Passed to sf as --output-dir.
 
     .PARAMETER ResultFormat
@@ -446,7 +446,7 @@ function Get-SalesforceAgentTestResult {
     Param(
         [Parameter(Mandatory = $true)][string] $JobId,
         [Parameter(Mandatory = $false)][switch] $ExtendedDetails,
-        [Parameter(Mandatory = $false)][string] $OutputDir,
+        [Parameter(Mandatory = $false)][string] $OutputDirectory,
         [Parameter(Mandatory = $false)][ValidateSet('json', 'human', 'junit', 'tap')][string] $ResultFormat,
         [Parameter(Mandatory = $false)][ValidateSet('agentforce-studio', 'testing-center')][string] $TestRunner,
         [Parameter(Mandatory = $false)][string] $TargetOrg
@@ -460,7 +460,7 @@ function Get-SalesforceAgentTestResult {
 
     $arguments = @('agent', 'test', 'results', '--job-id', $JobId)
     if ($ExtendedDetails) { $arguments += '--verbose' }
-    if ($OutputDir) { $arguments += @('--output-dir', $OutputDir) }
+    if ($OutputDirectory) { $arguments += @('--output-dir', $OutputDirectory) }
     if ($TestRunner) { $arguments += @('--test-runner', $TestRunner) }
     if ($ResultFormat) { $arguments += @('--result-format', $ResultFormat) }
     if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
@@ -657,7 +657,7 @@ function New-SalesforceAgentAuthoringBundle {
 
     .DESCRIPTION
     Writes files into the project, so it asks for confirmation and supports -WhatIf. The CLI requires -Name (the agent label) and either -Spec
-    (an agent spec file made by the agent plugin) or -NoSpec to generate a blank bundle; both are checked before the CLI is called. -OutputDir is where the bundle goes (the CLI default is the project's authoring bundle folder). Returns the CLI result, which includes
+    (an agent spec file made by the agent plugin) or -NoSpec to generate a blank bundle; both are checked before the CLI is called. -OutputDirectory is where the bundle goes (the CLI default is the project's authoring bundle folder). Returns the CLI result, which includes
     the paths written. Needs the @salesforce/plugin-agent plugin, a recent version, and Agentforce enabled in the org.
 
     Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below one): the CLI refuses this command anywhere else.
@@ -666,7 +666,7 @@ function New-SalesforceAgentAuthoringBundle {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf agent generate authoring-bundle (plugin @salesforce/plugin-agent)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -Name = --name; -ApiName = --api-name; -Spec = --spec; -NoSpec = --no-spec; -OutputDir = --output-dir; -ForceOverwrite = --force-overwrite; -TargetOrg = --target-org.
+        Parameter to flag: -Name = --name; -ApiName = --api-name; -Spec = --spec; -NoSpec = --no-spec; -OutputDirectory = --output-dir; -ForceOverwrite = --force-overwrite; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER Name
@@ -681,7 +681,7 @@ function New-SalesforceAgentAuthoringBundle {
     .PARAMETER NoSpec
     Skip prompting for an agent spec and use the default Agent Script boilerplate in the generated authoring bundle. Adds --no-spec.
 
-    .PARAMETER OutputDir
+    .PARAMETER OutputDirectory
     Directory where the authoring bundle files are generated. Passed to sf as --output-dir.
 
     .PARAMETER ForceOverwrite
@@ -716,7 +716,7 @@ function New-SalesforceAgentAuthoringBundle {
         [Parameter(Mandatory = $false)][string] $ApiName,
         [Parameter(Mandatory = $false)][string] $Spec,
         [Parameter(Mandatory = $false)][switch] $NoSpec,
-        [Parameter(Mandatory = $false)][string] $OutputDir,
+        [Parameter(Mandatory = $false)][string] $OutputDirectory,
         [Parameter(Mandatory = $false)][switch] $ForceOverwrite,
         [Parameter(Mandatory = $false)][string] $TargetOrg
     )
@@ -734,7 +734,7 @@ function New-SalesforceAgentAuthoringBundle {
     if ($ApiName) { $arguments += @('--api-name', $ApiName) }
     if ($Spec) { $arguments += @('--spec', $Spec) }
     if ($NoSpec) { $arguments += '--no-spec' }
-    if ($OutputDir) { $arguments += @('--output-dir', $OutputDir) }
+    if ($OutputDirectory) { $arguments += @('--output-dir', $OutputDirectory) }
     if ($ForceOverwrite) { $arguments += '--force-overwrite' }
     if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
     $arguments += '--json'
@@ -1063,7 +1063,7 @@ function Open-SalesforceAgent {
 
 #region Agent creation and specs
 
-# Wraps sf agent create and the agent generate commands. The generators write local files; New-SalesforceAgentSpec with -FullInterview and New-SalesforceAgentTestSpec ask questions, so they run through Invoke-Salesforce -Interactive.
+# Wraps sf agent create and the agent generate commands. The generators write local files; New-SalesforceAgentSpecification with -FullInterview and New-SalesforceAgentTestSpecification ask questions, so they run through Invoke-Salesforce -Interactive.
 
 function Assert-SalesforceAgentInteractiveSession {
     # Private: stops with a clear message when the session cannot ask questions, so an interactive command does not wait for input that never comes.
@@ -1098,7 +1098,7 @@ function New-SalesforceAgent {
     Creates an agent in an org from a local agent spec file.
 
     .DESCRIPTION
-    Runs sf agent create. The agent spec is the YAML file made by New-SalesforceAgentSpec. With -Preview the CLI shows what it would create without creating it. Supports -WhatIf and -Confirm; it does not prompt by default.
+    Runs sf agent create. The agent spec is the YAML file made by New-SalesforceAgentSpecification. With -Preview the CLI shows what it would create without creating it. Supports -WhatIf and -Confirm; it does not prompt by default.
 
     Run it inside a Salesforce DX project (a folder with sfdx-project.json, or below one): the CLI refuses this command anywhere else.
 
@@ -1168,7 +1168,7 @@ function New-SalesforceAgent {
     return Show-SalesforceResult -Result $result
 }
 
-function New-SalesforceAgentSpec {
+function New-SalesforceAgentSpecification {
     <#
     .SYNOPSIS
     Generates an agent spec: a YAML file that describes what an agent can do, with AI-suggested topics.
@@ -1234,7 +1234,7 @@ function New-SalesforceAgentSpec {
     Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 
     .EXAMPLE
-    New-SalesforceAgentSpec -Role 'Answers order questions' -CompanyName Acme -CompanyDescription 'We sell anvils' -Type customer -Tone casual -OutputFile .\specs\orders.yaml -TargetOrg dev1
+    New-SalesforceAgentSpecification -Role 'Answers order questions' -CompanyName Acme -CompanyDescription 'We sell anvils' -Type customer -Tone casual -OutputFile .\specs\orders.yaml -TargetOrg dev1
     Generate a spec without any questions.
 
     .LINK
@@ -1316,7 +1316,7 @@ function New-SalesforceAgentTemplate {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf agent generate template (plugin @salesforce/plugin-agent)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -AgentFile = --agent-file; -AgentVersion = --agent-version; -SourceOrg = --source-org; -OutputDir = --output-dir.
+        Parameter to flag: -AgentFile = --agent-file; -AgentVersion = --agent-version; -SourceOrg = --source-org; -OutputDirectory = --output-dir.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER AgentFile
@@ -1328,7 +1328,7 @@ function New-SalesforceAgentTemplate {
     .PARAMETER SourceOrg
     Username or alias of the org the agent was retrieved from. Passed to sf as --source-org. Required.
 
-    .PARAMETER OutputDir
+    .PARAMETER OutputDirectory
     Folder to write the template to. The CLI default is the project's default package folder. Passed to sf as --output-dir.
 
     .EXAMPLE
@@ -1352,11 +1352,11 @@ function New-SalesforceAgentTemplate {
         [Parameter(Mandatory = $true)][string] $AgentFile,
         [Parameter(Mandatory = $true)][ValidateRange(1, 9999)][int] $AgentVersion,
         [Parameter(Mandatory = $true)][string] $SourceOrg,
-        [Parameter(Mandatory = $false)][string] $OutputDir
+        [Parameter(Mandatory = $false)][string] $OutputDirectory
     )
     if (-not (Test-Path -LiteralPath $AgentFile -PathType Leaf)) { throw "Agent file '$AgentFile' does not exist." }
     $arguments = @('agent', 'generate', 'template', '--agent-file', $AgentFile, '--agent-version', $AgentVersion, '--source-org', $SourceOrg)
-    if ($OutputDir) { $arguments += @('--output-dir', $OutputDir) }
+    if ($OutputDirectory) { $arguments += @('--output-dir', $OutputDirectory) }
     $arguments += '--json'
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
     Assert-SalesforceAgentPlugin -CommonParams $commonParams
@@ -1364,7 +1364,7 @@ function New-SalesforceAgentTemplate {
     return Show-SalesforceResult -Result $result
 }
 
-function New-SalesforceAgentTestSpec {
+function New-SalesforceAgentTestSpecification {
     <#
     .SYNOPSIS
     Generates an agent test spec: a YAML file that lists the test cases of an agent.
@@ -1392,7 +1392,7 @@ function New-SalesforceAgentTestSpec {
     The test runner that holds or runs the test. Valid values: agentforce-studio, testing-center. Passed to sf as --test-runner.
 
     .EXAMPLE
-    New-SalesforceAgentTestSpec -OutputFile .\specs\orders-testSpec.yaml
+    New-SalesforceAgentTestSpecification -OutputFile .\specs\orders-testSpec.yaml
     Answer the questions to build a spec.
 
     .LINK
@@ -1443,7 +1443,7 @@ function New-SalesforceAgentTest {
     Creates an agent test in an org from a local test spec file.
 
     .DESCRIPTION
-    Runs sf agent test create. The spec is the YAML file made by New-SalesforceAgentTestSpec. With -Preview the CLI shows what it would create without creating it. Supports -WhatIf and -Confirm; it does not prompt by default.
+    Runs sf agent test create. The spec is the YAML file made by New-SalesforceAgentTestSpecification. With -Preview the CLI shows what it would create without creating it. Supports -WhatIf and -Confirm; it does not prompt by default.
 
     SALESFORCE CLI
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
@@ -1528,7 +1528,7 @@ function Resume-SalesforceAgentTest {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf agent test resume (plugin @salesforce/plugin-agent)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -JobId = --job-id; -UseMostRecent = --use-most-recent; -WaitMinutes = --wait; -ExtendedDetails = --verbose; -OutputDir = --output-dir; -ResultFormat = --result-format; -TestRunner = --test-runner; -TargetOrg = --target-org.
+        Parameter to flag: -JobId = --job-id; -UseMostRecent = --use-most-recent; -WaitMinutes = --wait; -ExtendedDetails = --verbose; -OutputDirectory = --output-dir; -ResultFormat = --result-format; -TestRunner = --test-runner; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER JobId
@@ -1543,7 +1543,7 @@ function Resume-SalesforceAgentTest {
     .PARAMETER ExtendedDetails
     Show the generated data, such as the full response of each test, in the results. Adds --verbose.
 
-    .PARAMETER OutputDir
+    .PARAMETER OutputDirectory
     Folder to write the results files to. Passed to sf as --output-dir.
 
     .PARAMETER ResultFormat
@@ -1577,7 +1577,7 @@ function Resume-SalesforceAgentTest {
         [Parameter(Mandatory = $true, ParameterSetName = 'MostRecent')][switch] $UseMostRecent,
         [Parameter(Mandatory = $false)][ValidateRange(1, 1440)][int] $WaitMinutes,
         [Parameter(Mandatory = $false)][switch] $ExtendedDetails,
-        [Parameter(Mandatory = $false)][string] $OutputDir,
+        [Parameter(Mandatory = $false)][string] $OutputDirectory,
         [Parameter(Mandatory = $false)][ValidateSet('json', 'human', 'junit', 'tap')][string] $ResultFormat,
         [Parameter(Mandatory = $false)][ValidateSet('agentforce-studio', 'testing-center')][string] $TestRunner,
         [Parameter(Mandatory = $false)][string] $TargetOrg
@@ -1586,7 +1586,7 @@ function Resume-SalesforceAgentTest {
     if ($PSCmdlet.ParameterSetName -eq 'MostRecent') { $arguments += '--use-most-recent' } else { $arguments += @('--job-id', $JobId) }
     if ($PSBoundParameters.ContainsKey('WaitMinutes')) { $arguments += @('--wait', $WaitMinutes) }
     if ($ExtendedDetails) { $arguments += '--verbose' }
-    if ($OutputDir) { $arguments += @('--output-dir', $OutputDir) }
+    if ($OutputDirectory) { $arguments += @('--output-dir', $OutputDirectory) }
     if ($TestRunner) { $arguments += @('--test-runner', $TestRunner) }
     if ($ResultFormat) { $arguments += @('--result-format', $ResultFormat) }
     if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
@@ -1982,7 +1982,7 @@ function Invoke-SalesforceAgentPreview {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf agent preview (plugin @salesforce/plugin-agent)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -ApiName = --api-name; -AuthoringBundle = --authoring-bundle; -ContextVariables = --context-variables; -ContextVariablesJson = --context-variables-json; -ApexDebug = --apex-debug; -UseLiveActions = --use-live-actions; -OutputDir = --output-dir; -TargetOrg = --target-org.
+        Parameter to flag: -ApiName = --api-name; -AuthoringBundle = --authoring-bundle; -ContextVariables = --context-variables; -ContextVariablesJson = --context-variables-json; -ApexDebug = --apex-debug; -UseLiveActions = --use-live-actions; -OutputDirectory = --output-dir; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER ApiName
@@ -2003,7 +2003,7 @@ function Invoke-SalesforceAgentPreview {
     .PARAMETER UseLiveActions
     Run the real actions of the agent, which can change data. Only for an authoring bundle. Adds --use-live-actions.
 
-    .PARAMETER OutputDir
+    .PARAMETER OutputDirectory
     Folder to save the conversation transcript and traces to. Passed to sf as --output-dir.
 
     .PARAMETER TargetOrg
@@ -2033,7 +2033,7 @@ function Invoke-SalesforceAgentPreview {
         [Parameter(Mandatory = $false)][string] $ContextVariablesJson,
         [Parameter(Mandatory = $false)][switch] $ApexDebug,
         [Parameter(Mandatory = $false)][switch] $UseLiveActions,
-        [Parameter(Mandatory = $false)][string] $OutputDir,
+        [Parameter(Mandatory = $false)][string] $OutputDirectory,
         [Parameter(Mandatory = $false)][string] $TargetOrg
     )
     if ($ContextVariables -and $ContextVariablesJson) { throw 'Use -ContextVariables or -ContextVariablesJson, not both.' }
@@ -2056,7 +2056,7 @@ function Invoke-SalesforceAgentPreview {
     if ($ContextVariablesJson) { $arguments += @('--context-variables-json', $ContextVariablesJson) }
     if ($ApexDebug) { $arguments += '--apex-debug' }
     if ($UseLiveActions) { $arguments += '--use-live-actions' }
-    if ($OutputDir) { $arguments += @('--output-dir', $OutputDir) }
+    if ($OutputDirectory) { $arguments += @('--output-dir', $OutputDirectory) }
     if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
     Assert-SalesforceAgentPlugin -CommonParams $commonParams

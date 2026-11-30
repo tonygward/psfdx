@@ -629,7 +629,7 @@ Describe 'psfdx-packages sf package parity (issue 250)' {
                 Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly
             }
             It 'Retrieve-SalesforcePackageVersion passes the output folder' {
-                Retrieve-SalesforcePackageVersion -PackageVersionId $script:VerId -OutputDir 'out dir' -TargetDevHub hub | Out-Null
+                Retrieve-SalesforcePackageVersion -PackageVersionId $script:VerId -OutputDirectory 'out dir' -TargetDevHub hub | Out-Null
                 Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq "package|version|retrieve|--package|$($script:VerId)|--output-dir|out dir|--target-dev-hub|hub|--json" }
             }
             It 'ancestry and dependencies pass their options' {

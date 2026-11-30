@@ -824,7 +824,7 @@ function Get-SalesforceRecordType {
     return Select-SalesforceRecords -Query $query -TargetOrg $TargetOrg
 }
 
-function Get-SalesforceSObjectRecordCount {
+function Get-SalesforceObjectRecordCount {
     <#
     .SYNOPSIS
     Shows how many records objects have in an org.
@@ -844,7 +844,7 @@ function Get-SalesforceSObjectRecordCount {
     Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 
     .EXAMPLE
-    Get-SalesforceSObjectRecordCount -SObject Account, Contact -TargetOrg dev1
+    Get-SalesforceObjectRecordCount -SObject Account, Contact -TargetOrg dev1
     Record counts of Account and Contact.
 
     .LINK

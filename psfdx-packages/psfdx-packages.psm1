@@ -1348,26 +1348,26 @@ function Retrieve-SalesforcePackageVersion {
     Downloads the metadata of a package version into a folder.
 
     .DESCRIPTION
-    Runs sf package version retrieve. It works only for second-generation managed package versions and unlocked package versions. The metadata is written under -OutputDir.
+    Runs sf package version retrieve. It works only for second-generation managed package versions and unlocked package versions. The metadata is written under -OutputDirectory.
 
     SALESFORCE CLI
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf package version retrieve (plugin @salesforce/plugin-packaging)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -PackageVersionId = --package; -OutputDir = --output-dir; -TargetDevHub = --target-dev-hub.
+        Parameter to flag: -PackageVersionId = --package; -OutputDirectory = --output-dir; -TargetDevHub = --target-dev-hub.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER PackageVersionId
     ID (starts with 04t) or alias of the package version to retrieve. Passed to sf as --package. Required.
 
-    .PARAMETER OutputDir
+    .PARAMETER OutputDirectory
     Folder to write the metadata to. By default the CLI uses a temporary folder and reports it. Passed to sf as --output-dir.
 
     .PARAMETER TargetDevHub
     Username or alias of the Dev Hub org. Not required if the `target-dev-hub` configuration variable is already set. Passed to sf as --target-dev-hub.
 
     .EXAMPLE
-    Retrieve-SalesforcePackageVersion -PackageVersionId 04txx0000000001AAA -OutputDir .\pkg-source -TargetDevHub devhub
+    Retrieve-SalesforcePackageVersion -PackageVersionId 04txx0000000001AAA -OutputDirectory .\pkg-source -TargetDevHub devhub
     Download the version's metadata.
 
     .LINK
@@ -1385,11 +1385,11 @@ function Retrieve-SalesforcePackageVersion {
     [CmdletBinding()]
     Param(
         [Parameter(Mandatory = $true)][string] $PackageVersionId,
-        [Parameter(Mandatory = $false)][string] $OutputDir,
+        [Parameter(Mandatory = $false)][string] $OutputDirectory,
         [Parameter(Mandatory = $false)][string] $TargetDevHub
     )
     $arguments = @('package', 'version', 'retrieve', '--package', $PackageVersionId)
-    if ($OutputDir) { $arguments += @('--output-dir', $OutputDir) }
+    if ($OutputDirectory) { $arguments += @('--output-dir', $OutputDirectory) }
     if ($PSBoundParameters.ContainsKey('TargetDevHub') -and -not [string]::IsNullOrWhiteSpace($TargetDevHub)) { $arguments += @('--target-dev-hub', $TargetDevHub) }
     $arguments += '--json'
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters

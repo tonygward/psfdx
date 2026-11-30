@@ -50,7 +50,7 @@ Describe 'psfdx against a real scratch org' -Skip:(-not $script:Enabled) {
             @(Get-SalesforceAuthorizations | Where-Object { $_.username -eq $org.username }).Count | Should -BeGreaterThan 0
         }
         It 'counts Account records and lists Apex classes' {
-            { Get-SalesforceSObjectRecordCount -SObject Account -TargetOrg $script:Org } | Should -Not -Throw
+            { Get-SalesforceObjectRecordCount -SObject Account -TargetOrg $script:Org } | Should -Not -Throw
             { Get-SalesforceMetadataComponents -MetadataType ApexClass -TargetOrg $script:Org } | Should -Not -Throw
         }
     }
@@ -116,7 +116,7 @@ Describe 'psfdx against a real scratch org' -Skip:(-not $script:Enabled) {
         It 'retrieves them again by manifest' {
             $out = Join-Path $script:Project 'retrieved'
             New-Item -ItemType Directory -Path $out -Force | Out-Null
-            Retrieve-SalesforceMetadata -Manifest $script:ManifestPath -OutputDir $out -Wait 10 -TargetOrg $script:Org | Out-Null
+            Retrieve-SalesforceMetadata -Manifest $script:ManifestPath -OutputDirectory $out -Wait 10 -TargetOrg $script:Org | Out-Null
             @(Get-ChildItem -LiteralPath $out -Recurse -File).Count | Should -BeGreaterThan 0
         }
         It 'runs the Apex test in one call and returns per-test results' {
@@ -140,16 +140,16 @@ Describe 'psfdx against a real scratch org' -Skip:(-not $script:Enabled) {
         It 'writes a manifest from source and lists the files .forceignore skips' {
             $out = Join-Path $script:Project 'generated'
             New-Item -ItemType Directory -Path $out -Force | Out-Null
-            New-SalesforceManifest -SourceDir (Join-Path $script:Project 'force-app') -Name generated -OutputDir $out | Out-Null
+            New-SalesforceManifest -SourceDirectory (Join-Path $script:Project 'force-app') -Name generated -OutputDirectory $out | Out-Null
             Test-Path -LiteralPath (Join-Path $out 'generated.xml') | Should -BeTrue
             { Get-SalesforceIgnoredFiles } | Should -Not -Throw
         }
         It 'converts source to metadata format and back' {
             $mdapi = Join-Path $script:Project 'mdapi'
             $back = Join-Path $script:Project 'back'
-            ConvertTo-SalesforceMdapiFormat -SourceDir (Join-Path $script:Project 'force-app') -OutputDir $mdapi | Out-Null
+            ConvertTo-SalesforceMetadataApiFormat -SourceDirectory (Join-Path $script:Project 'force-app') -OutputDirectory $mdapi | Out-Null
             @(Get-ChildItem -LiteralPath $mdapi -Recurse -File -Filter 'PsfdxItProbe.cls').Count | Should -BeGreaterThan 0
-            ConvertTo-SalesforceSourceFormat -RootDir $mdapi -OutputDir $back | Out-Null
+            ConvertTo-SalesforceSourceFormat -RootDirectory $mdapi -OutputDirectory $back | Out-Null
             @(Get-ChildItem -LiteralPath $back -Recurse -File -Filter 'PsfdxItProbe.cls').Count | Should -BeGreaterThan 0
         }
         It 'previews a source-tracking reset without changing anything' {

@@ -1248,8 +1248,15 @@ Describe 'Code Analyzer' {
             }
             It 'rejects bad inputs without calling the CLI' {
                 { Invoke-SalesforceCodeAnalyzer -Workspace (Join-Path $TestDrive 'nope') } | Should -Throw -ExpectedMessage '*does not exist*'
-                { Invoke-SalesforceCodeAnalyzer -ConfigFile (Join-Path $TestDrive 'nope.yml') } | Should -Throw -ExpectedMessage '*does not exist*'
+                { Invoke-SalesforceCodeAnalyzer -ConfigurationFile (Join-Path $TestDrive 'nope.yml') } | Should -Throw -ExpectedMessage '*does not exist*'
                 { Invoke-SalesforceCodeAnalyzer -SeverityThreshold 9 } | Should -Throw
+                Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
+            }
+            It 'still accepts the old -ConfigFile name on every code analyzer command' {
+                { Invoke-SalesforceCodeAnalyzer -ConfigFile (Join-Path $TestDrive 'nope.yml') } | Should -Throw -ExpectedMessage '*does not exist*'
+                foreach ($name in 'Invoke-SalesforceCodeAnalyzer', 'Get-SalesforceCodeAnalyzerRule', 'Get-SalesforceCodeAnalyzerConfiguration') {
+                    (Get-Command $name).Parameters['ConfigurationFile'].Aliases | Should -Contain 'ConfigFile'
+                }
                 Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
             }
         }
@@ -1430,14 +1437,14 @@ Describe 'psfdx-development Apex and Code Analyzer parity (issue 253)' {
             }
         }
 
-        Context 'Get-SalesforceCodeAnalyzerConfig' {
+        Context 'Get-SalesforceCodeAnalyzerConfiguration' {
             BeforeEach {
                 $script:Body = "# CODE ANALYZER CONFIGURATION`nlog_level: 4`nrules:`n  pmd:`n    ApexCRUDViolation:`n      severity: 2`n"
             }
             It 'passes every option and returns the YAML as one string' {
                 $ws = Join-Path $TestDrive 'ws'; New-Item -ItemType Directory -Path $ws | Out-Null
                 $cfg = Join-Path $TestDrive 'code-analyzer.yml'; Set-Content -LiteralPath $cfg -Value 'log_level: 4'
-                $yaml = Get-SalesforceCodeAnalyzerConfig -Workspace $ws -Target 'force-app/**/*.cls' -RuleSelector 'Recommended', 'Security' -ConfigFile $cfg -IncludeUnmodifiedRules -NoSuppressions
+                $yaml = Get-SalesforceCodeAnalyzerConfiguration -Workspace $ws -Target 'force-app/**/*.cls' -RuleSelector 'Recommended', 'Security' -ConfigurationFile $cfg -IncludeUnmodifiedRules -NoSuppressions
                 $a = $script:Seen
                 ($a[0..10] -join '|') | Should -Be "code-analyzer|config|--workspace|$ws|--target|force-app/**/*.cls|--rule-selector|Recommended|--rule-selector|Security|--config-file"
                 $a[11] | Should -Be $cfg
@@ -1448,17 +1455,17 @@ Describe 'psfdx-development Apex and Code Analyzer parity (issue 253)' {
                 $yaml | Should -BeLike '*log_level: 4*'
             }
             It 'removes its temporary file, and keeps the file the caller asked for' {
-                Get-SalesforceCodeAnalyzerConfig | Out-Null
+                Get-SalesforceCodeAnalyzerConfiguration | Out-Null
                 Test-Path -LiteralPath $script:SeenFiles[0] | Should -BeFalse
                 $out = Join-Path $TestDrive 'saved.yml'
-                $yaml = Get-SalesforceCodeAnalyzerConfig -OutputFile $out
+                $yaml = Get-SalesforceCodeAnalyzerConfiguration -OutputFile $out
                 Test-Path -LiteralPath $out | Should -BeTrue
                 (Get-Content -LiteralPath $out -Raw) | Should -Be $yaml
             }
             It 'reads a relative -OutputFile from the PowerShell location, not the process folder' {
                 Push-Location -LiteralPath $TestDrive
                 try {
-                    $yaml = Get-SalesforceCodeAnalyzerConfig -OutputFile '.\relative.yml'
+                    $yaml = Get-SalesforceCodeAnalyzerConfiguration -OutputFile '.\relative.yml'
                     $script:Seen[$script:Seen.IndexOf('--output-file') + 1] | Should -Be (Join-Path $TestDrive 'relative.yml')
                     $yaml | Should -BeLike '*log_level: 4*'
                     Test-Path -LiteralPath (Join-Path $TestDrive 'relative.yml') | Should -BeTrue
@@ -1466,33 +1473,33 @@ Describe 'psfdx-development Apex and Code Analyzer parity (issue 253)' {
             }
             It 'checks workspace, config file and output folder before running sf' {
                 Mock Invoke-Salesforce { throw 'must not run' }
-                { Get-SalesforceCodeAnalyzerConfig -Workspace (Join-Path $TestDrive 'nope') } | Should -Throw -ExpectedMessage '*does not exist*'
-                { Get-SalesforceCodeAnalyzerConfig -ConfigFile (Join-Path $TestDrive 'nope.yml') } | Should -Throw -ExpectedMessage '*does not exist*'
-                { Get-SalesforceCodeAnalyzerConfig -OutputFile (Join-Path $TestDrive 'nofolder/out.yml') } | Should -Throw -ExpectedMessage '*does not exist*'
+                { Get-SalesforceCodeAnalyzerConfiguration -Workspace (Join-Path $TestDrive 'nope') } | Should -Throw -ExpectedMessage '*does not exist*'
+                { Get-SalesforceCodeAnalyzerConfiguration -ConfigurationFile (Join-Path $TestDrive 'nope.yml') } | Should -Throw -ExpectedMessage '*does not exist*'
+                { Get-SalesforceCodeAnalyzerConfiguration -OutputFile (Join-Path $TestDrive 'nofolder/out.yml') } | Should -Throw -ExpectedMessage '*does not exist*'
             }
             It 'throws PsfdxCodeAnalyzerFailed with the CLI text, and guides when the plugin is missing' {
                 $script:Body = $null; $script:Exit = 1; $script:Stdout = 'Config file is invalid.'
                 $err = $null
-                try { Get-SalesforceCodeAnalyzerConfig } catch { $err = $_ }
+                try { Get-SalesforceCodeAnalyzerConfiguration } catch { $err = $_ }
                 $err.FullyQualifiedErrorId | Should -Be 'PsfdxCodeAnalyzerFailed'
                 $err.Exception.Message | Should -BeLike '*Config file is invalid*'
                 $script:Exit = 2; $script:Stdout = 'Error: code-analyzer is not a sf command.'
-                { Get-SalesforceCodeAnalyzerConfig } | Should -Throw -ExpectedMessage '*Install-SalesforcePlugin -Name code-analyzer*'
+                { Get-SalesforceCodeAnalyzerConfiguration } | Should -Throw -ExpectedMessage '*Install-SalesforcePlugin -Name code-analyzer*'
             }
             It 'treats a successful run that wrote nothing as a failure' {
                 $script:Body = $null; $script:Exit = 0
-                { Get-SalesforceCodeAnalyzerConfig } | Should -Throw
+                { Get-SalesforceCodeAnalyzerConfiguration } | Should -Throw
             }
         }
 
-        Context 'Get-SalesforceCodeAnalyzerAst' {
+        Context 'Get-SalesforceCodeAnalyzerSyntaxTree' {
             BeforeEach {
                 $script:src = Join-Path $TestDrive 'My Class.cls'
                 Set-Content -LiteralPath $script:src -Value 'public class A {}'
                 $script:Body = '[{"name":"ApexFile","parent":null},{"name":"UserClass","parent":0}]'
             }
             It 'uses json by default and returns one object per node' {
-                $nodes = @(Get-SalesforceCodeAnalyzerAst -File $script:src)
+                $nodes = @(Get-SalesforceCodeAnalyzerSyntaxTree -File $script:src)
                 $a = $script:Seen
                 ($a[0..3] -join '|') | Should -Be "code-analyzer|ast-dump|--file|$($script:src)"
                 ($a[4..5] -join '|') | Should -Be '--format|json'
@@ -1503,36 +1510,36 @@ Describe 'psfdx-development Apex and Code Analyzer parity (issue 253)' {
             }
             It 'passes the language, and returns an XML document for the xml format' {
                 $script:Body = '<ApexFile><UserClass Name="A"/></ApexFile>'
-                $doc = Get-SalesforceCodeAnalyzerAst -File $script:src -Language apex -Format xml
+                $doc = Get-SalesforceCodeAnalyzerSyntaxTree -File $script:src -Language apex -Format xml
                 ($script:Seen[4..7] -join '|') | Should -Be '--language|apex|--format|xml'
                 $doc | Should -BeOfType [xml]
                 $doc.ApexFile.UserClass.Name | Should -Be 'A'
             }
             It 'returns the text when the file is not valid for its format' {
                 $script:Body = 'not json at all'
-                (Get-SalesforceCodeAnalyzerAst -File $script:src) | Should -Be 'not json at all'
+                (Get-SalesforceCodeAnalyzerSyntaxTree -File $script:src) | Should -Be 'not json at all'
             }
             It 'accepts every documented language and rejects others' {
-                foreach ($l in 'apex', 'visualforce', 'html', 'xml', 'javascript') { { Get-SalesforceCodeAnalyzerAst -File $script:src -Language $l } | Should -Not -Throw }
-                { Get-SalesforceCodeAnalyzerAst -File $script:src -Language python } | Should -Throw
-                { Get-SalesforceCodeAnalyzerAst -File $script:src -Format yaml } | Should -Throw
+                foreach ($l in 'apex', 'visualforce', 'html', 'xml', 'javascript') { { Get-SalesforceCodeAnalyzerSyntaxTree -File $script:src -Language $l } | Should -Not -Throw }
+                { Get-SalesforceCodeAnalyzerSyntaxTree -File $script:src -Language python } | Should -Throw
+                { Get-SalesforceCodeAnalyzerSyntaxTree -File $script:src -Format yaml } | Should -Throw
             }
             It 'checks the file and the output folder, and removes its temporary file' {
-                { Get-SalesforceCodeAnalyzerAst -File (Join-Path $TestDrive 'missing.cls') } | Should -Throw -ExpectedMessage '*does not exist*'
-                { Get-SalesforceCodeAnalyzerAst -File $TestDrive } | Should -Throw -ExpectedMessage '*does not exist*'
-                { Get-SalesforceCodeAnalyzerAst -File $script:src -OutputFile (Join-Path $TestDrive 'nofolder/o.json') } | Should -Throw -ExpectedMessage '*does not exist*'
-                Get-SalesforceCodeAnalyzerAst -File $script:src | Out-Null
+                { Get-SalesforceCodeAnalyzerSyntaxTree -File (Join-Path $TestDrive 'missing.cls') } | Should -Throw -ExpectedMessage '*does not exist*'
+                { Get-SalesforceCodeAnalyzerSyntaxTree -File $TestDrive } | Should -Throw -ExpectedMessage '*does not exist*'
+                { Get-SalesforceCodeAnalyzerSyntaxTree -File $script:src -OutputFile (Join-Path $TestDrive 'nofolder/o.json') } | Should -Throw -ExpectedMessage '*does not exist*'
+                Get-SalesforceCodeAnalyzerSyntaxTree -File $script:src | Out-Null
                 Test-Path -LiteralPath $script:SeenFiles[0] | Should -BeFalse
             }
             It 'keeps the output file the caller asked for' {
                 $out = Join-Path $TestDrive 'ast.json'
-                Get-SalesforceCodeAnalyzerAst -File $script:src -OutputFile $out | Out-Null
+                Get-SalesforceCodeAnalyzerSyntaxTree -File $script:src -OutputFile $out | Out-Null
                 Test-Path -LiteralPath $out | Should -BeTrue
             }
             It 'throws PsfdxCodeAnalyzerFailed when Java is missing' {
                 $script:Body = $null; $script:Exit = 1; $script:Stdout = 'Error: spawn java ENOENT'
                 $err = $null
-                try { Get-SalesforceCodeAnalyzerAst -File $script:src } catch { $err = $_ }
+                try { Get-SalesforceCodeAnalyzerSyntaxTree -File $script:src } catch { $err = $_ }
                 $err.FullyQualifiedErrorId | Should -Be 'PsfdxCodeAnalyzerFailed'
                 $err.Exception.Message | Should -BeLike '*spawn java*'
             }
@@ -1670,7 +1677,7 @@ Describe 'psfdx-development Apex and Code Analyzer parity (issue 253)' {
 
         It 'exports the new cmdlets' {
             $exports = (Get-Module psfdx-development).ExportedFunctions.Keys
-            foreach ($n in 'Get-SalesforceCodeAnalyzerConfig', 'Get-SalesforceCodeAnalyzerAst', 'Get-SalesforceApexCompileStatus') { $exports | Should -Contain $n }
+            foreach ($n in 'Get-SalesforceCodeAnalyzerConfiguration', 'Get-SalesforceCodeAnalyzerSyntaxTree', 'Get-SalesforceApexCompileStatus') { $exports | Should -Contain $n }
         }
     }
 }

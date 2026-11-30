@@ -53,7 +53,7 @@
         'Build-SalesforceQuery',
         'New-SalesforceManifest',
         'ConvertTo-SalesforceSourceFormat',
-        'ConvertTo-SalesforceMdapiFormat',
+        'ConvertTo-SalesforceMetadataApiFormat',
         'Enable-SalesforceSourceBehavior',
         'Get-SalesforceIgnoredFiles',
         'Remove-SalesforceSource',

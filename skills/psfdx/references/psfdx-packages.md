@@ -1250,17 +1250,17 @@ Downloads the metadata of a package version into a folder.
 #### Syntax
 
 ```powershell
-Retrieve-SalesforcePackageVersion [-PackageVersionId] <String> [[-OutputDir] <String>] [[-TargetDevHub] <String>] [<CommonParameters>]
+Retrieve-SalesforcePackageVersion [-PackageVersionId] <String> [[-OutputDirectory] <String>] [[-TargetDevHub] <String>] [<CommonParameters>]
 ```
 
 #### Description
 
-Runs sf package version retrieve. It works only for second-generation managed package versions and unlocked package versions. The metadata is written under -OutputDir.
+Runs sf package version retrieve. It works only for second-generation managed package versions and unlocked package versions. The metadata is written under -OutputDirectory.
 
 #### Parameters
 
 - `-PackageVersionId` (String, required): ID (starts with 04t) or alias of the package version to retrieve. Passed to sf as --package. Required.
-- `-OutputDir` (String): Folder to write the metadata to. By default the CLI uses a temporary folder and reports it. Passed to sf as --output-dir.
+- `-OutputDirectory` (String): Folder to write the metadata to. By default the CLI uses a temporary folder and reports it. Passed to sf as --output-dir.
 - `-TargetDevHub` (String): Username or alias of the Dev Hub org. Not required if the `target-dev-hub` configuration variable is already set. Passed to sf as --target-dev-hub.
 
 #### Salesforce CLI
@@ -1270,7 +1270,7 @@ Runs sf package version retrieve. It works only for second-generation managed pa
 #### Examples
 
 ```powershell
-PS> Retrieve-SalesforcePackageVersion -PackageVersionId 04txx0000000001AAA -OutputDir .\pkg-source -TargetDevHub devhub
+PS> Retrieve-SalesforcePackageVersion -PackageVersionId 04txx0000000001AAA -OutputDirectory .\pkg-source -TargetDevHub devhub
 ```
 
 Download the version's metadata.

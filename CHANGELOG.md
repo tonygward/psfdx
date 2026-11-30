@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- psfdx-data, psfdx-metadata, psfdx-development, psfdx-agentforce: Breaking: seven commands have clearer names without jargon or abbreviations. Update scripts that use the old names:
+  - `Get-SalesforceSObjectRecordCount` is now `Get-SalesforceObjectRecordCount`
+  - `ConvertTo-SalesforceMdapiFormat` is now `ConvertTo-SalesforceMetadataApiFormat`
+  - `Get-SalesforceConfig` is now `Get-SalesforceConfiguration`
+  - `Get-SalesforceCodeAnalyzerConfig` is now `Get-SalesforceCodeAnalyzerConfiguration`
+  - `Get-SalesforceCodeAnalyzerAst` is now `Get-SalesforceCodeAnalyzerSyntaxTree`
+  - `New-SalesforceAgentSpec` is now `New-SalesforceAgentSpecification`
+  - `New-SalesforceAgentTestSpec` is now `New-SalesforceAgentTestSpecification`
+- psfdx-metadata, psfdx-development, psfdx-agentforce, psfdx-logs, psfdx-packages: folder parameters spell out "Directory": `-OutputDir`, `-SourceDir`, `-InputDir`, `-ResultsDir`, `-RootDir`, `-MetadataDir` and `-RecordsOutputDir` are now `-OutputDirectory`, `-SourceDirectory`, `-InputDirectory`, `-ResultsDirectory`, `-RootDirectory`, `-MetadataDirectory` and `-RecordsOutputDirectory`, matching the commands that already used the full word. `Enable-SalesforceSourceBehavior -PreserveTempDir` is now `-PreserveTempDirectory`, and the code analyzer commands' `-ConfigFile` is now `-ConfigurationFile`. The old names still work: `-ConfigFile` is kept as an alias, and PowerShell accepts the start of a parameter name for the rest. `New-SalesforceCustomMetadataTypeFromOrg -Sobject` is now spelled `-SObject`, like every other command; parameter names ignore case, so nothing changes for scripts.
+
 ## 0.8.74 - 2026-11-29
 
 - psfdx-metadata: `Retrieve-SalesforceComponent -Type`, `Deploy-SalesforceComponent -Type` and `Get-SalesforceMetadataComponents -MetadataType` no longer refuse metadata types the Salesforce CLI accepts. Child types such as `RecordType`, `ListView`, `WebLink`, `CompactLayout`, `FieldSet`, `CustomLabel`, `WorkflowRule` and the sharing rules now work, and so do types such as `Bot`, `GenAiPlanner`, `ExperienceBundle` and `Territory2` that were missing from the built-in list. A type psfdx does not know gives a warning and is still passed to sf, which reports it if it is really invalid. Tab completion offers every type the CLI lists plus the org's own types, and now asks the org given by `-TargetOrg` instead of always the default org; each org's types are cached separately.

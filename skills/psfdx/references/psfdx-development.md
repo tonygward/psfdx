@@ -8,11 +8,11 @@ Generated from the commands' own help by `site/Update-ModuleReference.ps1`: do n
 
 **Jest tests**: [Debug-SalesforceJest](#debug-salesforcejest), [Install-SalesforceJest](#install-salesforcejest), [New-SalesforceJestTest](#new-salesforcejesttest), [Test-SalesforceJest](#test-salesforcejest), [Watch-SalesforceJest](#watch-salesforcejest)
 
-**Project configuration**: [Disable-SalesforceSourceTracking](#disable-salesforcesourcetracking), [Enable-SalesforceSourceTracking](#enable-salesforcesourcetracking), [Get-SalesforceConfig](#get-salesforceconfig), [Get-SalesforceTargetDevHub](#get-salesforcetargetdevhub), [Get-SalesforceTargetOrg](#get-salesforcetargetorg), [New-SalesforceProject](#new-salesforceproject), [Remove-SalesforceTargetDevHub](#remove-salesforcetargetdevhub), [Remove-SalesforceTargetOrg](#remove-salesforcetargetorg), [Set-SalesforceTargetDevHub](#set-salesforcetargetdevhub), [Set-SalesforceTargetOrg](#set-salesforcetargetorg)
+**Project configuration**: [Disable-SalesforceSourceTracking](#disable-salesforcesourcetracking), [Enable-SalesforceSourceTracking](#enable-salesforcesourcetracking), [Get-SalesforceConfiguration](#get-salesforceconfiguration), [Get-SalesforceTargetDevHub](#get-salesforcetargetdevhub), [Get-SalesforceTargetOrg](#get-salesforcetargetorg), [New-SalesforceProject](#new-salesforceproject), [Remove-SalesforceTargetDevHub](#remove-salesforcetargetdevhub), [Remove-SalesforceTargetOrg](#remove-salesforcetargetorg), [Set-SalesforceTargetDevHub](#set-salesforcetargetdevhub), [Set-SalesforceTargetOrg](#set-salesforcetargetorg)
 
 **Apex**: [Get-SalesforceApexClass](#get-salesforceapexclass), [Get-SalesforceApexCompileStatus](#get-salesforceapexcompilestatus), [Get-SalesforceApexTestResult](#get-salesforceapextestresult), [Get-SalesforceCodeCoverage](#get-salesforcecodecoverage), [Invoke-SalesforceApex](#invoke-salesforceapex), [New-SalesforceApexClass](#new-salesforceapexclass), [New-SalesforceApexTrigger](#new-salesforceapextrigger), [Start-SalesforceApexTest](#start-salesforceapextest), [Test-SalesforceApex](#test-salesforceapex), [Wait-SalesforceApexTest](#wait-salesforceapextest), [Watch-SalesforceApex](#watch-salesforceapex)
 
-**Code Analyzer**: [Get-SalesforceCodeAnalyzerAst](#get-salesforcecodeanalyzerast), [Get-SalesforceCodeAnalyzerConfig](#get-salesforcecodeanalyzerconfig), [Get-SalesforceCodeAnalyzerRule](#get-salesforcecodeanalyzerrule), [Invoke-SalesforceCodeAnalyzer](#invoke-salesforcecodeanalyzer)
+**Code Analyzer**: [Get-SalesforceCodeAnalyzerConfiguration](#get-salesforcecodeanalyzerconfiguration), [Get-SalesforceCodeAnalyzerRule](#get-salesforcecodeanalyzerrule), [Get-SalesforceCodeAnalyzerSyntaxTree](#get-salesforcecodeanalyzersyntaxtree), [Invoke-SalesforceCodeAnalyzer](#invoke-salesforcecodeanalyzer)
 
 **Flow and logic tests**: [Get-SalesforceFlowTestResult](#get-salesforceflowtestresult), [Get-SalesforceLogicTestResult](#get-salesforcelogictestresult), [Test-SalesforceFlow](#test-salesforceflow), [Test-SalesforceLogic](#test-salesforcelogic)
 
@@ -334,7 +334,7 @@ Turn source tracking on for dev1.
 - <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
 - <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
 
-### Get-SalesforceConfig
+### Get-SalesforceConfiguration
 
 #### Synopsis
 
@@ -343,7 +343,7 @@ Lists the Salesforce CLI configuration variables that are set.
 #### Syntax
 
 ```powershell
-Get-SalesforceConfig [<CommonParameters>]
+Get-SalesforceConfiguration [<CommonParameters>]
 ```
 
 #### Description
@@ -357,17 +357,17 @@ Runs sf config list and returns one object per variable (name, value, location: 
 #### Examples
 
 ```powershell
-PS> Get-SalesforceConfig
+PS> Get-SalesforceConfiguration
 ```
 
 Every variable that is set.
 
 #### Remarks
 
-- To see the examples, type: "Get-Help Get-SalesforceConfig -Examples"
-- For more information, type: "Get-Help Get-SalesforceConfig -Detailed"
-- For technical information, type: "Get-Help Get-SalesforceConfig -Full"
-- For online help, type: "Get-Help Get-SalesforceConfig -Online"
+- To see the examples, type: "Get-Help Get-SalesforceConfiguration -Examples"
+- For more information, type: "Get-Help Get-SalesforceConfiguration -Detailed"
+- For technical information, type: "Get-Help Get-SalesforceConfiguration -Full"
+- For online help, type: "Get-Help Get-SalesforceConfiguration -Online"
 
 #### Related Links
 
@@ -1260,56 +1260,7 @@ Deploy and test on every save.
 
 ## Code Analyzer
 
-### Get-SalesforceCodeAnalyzerAst
-
-#### Synopsis
-
-Shows the syntax tree that PMD builds for a source file.
-
-#### Syntax
-
-```powershell
-Get-SalesforceCodeAnalyzerAst [-File] <String> [[-Language] <String>] [[-Format] <String>] [[-OutputFile] <String>] [<CommonParameters>]
-```
-
-#### Description
-
-Runs sf code-analyzer ast-dump. The AST is what PMD sees when it parses the file, which helps you write and debug custom PMD rules. It works for Apex, Visualforce, HTML, XML and JavaScript files, and it needs Java 11 or later. The CLI writes the tree to a file, so psfdx reads that file: with -Format json (the default here) you get one object per node, with its name, attributes, parent and ancestors, as the CLI reports them; with -Format xml you get the raw tree as an XML document. Give -OutputFile to keep the file; without it a temporary file is used and removed.
-
-#### Parameters
-
-- `-File` (String, required): Path of the source file to parse. It must exist and be a file, not a folder. Passed to sf as --file. Required.
-- `-Language` (String): Language of the source file. By default the CLI uses apex. Valid values: apex, visualforce, html, xml, javascript. Passed to sf as --language.
-- `-Format` (String): Format of the tree. Valid values: json, xml. The CLI default is xml; this cmdlet uses json unless you say otherwise, because it gives objects. Passed to sf as --format.
-- `-OutputFile` (String): File to write the tree to. The folder must exist. An existing file is overwritten. Passed to sf as --output-file.
-
-#### Salesforce CLI
-
-- `sf code-analyzer ast-dump`
-
-#### Examples
-
-```powershell
-PS> Get-SalesforceCodeAnalyzerAst -File .\force-app\main\default\classes\MyClass.cls | Select-Object -First 5
-```
-
-The first nodes of an Apex class's tree.
-
-#### Remarks
-
-- To see the examples, type: "Get-Help Get-SalesforceCodeAnalyzerAst -Examples"
-- For more information, type: "Get-Help Get-SalesforceCodeAnalyzerAst -Detailed"
-- For technical information, type: "Get-Help Get-SalesforceCodeAnalyzerAst -Full"
-- For online help, type: "Get-Help Get-SalesforceCodeAnalyzerAst -Online"
-
-#### Related Links
-
-- <https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html>
-- <https://github.com/salesforcecli/plugin-code-analyzer>
-- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
-- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
-
-### Get-SalesforceCodeAnalyzerConfig
+### Get-SalesforceCodeAnalyzerConfiguration
 
 #### Synopsis
 
@@ -1318,19 +1269,19 @@ Shows the current Code Analyzer configuration as YAML.
 #### Syntax
 
 ```powershell
-Get-SalesforceCodeAnalyzerConfig [[-Workspace] <String[]>] [[-Target] <String[]>] [[-RuleSelector] <String[]>] [[-ConfigFile] <String>] [[-OutputFile] <String>] [-IncludeUnmodifiedRules] [-NoSuppressions] [<CommonParameters>]
+Get-SalesforceCodeAnalyzerConfiguration [[-Workspace] <String[]>] [[-Target] <String[]>] [[-RuleSelector] <String[]>] [[-ConfigurationFile] <String>] [[-OutputFile] <String>] [-IncludeUnmodifiedRules] [-NoSuppressions] [<CommonParameters>]
 ```
 
 #### Description
 
-Runs sf code-analyzer config and returns the configuration as one YAML string: the top-level settings and the engine and rule overrides for the selected rules, with any code-analyzer.yml in the current folder (or -ConfigFile) applied. The CLI has no --json flag, so the YAML is read from a file. Give -OutputFile to keep that file, for example to save the state as the new code-analyzer.yml (the CLI keeps the values and overwrites the comments); without it a temporary file is used and removed. A plugin or engine failure throws the CLI message with install guidance.
+Runs sf code-analyzer config and returns the configuration as one YAML string: the top-level settings and the engine and rule overrides for the selected rules, with any code-analyzer.yml in the current folder (or -ConfigurationFile) applied. The CLI has no --json flag, so the YAML is read from a file. Give -OutputFile to keep that file, for example to save the state as the new code-analyzer.yml (the CLI keeps the values and overwrites the comments); without it a temporary file is used and removed. A plugin or engine failure throws the CLI message with install guidance.
 
 #### Parameters
 
 - `-Workspace` (String[]): Set of files that make up your workspace. Each is passed to sf as its own --workspace. Each must exist. Passed to sf as --workspace.
 - `-Target` (String[]): Subset of files within your workspace to target. Each is passed to sf as its own --target. Passed to sf as --target.
 - `-RuleSelector` (String[]): Selection of rules, based on engine name, severity level, rule name, tag, or a combination of criteria. Each is passed to sf as its own --rule-selector. The CLI default is all. Passed to sf as --rule-selector.
-- `-ConfigFile` (String): Path to an existing configuration file to start from. It must exist. Passed to sf as --config-file.
+- `-ConfigurationFile` (String): Path to an existing configuration file to start from. It must exist. Passed to sf as --config-file.
 - `-OutputFile` (String): File to write the configuration state to, in YAML. The folder must exist. An existing file is overwritten. Passed to sf as --output-file.
 - `-IncludeUnmodifiedRules` (switch): Also list the rules whose settings have not been changed, in the rule override settings. Adds --include-unmodified-rules.
 - `-NoSuppressions` (switch): Leave suppressions out of the output configuration. Adds --no-suppressions.
@@ -1342,17 +1293,17 @@ Runs sf code-analyzer config and returns the configuration as one YAML string: t
 #### Examples
 
 ```powershell
-PS> Get-SalesforceCodeAnalyzerConfig
+PS> Get-SalesforceCodeAnalyzerConfiguration
 ```
 
 The YAML for all rules, with the code-analyzer.yml of the current folder applied.
 
 #### Remarks
 
-- To see the examples, type: "Get-Help Get-SalesforceCodeAnalyzerConfig -Examples"
-- For more information, type: "Get-Help Get-SalesforceCodeAnalyzerConfig -Detailed"
-- For technical information, type: "Get-Help Get-SalesforceCodeAnalyzerConfig -Full"
-- For online help, type: "Get-Help Get-SalesforceCodeAnalyzerConfig -Online"
+- To see the examples, type: "Get-Help Get-SalesforceCodeAnalyzerConfiguration -Examples"
+- For more information, type: "Get-Help Get-SalesforceCodeAnalyzerConfiguration -Detailed"
+- For technical information, type: "Get-Help Get-SalesforceCodeAnalyzerConfiguration -Full"
+- For online help, type: "Get-Help Get-SalesforceCodeAnalyzerConfiguration -Online"
 
 #### Related Links
 
@@ -1370,7 +1321,7 @@ Lists the Code Analyzer rules that match a selector (sf code-analyzer rules).
 #### Syntax
 
 ```powershell
-Get-SalesforceCodeAnalyzerRule [[-RuleSelector] <String[]>] [[-Workspace] <String[]>] [[-Target] <String[]>] [[-ConfigFile] <String>] [[-View] <String>] [<CommonParameters>]
+Get-SalesforceCodeAnalyzerRule [[-RuleSelector] <String[]>] [[-Workspace] <String[]>] [[-Target] <String[]>] [[-ConfigurationFile] <String>] [[-View] <String>] [<CommonParameters>]
 ```
 
 #### Description
@@ -1382,7 +1333,7 @@ Returns one object per rule (as the CLI reports it: name, engine, severity, tags
 - `-RuleSelector` (String[]): Selection of rules, based on engine name, severity level, rule name, tag, or a combination of criteria separated by colons. Passed to sf as --rule-selector.
 - `-Workspace` (String[]): Set of files that make up your workspace. Passed to sf as --workspace.
 - `-Target` (String[]): Subset of files within your workspace that you want to target for analysis. Passed to sf as --target.
-- `-ConfigFile` (String): Path to the configuration file used to customize the engines and rules. Passed to sf as --config-file.
+- `-ConfigurationFile` (String): Path to the configuration file used to customize the engines and rules. Passed to sf as --config-file.
 - `-View` (String): How the CLI displays the rules in the terminal. Passed to sf as --view. Valid values: detail, table. The cmdlet reads the rules from a report file, so this changes only the text the CLI prints, not the returned objects.
 
 #### Salesforce CLI
@@ -1409,6 +1360,55 @@ PS> Get-SalesforceCodeAnalyzerRule -RuleSelector Security | Select-Object name, 
 - <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
 - <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
 
+### Get-SalesforceCodeAnalyzerSyntaxTree
+
+#### Synopsis
+
+Shows the syntax tree that PMD builds for a source file.
+
+#### Syntax
+
+```powershell
+Get-SalesforceCodeAnalyzerSyntaxTree [-File] <String> [[-Language] <String>] [[-Format] <String>] [[-OutputFile] <String>] [<CommonParameters>]
+```
+
+#### Description
+
+Runs sf code-analyzer ast-dump. The AST is what PMD sees when it parses the file, which helps you write and debug custom PMD rules. It works for Apex, Visualforce, HTML, XML and JavaScript files, and it needs Java 11 or later. The CLI writes the tree to a file, so psfdx reads that file: with -Format json (the default here) you get one object per node, with its name, attributes, parent and ancestors, as the CLI reports them; with -Format xml you get the raw tree as an XML document. Give -OutputFile to keep the file; without it a temporary file is used and removed.
+
+#### Parameters
+
+- `-File` (String, required): Path of the source file to parse. It must exist and be a file, not a folder. Passed to sf as --file. Required.
+- `-Language` (String): Language of the source file. By default the CLI uses apex. Valid values: apex, visualforce, html, xml, javascript. Passed to sf as --language.
+- `-Format` (String): Format of the tree. Valid values: json, xml. The CLI default is xml; this cmdlet uses json unless you say otherwise, because it gives objects. Passed to sf as --format.
+- `-OutputFile` (String): File to write the tree to. The folder must exist. An existing file is overwritten. Passed to sf as --output-file.
+
+#### Salesforce CLI
+
+- `sf code-analyzer ast-dump`
+
+#### Examples
+
+```powershell
+PS> Get-SalesforceCodeAnalyzerSyntaxTree -File .\force-app\main\default\classes\MyClass.cls | Select-Object -First 5
+```
+
+The first nodes of an Apex class's tree.
+
+#### Remarks
+
+- To see the examples, type: "Get-Help Get-SalesforceCodeAnalyzerSyntaxTree -Examples"
+- For more information, type: "Get-Help Get-SalesforceCodeAnalyzerSyntaxTree -Detailed"
+- For technical information, type: "Get-Help Get-SalesforceCodeAnalyzerSyntaxTree -Full"
+- For online help, type: "Get-Help Get-SalesforceCodeAnalyzerSyntaxTree -Online"
+
+#### Related Links
+
+- <https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html>
+- <https://github.com/salesforcecli/plugin-code-analyzer>
+- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
+- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
+
 ### Invoke-SalesforceCodeAnalyzer
 
 #### Synopsis
@@ -1418,7 +1418,7 @@ Runs Salesforce Code Analyzer over a workspace and returns the findings as objec
 #### Syntax
 
 ```powershell
-Invoke-SalesforceCodeAnalyzer [[-Workspace] <String[]>] [[-Target] <String[]>] [[-RuleSelector] <String[]>] [[-ConfigFile] <String>] [[-SeverityThreshold] <String>] [-ThrowOnThreshold] [-IncludeFixes] [-IncludeSuggestions] [-NoSuppressions] [[-TargetOrg] <String>] [[-View] <String>] [[-OutputFile] <String[]>] [<CommonParameters>]
+Invoke-SalesforceCodeAnalyzer [[-Workspace] <String[]>] [[-Target] <String[]>] [[-RuleSelector] <String[]>] [[-ConfigurationFile] <String>] [[-SeverityThreshold] <String>] [-ThrowOnThreshold] [-IncludeFixes] [-IncludeSuggestions] [-NoSuppressions] [[-TargetOrg] <String>] [[-View] <String>] [[-OutputFile] <String[]>] [<CommonParameters>]
 ```
 
 #### Description
@@ -1430,7 +1430,7 @@ Returns one object with Passed, ThresholdExceeded, ViolationCount, a count per s
 - `-Workspace` (String[]): Set of files that make up your workspace. Passed to sf as --workspace.
 - `-Target` (String[]): Subset of files within your workspace to be targeted for analysis. Passed to sf as --target.
 - `-RuleSelector` (String[]): Selection of rules, based on engine name, severity level, rule name, tag, or a combination of criteria separated by colons. Passed to sf as --rule-selector.
-- `-ConfigFile` (String): Path to the configuration file used to customize the engines and rules. Passed to sf as --config-file.
+- `-ConfigurationFile` (String): Path to the configuration file used to customize the engines and rules. Passed to sf as --config-file.
 - `-SeverityThreshold` (String): Severity level of a found violation that must be met or exceeded to cause this command to fail with a non-zero exit code. Passed to sf as --severity-threshold. Valid values: 1, 2, 3, 4, 5, Critical, High, Moderate, Low, Info.
 - `-ThrowOnThreshold` (switch): Throw an error (id PsfdxCodeAnalyzerThresholdExceeded, with the result as its target object) when a finding meets -SeverityThreshold, instead of returning the findings with ThresholdExceeded set. Meant for CI.
 - `-IncludeFixes` (switch): Include fix data for the violations that have one. Each violation then has a Fixes property, as the CLI reports it. Adds --include-fixes.
