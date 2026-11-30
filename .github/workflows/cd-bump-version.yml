@@ -84,13 +84,25 @@ jobs:
         shell: bash
         env:
           BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
         run: |
-          # VERSION before this merge. A [minor] or [major] pull request that raised VERSION is released as written.
-          previous=""
+          # A [minor] or [major] pull request that raised VERSION is released as written. Decide that from this push's own
+          # before and after commits, not from the checked-out main: an earlier run may already have bumped main since.
+          current=$(tr -d '\r\n ' < VERSION)
+          before=""
+          after=$(git show "$SHA:VERSION" 2>/dev/null | tr -d '\r\n ' || true)
           if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
-            previous=$(git show "$BEFORE:VERSION" 2>/dev/null | tr -d '\r\n ' || true)
+            before=$(git show "$BEFORE:VERSION" 2>/dev/null | tr -d '\r\n ' || true)
           fi
-          echo "VERSION before this merge: ${previous:-unknown}"
+          echo "VERSION before this push: ${before:-unknown}; after it: ${after:-unknown}; on main now: $current"
+          previous="$current"
+          if [ -n "$before" ] && [ -n "$after" ] && [ "$before" != "$after" ] && [ "$after" = "$current" ]; then
+            if [ -n "$(git tag -l "v$current")" ]; then
+              echo "::error::This push set VERSION to $current, which is already released (tag v$current exists); not releasing."; exit 1
+            fi
+            previous="$before"
+            echo "This push set VERSION to $current; releasing it as written."
+          fi
           version=$(node scripts/release/bump.mjs --previous "$previous")
           git config user.name "psfdx release bot"
           git config user.email "psfdx-release-bot@users.noreply.github.com"
