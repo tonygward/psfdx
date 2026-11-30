@@ -96,8 +96,10 @@ jobs:
           fi
           echo "VERSION before this push: ${before:-unknown}; after it: ${after:-unknown}; on main now: $current"
           previous="$current"
-          if [ -n "$before" ] && [ -n "$after" ] && [ "$before" != "$after" ] && [ "$after" = "$current" ] \
-            && [ -z "$(git tag -l "v$current")" ]; then
+          if [ -n "$before" ] && [ -n "$after" ] && [ "$before" != "$after" ] && [ "$after" = "$current" ]; then
+            if [ -n "$(git tag -l "v$current")" ]; then
+              echo "::error::This push set VERSION to $current, which is already released (tag v$current exists); not releasing."; exit 1
+            fi
             previous="$before"
             echo "This push set VERSION to $current; releasing it as written."
           fi
