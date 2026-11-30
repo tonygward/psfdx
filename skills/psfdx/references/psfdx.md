@@ -1720,8 +1720,8 @@ Without -OnBehalfOf the permission sets go to the target org's own user. Returns
 
 #### Parameters
 
-- `-Name` (String[], required): Passed on to Test-SalesforceAssignmentNames -Name. Required.
-- `-OnBehalfOf` (String[]): Passed on to Test-SalesforceAssignmentNames -OnBehalfOf.
+- `-Name` (String[], required): Names of the permission sets to assign, one per value (a value may not contain a comma). Passed to sf as --name, one flag per name. Required.
+- `-OnBehalfOf` (String[]): Usernames or aliases of the users to assign the permission sets to, one per value (a value may not contain a comma). Passed to sf as --on-behalf-of, one flag per user. When omitted, the target org's own user gets them.
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 - `-WhatIf` (switch): 
 - `-Confirm` (switch): 
@@ -1770,8 +1770,8 @@ Supports -WhatIf and -Confirm and asks for confirmation by default.
 
 #### Parameters
 
-- `-Name` (String[], required): Passed on to Test-SalesforceAssignmentNames -Name. Required.
-- `-OnBehalfOf` (String[]): Passed on to Test-SalesforceAssignmentNames -OnBehalfOf.
+- `-Name` (String[], required): Names of the permission set licenses to assign, one per value (a value may not contain a comma). Passed to sf as --name, one flag per name. Required.
+- `-OnBehalfOf` (String[]): Usernames or aliases of the users to assign the licenses to, one per value (a value may not contain a comma). Passed to sf as --on-behalf-of, one flag per user. When omitted, the target org's own user gets them.
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 - `-WhatIf` (switch): 
 - `-Confirm` (switch): 

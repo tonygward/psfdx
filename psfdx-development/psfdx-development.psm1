@@ -2458,7 +2458,7 @@ function Start-SalesforceApexTest {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf apex run test (plugin @salesforce/plugin-apex)
           Flags of this command that psfdx does not pass (across all psfdx cmdlets that run it): --poll-interval, --synchronous
-        Parameter to flag: -TestLevel = --test-level; -CodeCoverage = --code-coverage; -TargetOrg = --target-org.
+        Parameter to flag: -ClassName = --class-names; -TestName = --tests; -SuiteName = --suite-names; -TestLevel = --test-level; -CodeCoverage = --code-coverage; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER ClassName
@@ -2745,7 +2745,7 @@ function Test-SalesforceFlow {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf flow run test (plugin @salesforce/plugin-flow)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -SuiteName = --suite-names; -TestLevel = --test-level; -Synchronous = --synchronous; -ResultFormat = --result-format; -Concise = --concise; -CodeCoverage = --code-coverage; -OutputDirectory = --output-dir; -TargetOrg = --target-org.
+        Parameter to flag: -FlowName = --class-names; -TestName = --tests; -SuiteName = --suite-names; -TestLevel = --test-level; -Synchronous = --synchronous; -ResultFormat = --result-format; -Concise = --concise; -CodeCoverage = --code-coverage; -OutputDirectory = --output-dir; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER FlowName
@@ -2946,7 +2946,7 @@ function Test-SalesforceLogic {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf logic run test (beta) (plugin @salesforce/plugin-apex)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -TestLevel = --test-level; -Synchronous = --synchronous; -WaitMinutes = --wait; -ResultFormat = --result-format; -Concise = --concise; -CodeCoverage = --code-coverage; -CodeCoverageDetailed = --detailed-coverage; -OutputDirectory = --output-dir; -TargetOrg = --target-org.
+        Parameter to flag: -ClassName = --class-names; -TestName = --tests; -SuiteName = --suite-names; -TestCategory = --test-category; -TestLevel = --test-level; -Synchronous = --synchronous; -WaitMinutes = --wait; -ResultFormat = --result-format; -Concise = --concise; -CodeCoverage = --code-coverage; -CodeCoverageDetailed = --detailed-coverage; -OutputDirectory = --output-dir; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER ClassName

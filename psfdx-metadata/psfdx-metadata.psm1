@@ -1193,7 +1193,7 @@ function Retrieve-SalesforceOrg {
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
         Command run: sf project retrieve start (plugin @salesforce/plugin-deploy-retrieve)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -TargetOrg = --target-org.
+        Parameter to flag: -TargetOrg = --from-org (sf project generate manifest) and --target-org (sf project retrieve start); -IncludePackages = --include-packages=unlocked.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER TargetOrg
@@ -1699,7 +1699,7 @@ function Test-SalesforceDeploy {
     Deployment Apex testing level. Passed to sf as --test-level. Default: TestsInOrg. Valid values: SpecificTests, ReferencedTests, TestsInFolder, TestsInOrg, TestsInOrgAndPackages, RelevantTests. NoTests is not offered, because a validation is a check that tests pass. Value mapping to the CLI: SpecificTests = RunSpecifiedTests, ReferencedTests = RunSpecifiedTests, TestsInFolder = RunSpecifiedTests, TestsInOrg = RunLocalTests, TestsInOrgAndPackages = RunAllTestsInOrg, RelevantTests = RunRelevantTests.
 
     .PARAMETER Tests
-    Apex tests to run when --test-level is RunSpecifiedTests.
+    Apex test classes to run with -TestLevel SpecificTests. Passed as one --tests per name.
 
     .PARAMETER IgnoreWarnings
     Ignore warnings and allow a deployment to complete successfully. Adds --ignore-warnings.

@@ -106,7 +106,7 @@ Not verified: nothing here was run against a real org. The help was checked agai
 | `Get-SalesforceApexTestResult` | development | sf command | `sf apex get test` |  |
 | `Get-SalesforceCodeAnalyzerRule` | development | sf command | `sf code-analyzer rules` |  |
 | `Get-SalesforceCodeCoverage` | development | other psfdx cmdlets |  |  |
-| `Get-SalesforceConfig` | development | sf command | `sf config list` |  |
+| `Get-SalesforceConfiguration` | development | sf command | `sf config list` |  |
 | `Get-SalesforceFlowTestResult` | development | sf command | `sf flow get test` |  |
 | `Get-SalesforceLogicTestResult` | development | sf command | `sf logic get test` |  |
 | `Get-SalesforceScratchOrgs` | development | sf command | `sf org list` |  |

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- psfdx, psfdx-development, psfdx-org, psfdx-metadata, psfdx-packages, psfdx-agentforce: the SALESFORCE CLI section of `Get-Help` now lists every parameter that feeds a Salesforce CLI flag. It was missing the test selection parameters of `Start-SalesforceApexTest`, `Test-SalesforceLogic` and `Test-SalesforceFlow`, `Grant-SalesforcePermissionSet -Name` and `-OnBehalfOf` (and the same for `Grant-SalesforcePermissionSetLicense`), `Resume-SalesforceScratchOrg -UseMostRecent`, `Connect-SalesforceJwt -Sandbox`, `Invoke-SalesforceGraphQL -QueryFile`, `Invoke-SalesforceRestRequest -BodyFile`, `Set-SalesforceMcpAssets -AssetList`, and `Retrieve-SalesforceOrg -TargetOrg` (as `--from-org`) and `-IncludePackages`. `Install-SalesforcePackageVersion -WaitMinutes` is documented as passing both `--wait` and `--publish-wait`, which is what it always did.
+- psfdx, psfdx-packages, psfdx-metadata, psfdx-devops: clearer parameter help. `Grant-SalesforcePermissionSet` and `Grant-SalesforcePermissionSetLicense` describe `-Name` and `-OnBehalfOf` instead of naming an internal helper, `Get-SalesforcePackage` describes `-TargetDevHub` and `-ExtendedPackageDetails`, and `Test-SalesforceDeploy -Tests` names the `-TestLevel` value it goes with and the `--tests` flag.
+- psfdx, psfdx-agentforce, psfdx-development, psfdx-logs, psfdx-metadata, psfdx-packages: the module descriptions that `Get-Module` and the PowerShell Gallery show now match what each module contains, as on the website. For example, scratch orgs are no longer listed under psfdx-development, and psfdx-logs mentions flow interviews, login history and event monitoring.
+
 ## 0.8.75 - 2026-11-30
 
 - psfdx-data, psfdx-metadata, psfdx-development, psfdx-agentforce: Breaking: seven commands have clearer names without jargon or abbreviations. Update scripts that use the old names:

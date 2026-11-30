@@ -6,7 +6,7 @@
     Author                = 'Tony Ward'
     CompanyName           = 'psfdx'
     Copyright            = 'Copyright (c) psfdx contributors.'
-    Description           = 'PowerShell helpers for Salesforce packages: list, create, version, promote, install.'
+    Description           = 'Salesforce packages for the Salesforce CLI: create, version, promote, install and track first- and second-generation packages.'
     PowerShellVersion     = '5.1'
     RequiredModules       = @()
     RequiredAssemblies    = @()

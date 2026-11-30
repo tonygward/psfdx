@@ -192,10 +192,10 @@ function Get-SalesforcePackage {
     Exact name of the package. Required.
 
     .PARAMETER TargetDevHub
-    Passed on to Get-SalesforcePackages -TargetDevHub.
+    Username or alias of the Dev Hub org that owns the package. Passed to Get-SalesforcePackages, which passes it to sf as --target-dev-hub.
 
     .PARAMETER ExtendedPackageDetails
-    Passed on to Get-SalesforcePackages -ExtendedPackageDetails.
+    Include extended package details. Passed to Get-SalesforcePackages, which passes it to sf as --verbose.
 
     .EXAMPLE
     Get-SalesforcePackage -Name MyPackage -TargetDevHub devhub
@@ -1116,7 +1116,7 @@ function Install-SalesforcePackageVersion {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf package install (plugin @salesforce/plugin-packaging)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -PackageVersionId = --package; -TargetOrg = --target-org; -NoPrompt = --no-prompt; -WaitMinutes = --publish-wait; -SecurityType = --security-type; -AsObject = --json; -ApexCompile = --apex-compile; -InstallationKey = --installation-key; -UpgradeType = --upgrade-type.
+        Parameter to flag: -PackageVersionId = --package; -TargetOrg = --target-org; -NoPrompt = --no-prompt; -WaitMinutes = --wait and --publish-wait; -SecurityType = --security-type; -AsObject = --json; -ApexCompile = --apex-compile; -InstallationKey = --installation-key; -UpgradeType = --upgrade-type.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER PackageVersionId
@@ -1129,7 +1129,7 @@ function Install-SalesforcePackageVersion {
     Don't prompt for confirmation. Adds --no-prompt.
 
     .PARAMETER WaitMinutes
-    Maximum number of minutes to wait for the Subscriber Package Version ID to become available in the target org before canceling the install request. Passed to sf as --publish-wait. Default: 10.
+    Maximum number of minutes to wait for the installation to finish, and for the Subscriber Package Version ID to become available in the target org before canceling the install request. Passed to sf as both --wait and --publish-wait. Default: 10.
 
     .PARAMETER SecurityType
     Security access type for the installed package. Available options are AdminsOnly and AllUsers. Passed to sf as --security-type. Default: AdminsOnly. Valid values: AllUsers, AdminsOnly.

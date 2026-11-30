@@ -4,7 +4,7 @@
     CompatiblePSEditions = @('Desktop','Core')
     GUID = '5d0b7e0e-3c1a-4a52-9f0e-6b1f4c7a2d93'
     Author = 'Tony Ward'
-    Description = 'Agentforce helpers for the Salesforce CLI agent plugin: agent tests and activation.'
+    Description = 'Agentforce for the Salesforce CLI: create, activate, test and preview agents, authoring bundles and traces, Agentforce Data Libraries and MCP servers.'
     PowerShellVersion = '5.1'
     FunctionsToExport = @(
         'Test-SalesforceAgentPlugin',

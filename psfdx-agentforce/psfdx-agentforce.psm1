@@ -3455,7 +3455,7 @@ function Set-SalesforceMcpAssets {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf agent mcp asset replace (plugin @salesforce/plugin-agent)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -McpServerId = --mcp-server-id; -Assets = --assets; -AssetsFile = --assets-file; -TargetOrg = --target-org.
+        Parameter to flag: -McpServerId = --mcp-server-id; -Assets = --assets; -AssetList = --assets; -AssetsFile = --assets-file; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER McpServerId
