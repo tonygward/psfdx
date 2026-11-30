@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- psfdx: version 1.0.0. Every module in the package moves from 0.8 to 1.0.0; the commands and parameters are the same as in 0.8.76. Run `Update-Module psfdx` to upgrade.
+
 ## 0.8.76 - 2026-11-30
 
 - psfdx, psfdx-development, psfdx-org, psfdx-metadata, psfdx-packages, psfdx-agentforce: the SALESFORCE CLI section of `Get-Help` now lists every parameter that feeds a Salesforce CLI flag. It was missing the test selection parameters of `Start-SalesforceApexTest`, `Test-SalesforceLogic` and `Test-SalesforceFlow`, `Grant-SalesforcePermissionSet -Name` and `-OnBehalfOf` (and the same for `Grant-SalesforcePermissionSetLicense`), `Resume-SalesforceScratchOrg -UseMostRecent`, `Connect-SalesforceJwt -Sandbox`, `Invoke-SalesforceGraphQL -QueryFile`, `Invoke-SalesforceRestRequest -BodyFile`, `Set-SalesforceMcpAssets -AssetList`, and `Retrieve-SalesforceOrg -TargetOrg` (as `--from-org`) and `-IncludePackages`. `Install-SalesforcePackageVersion -WaitMinutes` is documented as passing both `--wait` and `--publish-wait`, which is what it always did.
