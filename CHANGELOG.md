@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.0 - 2026-11-30
+
 - psfdx: version 1.0.0. Every module in the package moves from 0.8 to 1.0.0; the commands and parameters are the same as in 0.8.76. Run `Update-Module psfdx` to upgrade.
 
 ## 0.8.76 - 2026-11-30
