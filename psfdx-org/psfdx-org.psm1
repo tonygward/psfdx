@@ -963,7 +963,7 @@ function Resume-SalesforceScratchOrg {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf org resume scratch (plugin @salesforce/plugin-org)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -JobId = --job-id; -WaitMinutes = --wait.
+        Parameter to flag: -JobId = --job-id; -UseMostRecent = --use-most-recent; -WaitMinutes = --wait.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER JobId

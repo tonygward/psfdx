@@ -21,7 +21,7 @@
     Copyright         = 'Copyright (c) psfdx contributors.'
 
     # Description of the functionality provided by this module
-    Description       = 'PowerShell helpers for Salesforce DX development workflows (projects, scratch orgs, tests, deploy).'
+    Description       = 'Salesforce development for the Salesforce CLI: projects, configuration, Apex tests, Code Analyzer, LWC and generators.'
 
     # Minimum version of the PowerShell engine required by this module
     PowerShellVersion = '5.1'

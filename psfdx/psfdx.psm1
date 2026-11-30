@@ -423,7 +423,7 @@ function Connect-SalesforceJwt {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf org login jwt (plugin @salesforce/plugin-auth)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -ConsumerKey = --client-id; -TargetOrg = --username; -JwtKeyfile = --jwt-key-file; -Alias = --alias; -SetDefault = --set-default; -SetDefaultDevHub = --set-default-dev-hub.
+        Parameter to flag: -ConsumerKey = --client-id; -TargetOrg = --username; -JwtKeyfile = --jwt-key-file; -Sandbox = --instance-url https://test.salesforce.com (otherwise --instance-url https://login.salesforce.com); -Alias = --alias; -SetDefault = --set-default; -SetDefaultDevHub = --set-default-dev-hub.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER ConsumerKey
@@ -1824,14 +1824,14 @@ function Grant-SalesforcePermissionSet {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf org assign permset (plugin @salesforce/plugin-user)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -TargetOrg = --target-org.
+        Parameter to flag: -Name = --name; -OnBehalfOf = --on-behalf-of; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER Name
-    Passed on to Test-SalesforceAssignmentNames -Name. Required.
+    Names of the permission sets to assign, one per value (a value may not contain a comma). Passed to sf as --name, one flag per name. Required.
 
     .PARAMETER OnBehalfOf
-    Passed on to Test-SalesforceAssignmentNames -OnBehalfOf.
+    Usernames or aliases of the users to assign the permission sets to, one per value (a value may not contain a comma). Passed to sf as --on-behalf-of, one flag per user. When omitted, the target org's own user gets them.
 
     .PARAMETER TargetOrg
     Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
@@ -1888,14 +1888,14 @@ function Grant-SalesforcePermissionSetLicense {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf org assign permsetlicense (plugin @salesforce/plugin-user)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -TargetOrg = --target-org.
+        Parameter to flag: -Name = --name; -OnBehalfOf = --on-behalf-of; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER Name
-    Passed on to Test-SalesforceAssignmentNames -Name. Required.
+    Names of the permission set licenses to assign, one per value (a value may not contain a comma). Passed to sf as --name, one flag per name. Required.
 
     .PARAMETER OnBehalfOf
-    Passed on to Test-SalesforceAssignmentNames -OnBehalfOf.
+    Usernames or aliases of the users to assign the licenses to, one per value (a value may not contain a comma). Passed to sf as --on-behalf-of, one flag per user. When omitted, the target org's own user gets them.
 
     .PARAMETER TargetOrg
     Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
@@ -2358,7 +2358,7 @@ function Invoke-SalesforceGraphQL {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf api request graphql (plugin @salesforce/plugin-api)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -Query = --body; -Include = --include; -StreamToFile = --stream-to-file; -TargetOrg = --target-org.
+        Parameter to flag: -Query = --body; -QueryFile = --body; -Include = --include; -StreamToFile = --stream-to-file; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER Query
@@ -2459,7 +2459,7 @@ function Invoke-SalesforceRestRequest {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf api request rest (plugin @salesforce/plugin-api)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -Method = --method; -Body = --body; -File = --file; -Header = --header; -Include = --include; -StreamToFile = --stream-to-file; -TargetOrg = --target-org.
+        Parameter to flag: -Method = --method; -Body = --body; -BodyFile = --body @path; -File = --file; -Header = --header; -Include = --include; -StreamToFile = --stream-to-file; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER Url

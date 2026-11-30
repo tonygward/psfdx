@@ -6,7 +6,7 @@
     Author                = 'Tony Ward'
     CompanyName           = 'psfdx'
     Copyright            = 'Copyright (c) psfdx contributors.'
-    Description           = 'PowerShell helpers for retrieving, deploying, and describing Salesforce metadata.'
+    Description           = 'Salesforce metadata for the Salesforce CLI: retrieve, preview, validate and deploy metadata, convert source, and inspect and compare metadata.'
     PowerShellVersion     = '5.1'
     RequiredModules       = @()
     RequiredAssemblies    = @()

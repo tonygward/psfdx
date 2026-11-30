@@ -294,8 +294,8 @@ Lists the packages with Get-SalesforcePackages and returns the one whose name ma
 #### Parameters
 
 - `-Name` (String, required): Exact name of the package. Required.
-- `-TargetDevHub` (String): Passed on to Get-SalesforcePackages -TargetDevHub.
-- `-ExtendedPackageDetails` (switch): Passed on to Get-SalesforcePackages -ExtendedPackageDetails.
+- `-TargetDevHub` (String): Username or alias of the Dev Hub org that owns the package. Passed to Get-SalesforcePackages, which passes it to sf as --target-dev-hub.
+- `-ExtendedPackageDetails` (switch): Include extended package details. Passed to Get-SalesforcePackages, which passes it to sf as --verbose.
 
 #### Salesforce CLI
 
@@ -689,7 +689,7 @@ Runs sf package install for a version ID (04t...). With -AsObject the result com
 - `-PackageVersionId` (String, required): ID (starts with 04t) or alias of the package version to install. Passed to sf as --package. Required.
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 - `-NoPrompt` (switch): Don't prompt for confirmation. Adds --no-prompt.
-- `-WaitMinutes` (Int32): Maximum number of minutes to wait for the Subscriber Package Version ID to become available in the target org before canceling the install request. Passed to sf as --publish-wait. Default: 10.
+- `-WaitMinutes` (Int32): Maximum number of minutes to wait for the installation to finish, and for the Subscriber Package Version ID to become available in the target org before canceling the install request. Passed to sf as both --wait and --publish-wait. Default: 10.
 - `-SecurityType` (String): Security access type for the installed package. Available options are AdminsOnly and AllUsers. Passed to sf as --security-type. Default: AdminsOnly. Valid values: AllUsers, AdminsOnly.
 - `-AsObject` (switch): Return the install request as an object (adds --json) instead of the CLI's text. Its Id, which starts with 0Hf, is the request ID for Get-SalesforcePackageInstallStatus.
 - `-ApexCompile` (String): Compile all the Apex in the org and the package, or only the Apex in the package, after the install. Passed to sf as --apex-compile. Valid values: all, package. The CLI default is all.

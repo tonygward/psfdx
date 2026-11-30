@@ -150,13 +150,14 @@
     Select-SalesforceRecords
 
 SYNOPSIS
-    Runs a Salesforce SOQL query and returns PowerShell objects.
+    Runs a SOQL query and returns the records as objects.
 
 SYNTAX
-    Select-SalesforceRecords -Query &lt;String&gt; [-TargetOrg &lt;String&gt;] ...
+    Select-SalesforceRecords [[-Query] &lt;String&gt;] [[-File] &lt;String&gt;] [[-TargetOrg] &lt;String&gt;] ...
 
 DESCRIPTION
-    Query Salesforce records with SOQL.
+    Runs sf data query with --query or --file. With the default -ResultFormat json
+    the records are returned as objects without their attributes property ...
 
     ... additional parameters and examples omitted ...</span></code></pre></div>
 <p class="example-note">Illustrative excerpt, shortened for readability. Run the command to view the complete installed help.</p>

@@ -1409,7 +1409,7 @@ Runs sf project deploy validate. Nothing is deployed; a passing validation can b
 - `-ResultsDirectory` (String): Folder that receives the test and coverage results. Passed as --results-dir.
 - `-ManifestPackage` (switch): Indicates that the metadata zip file points to a directory structure for a single package. Adds --single-package.
 - `-TestLevel` (String): Deployment Apex testing level. Passed to sf as --test-level. Default: TestsInOrg. Valid values: SpecificTests, ReferencedTests, TestsInFolder, TestsInOrg, TestsInOrgAndPackages, RelevantTests. NoTests is not offered, because a validation is a check that tests pass. Value mapping to the CLI: SpecificTests = RunSpecifiedTests, ReferencedTests = RunSpecifiedTests, TestsInFolder = RunSpecifiedTests, TestsInOrg = RunLocalTests, TestsInOrgAndPackages = RunAllTestsInOrg, RelevantTests = RunRelevantTests.
-- `-Tests` (String[]): Apex tests to run when --test-level is RunSpecifiedTests.
+- `-Tests` (String[]): Apex test classes to run with -TestLevel SpecificTests. Passed as one --tests per name.
 - `-IgnoreWarnings` (switch): Ignore warnings and allow a deployment to complete successfully. Adds --ignore-warnings.
 - `-Wait` (Int32): Number of minutes to wait for the command to complete and display results. Passed to sf as --wait.
 - `-Async` (switch): Run the command asynchronously. Adds --async.

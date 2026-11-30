@@ -21,7 +21,7 @@
     Copyright         = 'Copyright (c) psfdx-logs contributors.'
 
     # Description of the functionality provided by this module
-    Description       = 'PowerShell helpers for working with Salesforce DX (sf) Apex logs.'
+    Description       = 'Salesforce logging and diagnostics: debug logs, trace flags, flow interviews, login history and event monitoring.'
 
     # Minimum version of the PowerShell engine required by this module
     PowerShellVersion = '5.1'

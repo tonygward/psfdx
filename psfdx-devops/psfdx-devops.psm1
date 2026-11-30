@@ -2081,7 +2081,7 @@ function Start-SalesforceDevOpsPromotion {
     Optional. Apex test level of the deployment. Valid values: NoTestRun, RunSpecifiedTests, RunLocalTests, RunAllTestsInOrg. NoTestRun is only for development orgs. Passed to sf as --test-level. The CLI default applies when omitted.
 
     .PARAMETER Tests
-    Apex tests to run with -TestLevel RunSpecifiedTests. Each is passed to sf as its own --tests. Passed to sf as --tests.
+    Apex tests to run with -TestLevel RunSpecifiedTests. Passed as one --tests per test.
 
     .PARAMETER TargetOrg
     Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
@@ -2173,7 +2173,7 @@ function Complete-SalesforceDevOpsPromotion {
     Optional. Apex test level of the deployment. Valid values: NoTestRun, RunSpecifiedTests, RunLocalTests, RunAllTestsInOrg. NoTestRun is only for development orgs. Passed to sf as --test-level. The CLI default applies when omitted.
 
     .PARAMETER Tests
-    Apex tests to run with -TestLevel RunSpecifiedTests. Each is passed to sf as its own --tests. Passed to sf as --tests.
+    Apex tests to run with -TestLevel RunSpecifiedTests. Passed as one --tests per test.
 
     .PARAMETER TargetOrg
     Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.

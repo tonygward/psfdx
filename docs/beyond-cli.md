@@ -1999,8 +1999,8 @@ Lists the packages with Get-SalesforcePackages and returns the one whose name ma
 ##### Parameters
 
 - `-Name` (String, required): Exact name of the package. Required.
-- `-TargetDevHub` (String): Passed on to Get-SalesforcePackages -TargetDevHub.
-- `-ExtendedPackageDetails` (switch): Passed on to Get-SalesforcePackages -ExtendedPackageDetails.
+- `-TargetDevHub` (String): Username or alias of the Dev Hub org that owns the package. Passed to Get-SalesforcePackages, which passes it to sf as --target-dev-hub.
+- `-ExtendedPackageDetails` (switch): Include extended package details. Passed to Get-SalesforcePackages, which passes it to sf as --verbose.
 
 ##### Salesforce CLI
 

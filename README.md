@@ -21,7 +21,7 @@ psfdx brings the power of the Salesforce CLI into PowerShell, making everyday Sa
 - **Runs everywhere.** PowerShell 7 on Windows, macOS and Linux. Windows PowerShell 5.1 is supported too.
 - **Everything is discoverable.** `Get-Command` and `Get-Help` are all you need to find every command and every parameter, with examples.
 - **Deploy and test as you save.** Run `Watch-SalesforceApex` in your project. Every save deploys the change and runs its tests.
-- **PSFDX Agent Skill.** Give Claude Code and compatible agents the PSFDX command for everyday Salesforce tasks, plus the rules for checking the target org and asking before changes. See [Install the PSFDX Agent Skill](#install-the-psfdx-agent-skill).
+- **PSFDX Agent Skill.** Give Claude Code and compatible agents the PSFDX command for 17 everyday Salesforce tasks, plus the rules for checking the target org and asking before changes. See [Install the PSFDX Agent Skill](#install-the-psfdx-agent-skill).
 
 ## Get started
 
