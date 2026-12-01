@@ -353,3 +353,8 @@ code { background: rgba(77, 155, 255, 0.14); color: var(--text); padding: 1px 6p
 .beyond-page .limits { color: var(--muted); }
 .beyond-page .limits strong { color: var(--text); }
 .beyond-page .page-index { columns: 2 260px; padding-left: 1.2em; }
+
+.analytics-panel { position: fixed; bottom: 1rem; right: 1rem; left: 1rem; max-width: 38rem; margin-left: auto; z-index: 100; background: var(--bg); color: var(--text); border: 2px solid var(--border-strong); border-radius: 12px; padding: 1rem; box-shadow: 0 4px 24px #0008; }
+.analytics-panel[hidden] { display: none; }
+.analytics-panel button, .analytics-settings { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border-strong); border-radius: 8px; padding: .5rem .8rem; margin: .25rem; cursor: pointer; }
+.analytics-panel button:focus-visible, .analytics-settings:focus-visible { outline: 2px solid var(--blue); }
