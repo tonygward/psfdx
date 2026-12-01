@@ -347,6 +347,7 @@ code { background: rgba(77, 155, 255, 0.14); color: var(--text); padding: 1px 6p
 .terminal-table, .documentation .terminal-table { white-space: pre; overflow-wrap: normal; overflow-x: auto; max-width: 100%; }
 @media (max-width: 600px) { .beyond-example .code-box { padding: 12px 14px; } .beyond-example .code-box pre { font-size: .72rem; } .beyond-example .terminal-continuation { padding-left: 1.8rem; } }
 /* The Beyond Salesforce CLI page */
+.beyond-page .section-intro { max-width: none; }
 .beyond-page .outcome { border-top: 1px solid var(--border-strong); padding-top: .4em; margin-top: 2.2em; }
 .beyond-page .outcome h2 { margin-top: .6em; }
 .beyond-page .limits { color: var(--muted); }
