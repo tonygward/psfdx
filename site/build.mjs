@@ -75,7 +75,7 @@ export function build({ outDir = path.join(here, 'dist'), env = process.env } = 
       if (fs.statSync(from).isDirectory()) { copyDir(from, to); continue; }
       if (/\.(html|txt|xml|css|js)$/.test(name) || name === '_headers') {
         const source = fs.readFileSync(from, 'utf8');
-        const content = name.endsWith('.html') ? applyMainNavigation(source, path.relative(srcDir, from)) : source;
+        const content = name.endsWith('.html') ? applyMainNavigation(source, path.relative(srcDir, from)).replace('</head>', '<script src="/analytics.js" defer></script></head>') : source;
         fs.writeFileSync(to, applyConfig(content, config));
       } else {
         fs.copyFileSync(from, to);
