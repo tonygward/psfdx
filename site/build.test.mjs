@@ -71,14 +71,15 @@ test('the sections are present, in order', () => {
 
 test('header links use the secondary button styling and a yellow GitHub CTA', () => {
   assert.match(css, /\.nav-list a \{[^}]*border: 2px solid var\(--border-strong\);[^}]*border-radius: 12px;[^}]*background: rgba\(10, 33, 80, 0\.6\)/);
+  assert.match(css, /\.beyond-page \.section-intro \{ max-width: none; \}/);
   assert.match(css, /\.nav-list a\.nav-cta \{[^}]*background: var\(--yellow\)/);
   assert.match(css, /\.nav-list a:focus-visible \{[^}]*outline:/);
 });
 
-test('the header links work: Modules, Releases and the GitHub pill', () => {
+test('the header links work: Docs, AI Skill and the GitHub pill', () => {
   const nav = html.match(/<nav aria-label="Main">[\s\S]*?<\/nav>/)[0];
   assert.match(nav, /href="\/modules\/">Read the docs</);
-  assert.match(nav, /href="https:\/\/github\.com\/tonygward\/psfdx\/releases">Releases</);
+  assert.match(nav, /href="\/#agent-skill">AI Skill</);
   assert.match(nav, /class="nav-cta" href="https:\/\/github\.com\/tonygward\/psfdx">/);
   assert.match(nav, /GitHub/);
 });
@@ -520,7 +521,7 @@ test('Beyond Salesforce CLI is in the navigation of every page and in the sitema
   }
   for (const [name, page] of pages) {
     const nav = page.match(/<nav aria-label="Main">[\s\S]*?<\/nav>/)[0];
-    assert.match(nav, /href="\/modules\/">Read the docs<\/a><\/li><li><a href="\/beyond-cli\/"( aria-current="page")?>Beyond Salesforce CLI<\/a><\/li>\s*<li><a href="\/reference\/psfdx-full\.md" download>Markdown file<\/a><\/li>\s*<li><a class="nav-cta" href="https:\/\/github\.com\/tonygward\/psfdx"><span aria-hidden="true">★<\/span> GitHub<\/a><\/li>\s*<li><a href="https:\/\/github\.com\/tonygward\/psfdx\/releases">Releases<\/a><\/li>/, `${name}: consistent navigation order`);
+    assert.match(nav, /href="\/modules\/">Read the docs<\/a><\/li><li><a href="\/beyond-cli\/"( aria-current="page")?>Beyond Salesforce CLI<\/a><\/li>\s*<li><a href="\/reference\/psfdx-full\.md" download>Markdown file<\/a><\/li>\s*<li><a class="nav-cta" href="https:\/\/github\.com\/tonygward\/psfdx"><span aria-hidden="true">★<\/span> GitHub<\/a><\/li>\s*<li><a href="\/#agent-skill">AI Skill<\/a><\/li>/, `${name}: consistent navigation order`);
   }
   const sitemap = fs.readFileSync(path.join(dist, 'sitemap.xml'), 'utf8');
   assert.match(sitemap, /<loc>https:\/\/psfdx\.com\/beyond-cli\/<\/loc>/);
