@@ -300,7 +300,7 @@ test('the console typing follows the specified timings', () => {
   assert.match(css, /\.cursor \{[^}]*animation: blink/);
 });
 
-test('the page makes no outside requests and uses no inline script or style', () => {
+test('the page loads only local resources before analytics consent and uses no inline script or style', () => {
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/);
   assert.doesNotMatch(html, /\sstyle=/);
   assert.doesNotMatch(css, /url\(\s*['"]?https?:/);
@@ -313,7 +313,13 @@ test('the content security policy allows only the site itself, including its fon
   const headers = fs.readFileSync(path.join(dist, '_headers'), 'utf8');
   assert.match(headers, /Content-Security-Policy: default-src 'self'/);
   assert.match(headers, /font-src 'self'/);
-  assert.doesNotMatch(headers, /unsafe-inline|unsafe-eval|https?:\/\//);
+  assert.doesNotMatch(headers, /unsafe-inline|unsafe-eval/);
+  for (const url of headers.match(/https?:\/\/[^\s;]+/g) || []) assert.ok(['https://www.googletagmanager.com', 'https://www.google-analytics.com', 'https://*.google-analytics.com'].includes(url));
+  assert.match(html, /<script src="\/analytics.js" defer><\/script>/);
+  const analytics = fs.readFileSync(path.join(dist, 'analytics.js'), 'utf8');
+  assert.match(analytics, /G-TDCHL13HSV/);
+  assert.match(analytics, /if \(choice === 'yes'\) start\(\)/);
+  assert.match(analytics, /ad_storage:'denied'/);
 });
 
 test('claims stay accurate: only the build-time release number, and no Salesforce endorsement wording', () => {
