@@ -55,7 +55,7 @@ function applyMainNavigation(html, relativePath) {
           <li><a href="/modules/">Read the docs</a></li><li><a href="/beyond-cli/"${beyond ? ' aria-current="page"' : ''}>Beyond Salesforce CLI</a></li>
           <li><a href="/reference/psfdx-full.md" download>Markdown file</a></li>
           <li><a class="nav-cta" href="%GITHUB_URL%"><span aria-hidden="true">★</span> GitHub</a></li>
-          <li><a href="%GITHUB_URL%/releases">Releases</a></li>
+          <li><a href="/#agent-skill">AI Skill</a></li>
         </ul>
       </nav>`;
   return html.replace(/<nav aria-label="Main">[\s\S]*?<\/nav>/, nav);
