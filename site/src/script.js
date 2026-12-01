@@ -34,7 +34,7 @@
   function enhance(target, chip) {
     var text = target.getAttribute('data-copy');
     function run() {
-      copyText(text).then(function () { flash(chip, 'COPIED', true); }, function () { flash(chip, 'PRESS CTRL+C', false); });
+      copyText(text).then(function () { flash(chip, 'COPIED', true); document.dispatchEvent(new CustomEvent('psfdx-copy-success', { detail: text })); }, function () { flash(chip, 'PRESS CTRL+C', false); });
     }
     chip.addEventListener('click', function (event) { event.stopPropagation(); run(); });
     return run;
@@ -68,7 +68,7 @@
     var chip = button;
     var text = box.getAttribute('data-copy');
     button.addEventListener('click', function () {
-      copyText(text).then(function () { flash(chip, 'COPIED', true); }, function () { flash(chip, 'PRESS CTRL+C', false); });
+      copyText(text).then(function () { flash(chip, 'COPIED', true); document.dispatchEvent(new CustomEvent('psfdx-copy-success', { detail: text })); }, function () { flash(chip, 'PRESS CTRL+C', false); });
     });
   });
 
