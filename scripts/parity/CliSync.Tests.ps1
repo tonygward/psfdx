@@ -219,3 +219,72 @@ Describe 'Resolve-CliSyncIssueAction' {
         (Resolve-CliSyncIssueAction -Issues @(New-Issue 9 -Login 'stranger') -Fingerprint 'aaaa').action | Should -Be 'create'
     }
 }
+
+Describe 'Test-CliSyncPath' {
+    It 'lets Claude change <path>' -TestCases @(
+        @{ path = 'psfdx-metadata/psfdx-metadata.psm1' }, @{ path = 'psfdx/psfdx.psd1' }, @{ path = 'CHANGELOG.md' }
+        @{ path = 'tests/cli-compatibility.json' }, @{ path = 'docs/cli-parity-mapping.json' }
+    ) {
+        Test-CliSyncPath -Path $path -Stage author | Should -BeTrue
+    }
+
+    It 'accepts the generated file <path> only after the generators' -TestCases @(
+        @{ path = 'docs/cli-parity.md' }, @{ path = 'docs/cli-parity-inventory.json' }, @{ path = 'docs/reference/psfdx-logs.md' }
+        @{ path = 'docs/beyond-cli.md' }, @{ path = 'site/src/modules/psfdx-logs/index.html' }, @{ path = 'site/src/modules/index.html' }
+        @{ path = 'skills/psfdx/references/psfdx-logs.md' }
+    ) {
+        Test-CliSyncPath -Path $path -Stage author | Should -BeFalse
+        Test-CliSyncPath -Path $path -Stage final | Should -BeTrue
+    }
+
+    It 'never accepts <path>' -TestCases @(
+        @{ path = '.github/workflows/ci.yml' }, @{ path = 'scripts/parity/CliSync.ps1' }, @{ path = 'tools/matrix/agent.mjs' }
+        @{ path = 'VERSION' }, @{ path = 'install.ps1' }, @{ path = 'CLAUDE.md' }, @{ path = 'tests/Repository.Tests.ps1' }
+        @{ path = 'docs/execution-policy.md' }, @{ path = 'psfdx/../scripts/x.ps1' }, @{ path = 'psfdx/.git/config' }
+        @{ path = 'psfdx\..\x' }, @{ path = 'site/build.mjs' }, @{ path = 'skills/psfdx/SKILL.md' }, @{ path = '' }
+    ) {
+        Test-CliSyncPath -Path $path -Stage author | Should -BeFalse
+        Test-CliSyncPath -Path $path -Stage final | Should -BeFalse
+    }
+}
+
+Describe 'Get-CliSyncPatchProblems' {
+    It 'accepts an ordinary change, even when its content looks like a patch header' {
+        $patch = "diff --git a/psfdx/psfdx.psm1 b/psfdx/psfdx.psm1`nindex 1..2 100644`n--- a/psfdx/psfdx.psm1`n+++ b/psfdx/psfdx.psm1`n@@ -1 +1 @@`n-a`n+new file mode 120000`n"
+        @(Get-CliSyncPatchProblems -Patch $patch -Stage author).Count | Should -Be 0
+    }
+
+    It 'accepts an empty patch' {
+        @(Get-CliSyncPatchProblems -Patch '' -Stage final).Count | Should -Be 0
+    }
+
+    It 'refuses <name>' -TestCases @(
+        @{ name = 'a workflow'; patch = "diff --git a/.github/workflows/x.yml b/.github/workflows/x.yml`n" }
+        @{ name = 'a rename'; patch = "diff --git a/psfdx/a b/scripts/b`nrename from psfdx/a`n" }
+        @{ name = 'a symbolic link'; patch = "diff --git a/psfdx/a b/psfdx/a`nnew file mode 120000`n" }
+        @{ name = 'an executable'; patch = "diff --git a/psfdx/a b/psfdx/a`nold mode 100644`nnew mode 100755`n" }
+        @{ name = 'a quoted name'; patch = "diff --git `"a/psfdx/a\n`" `"b/psfdx/a\n`"`n" }
+        @{ name = 'text with no headers'; patch = "--- a/psfdx/a`n+++ b/VERSION`n" }
+    ) {
+        @(Get-CliSyncPatchProblems -Patch $patch -Stage final).Count | Should -BeGreaterThan 0
+    }
+}
+
+Describe 'Get-CliSyncGaps' {
+    It 'is empty for the committed parity report' {
+        $path = Join-Path $script:repoRoot (Join-Path 'docs' 'cli-parity.json')
+        @(Get-CliSyncGaps -Report ([System.IO.File]::ReadAllText($path) | ConvertFrom-Json)).Count | Should -Be 0
+    }
+
+    It 'names missing and partial commands, commands that went and warnings' {
+        $report = [pscustomobject]@{
+            capabilities = @([pscustomobject]@{ commands = @(
+                        [pscustomobject]@{ id = 'a b'; status = 'missing'; uncoveredFlags = @('x') }
+                        [pscustomobject]@{ id = 'c d'; status = 'partially wrapped'; uncoveredFlags = @() }
+                        [pscustomobject]@{ id = 'e f'; status = 'wrapped'; uncoveredFlags = @() }) })
+            unresolved   = @([pscustomobject]@{ words = 'g h'; function = 'Get-Thing' })
+            warnings     = @('stale rule')
+        }
+        @(Get-CliSyncGaps -Report $report).Count | Should -Be 4
+    }
+}

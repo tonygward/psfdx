@@ -66,6 +66,16 @@ The lanes above catch what **breaks**. `Housekeeping - Weekly Salesforce CLI syn
 - **Switches:** the repository variable `CLI_SYNC_ISSUE=false` keeps the report in the run only; `CLI_SYNC_ENABLED=false` stops the scheduled run.
 - **By hand:** the `cli_version` input compares an exact version, and the issue is only touched when `update_issue` is ticked.
 
+### Writing the change
+
+On the Friday run, or a manual run with `author` ticked, the workflow then writes the change and opens a pull request on `sync/cli-<version>`. It never merges it.
+
+1. **Author** ([`housekeeping-cli-sync-attempt.yml`](../.github/workflows/housekeeping-cli-sync-attempt.yml)): Claude follows [`sync-prompt.md`](../scripts/parity/sync-prompt.md) with the same arguments Matrix uses: file tools only, confined to the repository and the task folder, with a turn and cost limit. The job holds the Claude token, no GitHub write access, and runs nothing Claude wrote.
+2. **Verify:** a second job with no secrets applies the change, takes the new inventory, regenerates the parity report and command reference, requires parity back at 100% and runs the Pester and website tests. One repair attempt follows a failure.
+3. **Open:** a third job runs no code from the change. It checks every path (`Test-CliSyncPatch.ps1`), applies the patch and opens the pull request with `RELEASE_TOKEN`, so CI runs. An earlier unmerged sync pull request is closed as superseded.
+
+A version that already has a pull request, open or closed, is not written again.
+
 It sees only what the command list records. A change in what a command does or prints, with the same flags, does not show.
 
 ## First-generation (`package1`) commands

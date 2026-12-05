@@ -296,3 +296,70 @@ function Resolve-CliSyncIssueAction {
     if ($open.Count -gt 0) { return [pscustomobject]@{ action = 'update'; number = [int]$open[0].number } }
     return [pscustomobject]@{ action = 'create'; number = 0 }
 }
+
+function Test-CliSyncPath {
+    # True when a sync may change this file. 'author' is what Claude may write; 'final' adds what the trusted generators write afterwards.
+    # Workflows, scripts, tools, installers, VERSION, the policy documents and any hidden path are never allowed.
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string] $Path,
+        [Parameter(Mandatory = $true)][ValidateSet('author', 'final')][string] $Stage
+    )
+    if (-not $Path -or $Path -match '[\\\x00-\x1f"]') { return $false }
+    foreach ($part in $Path.Split('/')) { if (-not $part -or $part.StartsWith('.')) { return $false } }
+    if ($Path -cmatch '^psfdx[a-z-]*/') { return $true }
+    if ($Path -cin 'CHANGELOG.md', 'README.md', 'modules.ps1', 'tests/cli-compatibility.json', 'docs/cli-parity-mapping.json') { return $true }
+    if ($Stage -eq 'author') { return $false }
+    if ($Path -cin 'docs/cli-parity-inventory.json', 'docs/cli-parity.json', 'docs/cli-parity.md', 'docs/beyond-cli.md', 'site/src/beyond-cli/index.html') { return $true }
+    return ($Path -cmatch '^(docs/reference|skills/psfdx/references)/[A-Za-z0-9._-]+\.md\z') -or ($Path -cmatch '^site/src/modules/([A-Za-z0-9-]+/)?index\.html\z')
+}
+
+function Get-CliSyncPatchProblems {
+    # Why a patch made with 'git diff --binary --no-renames' must not be applied; empty when it may. Reads the patch as text only.
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string] $Patch,
+        [Parameter(Mandatory = $true)][ValidateSet('author', 'final')][string] $Stage
+    )
+    $problems = New-Object System.Collections.Generic.List[string]
+    $headers = 0
+    $inHunk = $false
+    foreach ($line in ($Patch -split "`n")) {
+        if ($line.StartsWith('diff --git ')) {
+            $headers++
+            $inHunk = $false
+            # Without renames both sides name the same file. Quoted or unusual names do not match and are refused.
+            if ($line -cmatch '^diff --git a/(?<path>[^"]+) b/\k<path>\r?\z') {
+                if (-not (Test-CliSyncPath -Path $Matches['path'] -Stage $Stage)) { $problems.Add("File is outside what a sync may change: $($Matches['path'])") }
+            } else { $problems.Add("Unreadable file header: $line") }
+            continue
+        }
+        if ($line.StartsWith('@@') -or $line.StartsWith('GIT binary patch')) { $inHunk = $true; continue }
+        if ($inHunk) { continue }
+        # Links, submodules and executables have no place in a module.
+        if ($line -cmatch '^(new file mode|new mode|old mode|deleted file mode) (?!100644)') { $problems.Add("Unexpected file mode: $line") }
+        if ($line -cmatch '^(rename|copy) (from|to) ') { $problems.Add("Renames and copies are not accepted: $line") }
+    }
+    if ($headers -eq 0 -and $Patch.Trim()) { $problems.Add('The patch has no file headers.') }
+    return $problems.ToArray()
+}
+
+function Get-CliSyncGaps {
+    # What still stands between the parity report (docs/cli-parity.json) and 100%. Empty when the sync's work is complete.
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)] $Report
+    )
+    $gaps = New-Object System.Collections.Generic.List[string]
+    foreach ($capability in @($Report.capabilities)) {
+        foreach ($row in @($capability.commands)) {
+            if ($row.status -in 'missing', 'partially wrapped') {
+                $flags = (@($row.uncoveredFlags) | Where-Object { $_ }) -join ', '
+                $gaps.Add("$($row.status): sf $($row.id) $flags".Trim())
+            }
+        }
+    }
+    foreach ($item in @($Report.unresolved)) { if ($null -ne $item) { $gaps.Add("no longer a command: sf $($item.words), run by $($item.function)") } }
+    foreach ($warning in @($Report.warnings)) { if ($warning) { $gaps.Add("warning: $warning") } }
+    return $gaps.ToArray()
+}
