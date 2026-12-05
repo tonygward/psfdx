@@ -1,0 +1,130 @@
+name: Housekeeping - Weekly Salesforce CLI sync
+
+# Compares the command list of the LATEST STABLE Salesforce CLI (the npm `latest` tag; never a release candidate or nightly) with the
+# committed inventory (docs/cli-parity-inventory.json) and keeps one tracking issue for material changes. A release that adds, removes or
+# changes no command, flag, value, default, alias or state raises nothing. No org or credentials are used. See docs/cli-compatibility.md.
+#
+# Switches (repository variables): CLI_SYNC_ENABLED=false stops the scheduled run; CLI_SYNC_ISSUE=false keeps the report as a run
+# artifact only. A manual run can compare any exact CLI version.
+on:
+  schedule:
+    # Fridays, after Salesforce's weekly release.
+    - cron: '23 7 * * 5'
+  workflow_dispatch:
+    inputs:
+      cli_version:
+        description: 'Salesforce CLI version to compare: latest, or an exact x.y.z'
+        required: false
+        default: latest
+      update_issue:
+        description: 'Create or update the tracking issue'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: housekeeping-cli-sync
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    name: Detect upstream changes
+    if: github.event_name == 'workflow_dispatch' || vars.CLI_SYNC_ENABLED != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      material: ${{ steps.compare.outputs.material }}
+    env:
+      SF_DISABLE_TELEMETRY: 'true'
+      SF_AUTOUPDATE_DISABLE: 'true'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install the Salesforce CLI
+        shell: bash
+        env:
+          CLI_VERSION: ${{ inputs.cli_version || 'latest' }}
+        run: |
+          set -euo pipefail
+          [[ "$CLI_VERSION" =~ ^(latest|[0-9]+\.[0-9]+\.[0-9]+)$ ]] || { echo '::error::cli_version must be latest or x.y.z'; exit 1; }
+          npm install --global "@salesforce/cli@$CLI_VERSION"
+          echo "Salesforce CLI: $(sf --version)"
+
+      - name: Compare with the committed inventory
+        id: compare
+        shell: pwsh
+        env:
+          OUT: ${{ runner.temp }}/cli-sync
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path $env:OUT -Force | Out-Null
+          $inventory = Join-Path $env:OUT 'cli-parity-inventory.json'
+          $version = Join-Path $env:OUT 'cli-version.json'
+          ./scripts/parity/New-CliInventorySnapshot.ps1 -Output $inventory
+          (& sf version --verbose --json | Out-String) | Set-Content -LiteralPath $version -Encoding utf8
+          $result = ./scripts/parity/Compare-CliInventory.ps1 -NewInventory $inventory -OutputDirectory $env:OUT -VersionFile $version
+          "material=$("$($result.material)".ToLowerInvariant())" | Add-Content -Path $env:GITHUB_OUTPUT
+          Get-Content -LiteralPath (Join-Path $env:OUT 'cli-drift.md') -Raw | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-sync
+          path: ${{ runner.temp }}/cli-sync
+          if-no-files-found: warn
+          retention-days: 90
+
+  issue:
+    name: Keep the tracking issue
+    needs: detect
+    if: >-
+      needs.detect.outputs.material == 'true' && vars.CLI_SYNC_ISSUE != 'false' &&
+      (github.event_name == 'schedule' || inputs.update_issue)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download the report
+        uses: actions/download-artifact@v4
+        with:
+          name: cli-sync
+          path: ${{ runner.temp }}/cli-sync
+
+      - name: Create or update the issue
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUT: ${{ runner.temp }}/cli-sync
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          . ./scripts/parity/CliParity.ps1
+          . ./scripts/parity/CliSync.ps1
+          $result = Get-Content -LiteralPath (Join-Path $env:OUT 'cli-drift.json') -Raw | ConvertFrom-Json
+          if ([string]$result.newVersion -notmatch '^[0-9]+\.[0-9]+\.[0-9]+\z') { throw 'The report has no usable CLI version.' }
+          $body = Join-Path $env:OUT 'cli-drift.md'
+          $title = "CLI sync: Salesforce CLI $($result.newVersion)"
+          $issues = @(gh issue list --repo $env:GITHUB_REPOSITORY --state all --author 'app/github-actions' --limit 200 --json number,state,author,body | Out-String | ConvertFrom-Json)
+          $decision = Resolve-CliSyncIssueAction -Issues $issues -Fingerprint $result.fingerprint
+          switch ($decision.action) {
+            'create' { gh issue create --repo $env:GITHUB_REPOSITORY --title $title --body-file $body }
+            'update' {
+              gh issue edit $decision.number --repo $env:GITHUB_REPOSITORY --title $title --body-file $body
+              gh issue comment $decision.number --repo $env:GITHUB_REPOSITORY --body "The upstream changes differ from what was recorded; the description now covers Salesforce CLI $($result.newVersion). Run: $env:RUN_URL"
+            }
+            default { "Already recorded in issue $($decision.number); nothing to do." }
+          }

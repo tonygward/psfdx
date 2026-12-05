@@ -1,0 +1,297 @@
+# Library for the weekly Salesforce CLI sync (issue 210). Dot-sourced by Compare-CliInventory.ps1 and CliSync.Tests.ps1, after
+# CliParity.ps1. Plain PowerShell that also runs on Windows PowerShell 5.1. Nothing here talks to an org, GitHub or the CLI.
+
+function Get-CliSyncValue {
+    # A property of an inventory object, or $null when the object does not have it.
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)] $InputObject,
+        [Parameter(Mandatory = $true)][string] $Name
+    )
+    $property = $InputObject.PSObject.Properties[$Name]
+    if ($null -eq $property) { return $null }
+    return $property.Value
+}
+
+function Get-CliSyncList {
+    # A property as a sorted array of strings; empty when absent.
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)] $InputObject,
+        [Parameter(Mandatory = $true)][string] $Name
+    )
+    $value = Get-CliSyncValue -InputObject $InputObject -Name $Name
+    if ($null -eq $value) { return @() }
+    return @(@($value) | ForEach-Object { [string]$_ } | Sort-ParityObject)
+}
+
+function New-CliSyncChange {
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)][string] $Kind,
+        [Parameter(Mandatory = $true)][bool] $Breaking,
+        [Parameter(Mandatory = $false)][string] $Command = '',
+        [Parameter(Mandatory = $false)][string] $Flag = '',
+        [Parameter(Mandatory = $false)][string] $Detail = '',
+        [Parameter(Mandatory = $false)][string] $Plugin = '',
+        [Parameter(Mandatory = $false)][string] $Signature = ''
+    )
+    return [pscustomobject][ordered]@{ kind = $Kind; breaking = $Breaking; command = $Command; flag = $Flag; detail = $Detail; plugin = $Plugin; signature = $Signature }
+}
+
+function Get-CliSyncFlagSignature {
+    # Everything about a flag that a caller depends on. A new command or flag is one change, so this is how a later change to it, seen
+    # before the inventory is refreshed, still gives a different fingerprint.
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)] $Flag
+    )
+    $options = @(Get-CliSyncList -InputObject $Flag -Name 'options') -join ','
+    $default = @(Get-CliSyncList -InputObject $Flag -Name 'default') -join ','
+    return "$($Flag.name):$($Flag.type):$([bool]$Flag.required):$([bool]$Flag.multiple):$($options):$($default)"
+}
+
+function Compare-CliFlag {
+    # The material differences between two versions of one flag. "Breaking" means a call that worked before may now fail or behave differently.
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)] $Old,
+        [Parameter(Mandatory = $true)] $New,
+        [Parameter(Mandatory = $true)][string] $Command,
+        [Parameter(Mandatory = $true)][string] $Plugin
+    )
+    $common = @{ Command = $Command; Flag = [string]$New.name; Plugin = $Plugin }
+    if ([string]$Old.type -cne [string]$New.type) { New-CliSyncChange -Kind 'flag type changed' -Breaking $true -Detail "$($Old.type) to $($New.type)" @common }
+    if ([bool]$Old.required -ne [bool]$New.required) {
+        if ($New.required) { New-CliSyncChange -Kind 'flag now required' -Breaking $true @common }
+        else { New-CliSyncChange -Kind 'flag now optional' -Breaking $false @common }
+    }
+    if ([bool]$Old.multiple -ne [bool]$New.multiple) {
+        if ($New.multiple) { New-CliSyncChange -Kind 'flag now repeatable' -Breaking $false @common }
+        else { New-CliSyncChange -Kind 'flag no longer repeatable' -Breaking $true @common }
+    }
+    $oldOptions = @(Get-CliSyncList -InputObject $Old -Name 'options')
+    $newOptions = @(Get-CliSyncList -InputObject $New -Name 'options')
+    if ($oldOptions.Count -eq 0 -and $newOptions.Count -gt 0) {
+        New-CliSyncChange -Kind 'flag now limited to a list' -Breaking $true -Detail ($newOptions -join ', ') @common
+    } elseif ($oldOptions.Count -gt 0 -and $newOptions.Count -eq 0) {
+        New-CliSyncChange -Kind 'flag no longer limited to a list' -Breaking $false @common
+    } else {
+        foreach ($value in $newOptions) { if ($oldOptions -cnotcontains $value) { New-CliSyncChange -Kind 'value added' -Breaking $false -Detail $value @common } }
+        foreach ($value in $oldOptions) { if ($newOptions -cnotcontains $value) { New-CliSyncChange -Kind 'value removed' -Breaking $true -Detail $value @common } }
+    }
+    $oldDefault = (Get-CliSyncList -InputObject $Old -Name 'default') -join ', '
+    $newDefault = (Get-CliSyncList -InputObject $New -Name 'default') -join ', '
+    if ($oldDefault -cne $newDefault) { New-CliSyncChange -Kind 'default changed' -Breaking $true -Detail "'$oldDefault' to '$newDefault'" @common }
+}
+
+function Compare-CliInventoryObject {
+    # The material differences between two inventories (see ConvertTo-ParityInventory). The CLI version, command summaries and plugin
+    # command counts are not material: a release that changes only those must produce an empty result.
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)] $Old,
+        [Parameter(Mandatory = $true)] $New
+    )
+
+    $changes = New-Object System.Collections.Generic.List[object]
+    $oldCommands = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::Ordinal)
+    $newCommands = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::Ordinal)
+    foreach ($command in @($Old.commands)) { $oldCommands[[string]$command.id] = $command }
+    foreach ($command in @($New.commands)) { $newCommands[[string]$command.id] = $command }
+
+    $oldPlugins = @($Old.plugins | ForEach-Object { [string]$_.name })
+    $newPlugins = @($New.plugins | ForEach-Object { [string]$_.name })
+    foreach ($name in $newPlugins) { if ($oldPlugins -cnotcontains $name) { $changes.Add((New-CliSyncChange -Kind 'plugin added' -Breaking $false -Plugin $name)) } }
+    foreach ($name in $oldPlugins) { if ($newPlugins -cnotcontains $name) { $changes.Add((New-CliSyncChange -Kind 'plugin removed' -Breaking $true -Plugin $name)) } }
+
+    foreach ($id in $newCommands.Keys) {
+        $command = $newCommands[$id]
+        if (-not $oldCommands.ContainsKey($id)) {
+            $contract = @(@($command.flags) | Where-Object { $null -ne $_ } | ForEach-Object { Get-CliSyncFlagSignature -Flag $_ } | Sort-ParityObject)
+            $contract += 'aliases:' + (@(Get-CliSyncList -InputObject $command -Name 'aliases') -join ',')
+            $contract += "hidden:$([bool]$command.hidden)"
+            $changes.Add((New-CliSyncChange -Kind 'command added' -Breaking $false -Command $id -Detail ([string]$command.state) -Plugin ([string]$command.plugin) -Signature ($contract -join ';')))
+            continue
+        }
+        $previous = $oldCommands[$id]
+        $common = @{ Command = $id; Plugin = [string]$command.plugin }
+        if ([string]$previous.plugin -cne [string]$command.plugin) { $changes.Add((New-CliSyncChange -Kind 'command moved plugin' -Breaking $false -Detail "$($previous.plugin) to $($command.plugin)" @common)) }
+        # A just-in-time plugin reads as 'jit' until it is installed and as 'user' afterwards, so only core or not core matters.
+        if (([string]$previous.pluginType -ceq 'core') -ne ([string]$command.pluginType -ceq 'core')) { $changes.Add((New-CliSyncChange -Kind 'plugin type changed' -Breaking $false -Detail "$($previous.pluginType) to $($command.pluginType)" @common)) }
+        if ([string]$previous.state -cne [string]$command.state) { $changes.Add((New-CliSyncChange -Kind 'state changed' -Breaking $false -Detail "$($previous.state) to $($command.state)" @common)) }
+        if ([bool]$previous.hidden -ne [bool]$command.hidden) { $changes.Add((New-CliSyncChange -Kind 'visibility changed' -Breaking $false -Detail "hidden: $([bool]$command.hidden)" @common)) }
+
+        $oldAliases = @(Get-CliSyncList -InputObject $previous -Name 'aliases')
+        $newAliases = @(Get-CliSyncList -InputObject $command -Name 'aliases')
+        foreach ($alias in $newAliases) { if ($oldAliases -cnotcontains $alias) { $changes.Add((New-CliSyncChange -Kind 'alias added' -Breaking $false -Detail $alias @common)) } }
+        foreach ($alias in $oldAliases) { if ($newAliases -cnotcontains $alias) { $changes.Add((New-CliSyncChange -Kind 'alias removed' -Breaking $true -Detail $alias @common)) } }
+        if ([bool]$previous.deprecatedAliases -ne [bool]$command.deprecatedAliases) { $changes.Add((New-CliSyncChange -Kind 'alias deprecation changed' -Breaking $false -Detail "deprecated: $([bool]$command.deprecatedAliases)" @common)) }
+
+        $oldFlags = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::Ordinal)
+        $newFlags = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::Ordinal)
+        foreach ($flag in @($previous.flags)) { if ($null -ne $flag) { $oldFlags[[string]$flag.name] = $flag } }
+        foreach ($flag in @($command.flags)) { if ($null -ne $flag) { $newFlags[[string]$flag.name] = $flag } }
+        foreach ($name in $newFlags.Keys) {
+            if ($oldFlags.ContainsKey($name)) {
+                foreach ($change in @(Compare-CliFlag -Old $oldFlags[$name] -New $newFlags[$name] @common)) { $changes.Add($change) }
+            } else {
+                $required = [bool]$newFlags[$name].required
+                $kind = 'flag added'
+                if ($required) { $kind = 'required flag added' }
+                $changes.Add((New-CliSyncChange -Kind $kind -Breaking $required -Flag $name -Signature (Get-CliSyncFlagSignature -Flag $newFlags[$name]) @common))
+            }
+        }
+        foreach ($name in $oldFlags.Keys) { if (-not $newFlags.ContainsKey($name)) { $changes.Add((New-CliSyncChange -Kind 'flag removed' -Breaking $true -Flag $name @common)) } }
+    }
+    foreach ($id in $oldCommands.Keys) {
+        if (-not $newCommands.ContainsKey($id)) { $changes.Add((New-CliSyncChange -Kind 'command removed' -Breaking $true -Command $id -Plugin ([string]$oldCommands[$id].plugin))) }
+    }
+
+    # Ordinal order, so the report and its fingerprint are the same on every machine.
+    return @($changes.ToArray() | Sort-ParityObject { "$($_.command)|$($_.flag)|$($_.kind)|$($_.detail)|$($_.plugin)" })
+}
+
+function Get-CliSyncFingerprint {
+    # Identifies a set of material changes, whatever CLI version they were seen in. Used to avoid repeating a tracking issue.
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][object[]] $Changes
+    )
+    $text = (@($Changes | ForEach-Object { "$($_.kind)|$($_.command)|$($_.flag)|$($_.detail)|$($_.plugin)|$($_.signature)" }) -join "`n")
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $hash = $sha.ComputeHash((New-Object System.Text.UTF8Encoding($false)).GetBytes($text)) } finally { $sha.Dispose() }
+    return (($hash | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 16)
+}
+
+function ConvertTo-CliSyncText {
+    # Text from upstream, made safe to put inside a Markdown code span: no backticks, no line breaks. A code span also stops @mentions.
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $false)][AllowEmptyString()][AllowNull()][string] $Value
+    )
+    if (-not $Value) { return '' }
+    return '`' + (($Value -replace '`', "'") -replace "[`r`n]+", ' ') + '`'
+}
+
+function ConvertTo-CliSyncMarkdown {
+    # The tracking issue body and job summary.
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)] $Result
+    )
+
+    $limit = 150
+    $lines = New-Object System.Collections.Generic.List[string]
+    $lines.Add("Salesforce CLI $(ConvertTo-CliSyncText $Result.newVersion) differs from the committed inventory ($(ConvertTo-CliSyncText $Result.oldVersion)).")
+    $lines.Add('')
+    $breaking = @($Result.changes | Where-Object { $_.breaking }).Count
+    $lines.Add("**$(@($Result.changes).Count) material change(s), $breaking of them possibly breaking.** Release notes: https://github.com/forcedotcom/cli/tree/main/releasenotes")
+
+    if (@($Result.changes).Count -gt 0) {
+        $lines.Add('')
+        $lines.Add('## Upstream changes')
+        $lines.Add('')
+        $lines.Add('| Change | Breaking | Command | Flag or value | psfdx runs it in | Plugin |')
+        $lines.Add('| :--- | :--- | :--- | :--- | :--- | :--- |')
+        foreach ($change in @($Result.changes | Select-Object -First $limit)) {
+            $detail = (@((ConvertTo-CliSyncText $change.flag), (ConvertTo-CliSyncText $change.detail)) | Where-Object { $_ }) -join ' '
+            $mark = ''
+            if ($change.breaking) { $mark = 'yes' }
+            $plugin = ''
+            if ($change.plugin) { $plugin = "[$(ConvertTo-CliSyncText $change.plugin)](https://www.npmjs.com/package/$([uri]::EscapeUriString($change.plugin)))" }
+            $affected = (@($change.psfdx) | Where-Object { $_ } | ForEach-Object { ConvertTo-CliSyncText $_ }) -join ', '
+            $command = ''
+            if ($change.command) { $command = ConvertTo-CliSyncText ('sf ' + $change.command) }
+            $cells = @($change.kind, $mark, $command, $detail, $affected, $plugin) | ForEach-Object { ([string]$_).Replace('|', '|') }
+            $lines.Add('| ' + ($cells -join ' | ') + ' |')
+        }
+        if (@($Result.changes).Count -gt $limit) { $lines.Add(''); $lines.Add("$(@($Result.changes).Count - $limit) more change(s) are in the run's JSON report.") }
+    }
+
+    $lines.Add('')
+    $lines.Add('## Work needed in psfdx')
+    $lines.Add('')
+    $work = New-Object System.Collections.Generic.List[string]
+    foreach ($row in @($Result.work.commands)) {
+        $detail = ''
+        if (@($row.uncoveredFlags).Count -gt 0) { $detail += '; flags: ' + ((@($row.uncoveredFlags) | ForEach-Object { ConvertTo-CliSyncText ('--' + $_) }) -join ', ') }
+        foreach ($gap in @($row.valuesNotReachable)) { $detail += '; values of ' + (ConvertTo-CliSyncText ('--' + $gap.flag)) + ': ' + ((@($gap.values) | ForEach-Object { ConvertTo-CliSyncText $_ }) -join ', ') }
+        $work.Add("- $($row.status): $(ConvertTo-CliSyncText ('sf ' + $row.id))$detail")
+    }
+    foreach ($item in @($Result.work.unresolved)) { $work.Add("- no longer a command: $(ConvertTo-CliSyncText ('sf ' + $item.words)), run by $(ConvertTo-CliSyncText $item.function)") }
+    foreach ($warning in @($Result.work.warnings)) { $work.Add("- warning: $(ConvertTo-CliSyncText $warning)") }
+    if ($work.Count -eq 0) { $lines.Add('None: the parity report has no gaps with the new inventory.') }
+    else {
+        foreach ($line in @($work | Select-Object -First $limit)) { $lines.Add($line) }
+        if ($work.Count -gt $limit) { $lines.Add("- and $($work.Count - $limit) more") }
+    }
+
+    if (@($Result.pluginVersions).Count -gt 0) {
+        $lines.Add('')
+        $lines.Add('<details><summary>Plugin versions</summary>')
+        $lines.Add('')
+        foreach ($version in @($Result.pluginVersions)) { $lines.Add("- $(ConvertTo-CliSyncText $version)") }
+        $lines.Add('')
+        $lines.Add('</details>')
+    }
+    $lines.Add('')
+    $lines.Add('<!-- cli-sync -->')
+    $lines.Add("<!-- cli-drift:$($Result.fingerprint) -->")
+    return ($lines -join "`n") + "`n"
+}
+
+function New-CliSyncResult {
+    # Everything the tracking issue needs: the changes (with the psfdx functions that run each command) and the gaps the new inventory opens.
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)] $OldInventory,
+        [Parameter(Mandatory = $true)] $NewInventory,
+        [Parameter(Mandatory = $true)] $Scan,
+        [Parameter(Mandatory = $true)] $Mapping,
+        [Parameter(Mandatory = $false)][AllowEmptyCollection()][string[]] $PluginVersions = @()
+    )
+
+    $changes = @(Compare-CliInventoryObject -Old $OldInventory -New $NewInventory)
+    $before = New-ParityReport -Inventory $OldInventory -Scan $Scan -Mapping $Mapping
+    $after = New-ParityReport -Inventory $NewInventory -Scan $Scan -Mapping $Mapping
+
+    $owners = @{}
+    foreach ($capability in $before.capabilities) { foreach ($row in $capability.commands) { $owners[$row.id] = @($row.psfdx) } }
+    foreach ($change in $changes) {
+        $run = @()
+        if ($change.command -and $owners.ContainsKey($change.command)) { $run = @($owners[$change.command]) }
+        $change | Add-Member -NotePropertyName psfdx -NotePropertyValue $run
+    }
+    $gaps = @($after.capabilities | ForEach-Object { $_.commands } | Where-Object { $_.status -in 'missing', 'partially wrapped' } |
+            ForEach-Object { [pscustomobject][ordered]@{ id = $_.id; status = $_.status; uncoveredFlags = @($_.uncoveredFlags); valuesNotReachable = @($_.valuesNotReachable) } })
+
+    return [pscustomobject][ordered]@{
+        schema         = 1
+        oldVersion     = [string]$OldInventory.cliVersion
+        newVersion     = [string]$NewInventory.cliVersion
+        material       = ($changes.Count -gt 0)
+        breaking       = (@($changes | Where-Object { $_.breaking }).Count -gt 0)
+        fingerprint    = (Get-CliSyncFingerprint -Changes $changes)
+        changes        = $changes
+        work           = [pscustomobject][ordered]@{ commands = $gaps; unresolved = @($after.unresolved); warnings = @($after.warnings) }
+        pluginVersions = @($PluginVersions)
+    }
+}
+
+function Resolve-CliSyncIssueAction {
+    # What to do with the tracking issue. Only issues the workflow itself opened count: anyone can write the marker into an issue on a public
+    # repository. A change set already recorded in an issue, open or closed, is never raised again; otherwise the open one is updated.
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][AllowNull()][object[]] $Issues,
+        [Parameter(Mandatory = $true)][string] $Fingerprint
+    )
+
+    $ours = @($Issues | Where-Object { $null -ne $_ -and $_.author -and ($_.author.login -in 'app/github-actions', 'github-actions') -and ([string]$_.body).Contains('<!-- cli-sync -->') })
+    $same = @($ours | Where-Object { ([string]$_.body).Contains("<!-- cli-drift:$Fingerprint -->") })
+    if ($same.Count -gt 0) { return [pscustomobject]@{ action = 'none'; number = [int]$same[0].number } }
+    $open = @($ours | Where-Object { $_.state -eq 'OPEN' } | Sort-Object { [int]$_.number } -Descending)
+    if ($open.Count -gt 0) { return [pscustomobject]@{ action = 'update'; number = [int]$open[0].number } }
+    return [pscustomobject]@{ action = 'create'; number = 0 }
+}
