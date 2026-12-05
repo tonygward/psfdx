@@ -293,7 +293,9 @@ function Resolve-CliSyncIssueAction {
     )
 
     $ours = @($Issues | Where-Object { $null -ne $_ -and -not $_.pull_request -and $_.user -and $_.user.login -eq 'github-actions[bot]' -and ([string]$_.body).Contains('<!-- cli-sync -->') })
-    $same = @($ours | Where-Object { ([string]$_.body).Contains("<!-- cli-drift:$Fingerprint -->") })
+    # An open issue before a closed one: the caller comments on this number and the pull request closes it.
+    $same = @($ours | Where-Object { ([string]$_.body).Contains("<!-- cli-drift:$Fingerprint -->") } |
+            Sort-Object @{ Expression = { $_.state -eq 'open' }; Descending = $true }, @{ Expression = { [int]$_.number }; Descending = $true })
     if ($same.Count -gt 0) { return [pscustomobject]@{ action = 'none'; number = [int]$same[0].number } }
     $open = @($ours | Where-Object { $_.state -eq 'open' } | Sort-Object { [int]$_.number } -Descending)
     if ($open.Count -gt 0) { return [pscustomobject]@{ action = 'update'; number = [int]$open[0].number } }

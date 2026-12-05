@@ -222,6 +222,9 @@ Describe 'Resolve-CliSyncIssueAction' {
         (Resolve-CliSyncIssueAction -Issues @(New-Issue 5) -Fingerprint 'aaaa').action | Should -Be 'none'
         (Resolve-CliSyncIssueAction -Issues @(New-Issue 5 -State 'closed') -Fingerprint 'aaaa').action | Should -Be 'none'
     }
+    It 'names the open issue, not a closed duplicate, when both record the same changes' {
+        (Resolve-CliSyncIssueAction -Issues @((New-Issue 9 -State 'closed'), (New-Issue 7)) -Fingerprint 'aaaa').number | Should -Be 7
+    }
     It 'updates the open issue when the changes differ' {
         $decision = Resolve-CliSyncIssueAction -Issues @((New-Issue 5 -State 'closed'), (New-Issue 7)) -Fingerprint 'bbbb'
         $decision.action | Should -Be 'update'
