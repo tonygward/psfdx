@@ -11,6 +11,7 @@ Param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'CliParity.ps1')
 . (Join-Path $PSScriptRoot 'CliSync.ps1')
-$problems = @(Get-CliSyncPatchProblems -Patch ([System.IO.File]::ReadAllText((Resolve-Path -LiteralPath $Patch).Path)) -Stage $Stage)
+$repository = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$problems = @(Get-CliSyncPatchProblems -Patch $Patch -Stage $Stage -Repository $repository)
 if ($problems.Count -gt 0) { throw ($problems -join [Environment]::NewLine) }
 "The patch is acceptable ($Stage)."

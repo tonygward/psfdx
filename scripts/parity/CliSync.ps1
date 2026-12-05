@@ -276,6 +276,9 @@ function New-CliSyncResult {
         changes        = $changes
         work           = [pscustomobject][ordered]@{ commands = $gaps; unresolved = @($after.unresolved); warnings = @($after.warnings) }
         pluginVersions = @($PluginVersions)
+        # Parity only measures what psfdx does not cover yet, so a removed or changed flag on a command it already runs needs this too.
+        needsCode      = ($gaps.Count -gt 0 -or @($after.unresolved).Count -gt 0 -or @($after.warnings).Count -gt 0 -or
+            @($changes | Where-Object { $_.breaking -and @($_.psfdx).Count -gt 0 }).Count -gt 0)
     }
 }
 
@@ -315,32 +318,44 @@ function Test-CliSyncPath {
 }
 
 function Get-CliSyncPatchProblems {
-    # Why a patch made with 'git diff --binary --no-renames' must not be applied; empty when it may. Reads the patch as text only.
+    # Why a patch must not be applied; empty when it may. A patch's text cannot be trusted to say what it changes (git takes the file
+    # names from other headers than the 'diff --git' line), so this applies it to a throwaway index of -Repository and checks what git
+    # actually changed. The working tree and the real index are not touched, and nothing from the patch is run.
     [CmdletBinding()]
     Param(
-        [Parameter(Mandatory = $true)][AllowEmptyString()][string] $Patch,
-        [Parameter(Mandatory = $true)][ValidateSet('author', 'final')][string] $Stage
+        [Parameter(Mandatory = $true)][string] $Patch,
+        [Parameter(Mandatory = $true)][ValidateSet('author', 'final')][string] $Stage,
+        [Parameter(Mandatory = $true)][string] $Repository
     )
-    $problems = New-Object System.Collections.Generic.List[string]
-    $headers = 0
-    $inHunk = $false
-    foreach ($line in ($Patch -split "`n")) {
-        if ($line.StartsWith('diff --git ')) {
-            $headers++
-            $inHunk = $false
-            # Without renames both sides name the same file. Quoted or unusual names do not match and are refused.
-            if ($line -cmatch '^diff --git a/(?<path>[^"]+) b/\k<path>\r?\z') {
-                if (-not (Test-CliSyncPath -Path $Matches['path'] -Stage $Stage)) { $problems.Add("File is outside what a sync may change: $($Matches['path'])") }
-            } else { $problems.Add("Unreadable file header: $line") }
-            continue
-        }
-        if ($line.StartsWith('@@') -or $line.StartsWith('GIT binary patch')) { $inHunk = $true; continue }
-        if ($inHunk) { continue }
-        # Links, submodules and executables have no place in a module.
-        if ($line -cmatch '^(new file mode|new mode|old mode|deleted file mode) (?!100644)') { $problems.Add("Unexpected file mode: $line") }
-        if ($line -cmatch '^(rename|copy) (from|to) ') { $problems.Add("Renames and copies are not accepted: $line") }
+    $file = (Resolve-Path -LiteralPath $Patch).Path
+    if (-not [System.IO.File]::ReadAllText($file).Trim()) { return @() }
+    $index = Join-Path ([System.IO.Path]::GetTempPath()) ('cli-sync-index-' + [guid]::NewGuid().ToString('N'))
+    $previous = $env:GIT_INDEX_FILE
+    $raw = ''
+    try {
+        $env:GIT_INDEX_FILE = $index
+        & git -C $Repository read-tree HEAD
+        if ($LASTEXITCODE -ne 0) { throw 'git read-tree failed.' }
+        & git -C $Repository apply --cached --whitespace=nowarn $file
+        if ($LASTEXITCODE -ne 0) { return @('The patch does not apply.') }
+        $raw = (& git -C $Repository -c core.quotePath=false diff --cached --raw --no-renames -z HEAD | Out-String)
+        if ($LASTEXITCODE -ne 0) { throw 'git diff failed.' }
+    } finally {
+        $env:GIT_INDEX_FILE = $previous
+        Remove-Item -LiteralPath $index -Force -ErrorAction SilentlyContinue
     }
-    if ($headers -eq 0 -and $Patch.Trim()) { $problems.Add('The patch has no file headers.') }
+
+    # ':<old mode> <new mode> <old> <new> <status>' NUL '<path>' NUL, repeated.
+    $problems = New-Object System.Collections.Generic.List[string]
+    $fields = @($raw.TrimEnd([char]13, [char]10).Split([char]0) | Where-Object { $_ })
+    if ($fields.Count -eq 0 -or $fields.Count % 2 -ne 0) { return @('What the patch changes could not be read.') }
+    for ($i = 0; $i -lt $fields.Count; $i += 2) {
+        $meta = $fields[$i].TrimStart(':') -split ' '
+        $path = $fields[$i + 1]
+        if (-not (Test-CliSyncPath -Path $path -Stage $Stage)) { $problems.Add("File is outside what a sync may change: $path") }
+        # Links, submodules and executables have no place in a module.
+        foreach ($mode in $meta[0], $meta[1]) { if ($mode -notin '100644', '000000') { $problems.Add("Unexpected file mode $mode for $path") } }
+    }
     return $problems.ToArray()
 }
 

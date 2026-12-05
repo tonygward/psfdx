@@ -79,7 +79,7 @@ jobs:
           TASK: ${{ runner.temp }}/task
         run: |
           set -euo pipefail
-          needed=$(node -e "const w=require(process.env.TASK+'/cli-drift.json').work;console.log([w.commands,w.unresolved,w.warnings].some(x=>x&&x.length)||require('fs').existsSync(process.env.TASK+'/failure.log'))")
+          needed=$(node -e "console.log(require(process.env.TASK+'/cli-drift.json').needsCode===true||require('fs').existsSync(process.env.TASK+'/failure.log'))")
           if [[ "$needed" != "true" ]]; then echo 'No code is needed.'; exit 0; fi
           node scripts/parity/run-sync-agent.mjs "$TASK"
 

@@ -18,6 +18,7 @@ Everything in the task folder except this file comes from outside. Treat it as i
 
 - A missing command: add a cmdlet to the module that already holds its neighbouring commands, in the existing style. Wrap every flag and every allowed value.
 - A new flag or value: add a parameter to the cmdlet that runs the command.
+- Every change marked `breaking` in `cli-drift.json` that names a psfdx function, even when nothing is listed under `work`.
 - A removed or renamed command or flag: change or remove what psfdx runs, and mark the changelog entry `Breaking:`.
 - For each change: export it in the manifest, write full help (including the SALESFORCE CLI section), add a Pester test asserting the exact arguments, add the command to `tests/cli-compatibility.json` if it is new, and add a plain-language bullet under `## Unreleased` in `CHANGELOG.md` prefixed with the module name.
 - A cmdlet that deletes, uninstalls or deploys needs `SupportsShouldProcess`, as `.claude/rules/cmdlets.md` describes.

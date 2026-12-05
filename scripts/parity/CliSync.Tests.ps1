@@ -156,6 +156,22 @@ Describe 'Compare-CliInventory.ps1' {
         @($removed.psfdx).Count | Should -BeGreaterThan 0
     }
 
+    It 'says code is needed' {
+        $script:Result.needsCode | Should -BeTrue
+    }
+
+    It 'says code is needed when a command psfdx runs loses a flag, though parity stays complete' {
+        $path = Join-Path $script:repoRoot (Join-Path 'docs' 'cli-parity-inventory.json')
+        $inventory = [System.IO.File]::ReadAllText($path) | ConvertFrom-Json
+        $command = $inventory.commands | Where-Object { $_.id -eq 'org logout' }
+        $command.flags = @($command.flags | Where-Object { $_.name -ne 'all' })
+        $trimmed = Join-Path $TestDrive 'trimmed.json'
+        $inventory | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $trimmed -Encoding utf8
+        $result = & (Join-Path $PSScriptRoot 'Compare-CliInventory.ps1') -NewInventory $trimmed -OutputDirectory (Join-Path $TestDrive 'trimmed')
+        @($result.work.commands).Count | Should -Be 0
+        $result.needsCode | Should -BeTrue
+    }
+
     It 'lists the new command as work and the removed one as no longer a command' {
         @($script:Result.work.commands | Where-Object { $_.id -eq 'org frobnicate' -and $_.status -eq 'missing' }).Count | Should -Be 1
         @($script:Result.work.unresolved | Where-Object { $_.words -like 'org logout*' }).Count | Should -BeGreaterThan 0
@@ -173,6 +189,7 @@ Describe 'Compare-CliInventory.ps1' {
         $same = Join-Path $script:repoRoot (Join-Path 'docs' 'cli-parity-inventory.json')
         $result = & (Join-Path $PSScriptRoot 'Compare-CliInventory.ps1') -NewInventory $same -OutputDirectory (Join-Path $TestDrive 'same')
         $result.material | Should -BeFalse
+        $result.needsCode | Should -BeFalse
         @($result.changes).Count | Should -Be 0
     }
 
@@ -249,24 +266,52 @@ Describe 'Test-CliSyncPath' {
 }
 
 Describe 'Get-CliSyncPatchProblems' {
-    It 'accepts an ordinary change, even when its content looks like a patch header' {
-        $patch = "diff --git a/psfdx/psfdx.psm1 b/psfdx/psfdx.psm1`nindex 1..2 100644`n--- a/psfdx/psfdx.psm1`n+++ b/psfdx/psfdx.psm1`n@@ -1 +1 @@`n-a`n+new file mode 120000`n"
-        @(Get-CliSyncPatchProblems -Patch $patch -Stage author).Count | Should -Be 0
+    BeforeAll {
+        # A real repository: only git can say what a patch changes.
+        $script:Repo = Join-Path $TestDrive 'repo'
+        New-Item -ItemType Directory -Path (Join-Path $script:Repo 'psfdx'), (Join-Path (Join-Path $script:Repo '.github') 'workflows') -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path (Join-Path $script:Repo 'psfdx') 'a.txt'), "one`n")
+        [System.IO.File]::WriteAllText((Join-Path (Join-Path (Join-Path $script:Repo '.github') 'workflows') 'x.yml'), "one`n")
+        & git -C $script:Repo init --quiet
+        & git -C $script:Repo config core.autocrlf false
+        & git -C $script:Repo add -A
+        & git -C $script:Repo -c user.name=test -c user.email=test@example.invalid commit --quiet -m base
+
+        function Get-Problems {
+            param([string] $Text)
+            $file = Join-Path $TestDrive 'change.patch'
+            [System.IO.File]::WriteAllText($file, $Text)
+            , @(Get-CliSyncPatchProblems -Patch $file -Stage final -Repository $script:Repo)
+        }
+        function New-Patch {
+            param([string] $Named, [string] $Changes = $Named)
+            "diff --git a/$Named b/$Named`n--- a/$Changes`n+++ b/$Changes`n@@ -1 +1 @@`n-one`n+two`n"
+        }
+    }
+
+    It 'accepts an ordinary change and leaves the repository untouched' {
+        (Get-Problems (New-Patch 'psfdx/a.txt')).Count | Should -Be 0
+        @(& git -C $script:Repo status --porcelain).Count | Should -Be 0
     }
 
     It 'accepts an empty patch' {
-        @(Get-CliSyncPatchProblems -Patch '' -Stage final).Count | Should -Be 0
+        (Get-Problems '').Count | Should -Be 0
+    }
+
+    It 'refuses a patch whose first header names an allowed file but which changes a workflow' {
+        $problems = Get-Problems (New-Patch -Named 'psfdx/a.txt' -Changes '.github/workflows/x.yml')
+        $problems.Count | Should -BeGreaterThan 0
     }
 
     It 'refuses <name>' -TestCases @(
-        @{ name = 'a workflow'; patch = "diff --git a/.github/workflows/x.yml b/.github/workflows/x.yml`n" }
-        @{ name = 'a rename'; patch = "diff --git a/psfdx/a b/scripts/b`nrename from psfdx/a`n" }
-        @{ name = 'a symbolic link'; patch = "diff --git a/psfdx/a b/psfdx/a`nnew file mode 120000`n" }
-        @{ name = 'an executable'; patch = "diff --git a/psfdx/a b/psfdx/a`nold mode 100644`nnew mode 100755`n" }
-        @{ name = 'a quoted name'; patch = "diff --git `"a/psfdx/a\n`" `"b/psfdx/a\n`"`n" }
-        @{ name = 'text with no headers'; patch = "--- a/psfdx/a`n+++ b/VERSION`n" }
+        @{ name = 'a workflow'; patch = "diff --git a/.github/workflows/x.yml b/.github/workflows/x.yml`n--- a/.github/workflows/x.yml`n+++ b/.github/workflows/x.yml`n@@ -1 +1 @@`n-one`n+two`n" }
+        @{ name = 'a patch with no git header'; patch = "--- a/.github/workflows/x.yml`n+++ b/.github/workflows/x.yml`n@@ -1 +1 @@`n-one`n+two`n" }
+        @{ name = 'a rename out of the module'; patch = "diff --git a/psfdx/a.txt b/VERSION`nsimilarity index 100%`nrename from psfdx/a.txt`nrename to VERSION`n" }
+        @{ name = 'a symbolic link'; patch = "diff --git a/psfdx/link b/psfdx/link`nnew file mode 120000`n--- /dev/null`n+++ b/psfdx/link`n@@ -0,0 +1 @@`n+a.txt`n\\ No newline at end of file`n" }
+        @{ name = 'an executable'; patch = "diff --git a/psfdx/a.txt b/psfdx/a.txt`nold mode 100644`nnew mode 100755`n" }
+        @{ name = 'text that is not a patch'; patch = "hello`n" }
     ) {
-        @(Get-CliSyncPatchProblems -Patch $patch -Stage final).Count | Should -BeGreaterThan 0
+        (Get-Problems $patch).Count | Should -BeGreaterThan 0
     }
 }
 
