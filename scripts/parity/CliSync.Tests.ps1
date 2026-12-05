@@ -23,7 +23,8 @@ BeforeAll {
     }
     function Get-Change {
         param($Old, $New)
-        @(Compare-CliInventoryObject -Old $Old -New $New)
+        # The comma keeps one result an array: Windows PowerShell 5.1 gives a lone object no Count.
+        , @(Compare-CliInventoryObject -Old $Old -New $New)
     }
 }
 
@@ -109,6 +110,22 @@ Describe 'Get-CliSyncFingerprint' {
         $other = Get-Change $old (New-Inventory @((New-Command 'thing show'), (New-Command 'thing find')))
         Get-CliSyncFingerprint -Changes $first | Should -Be (Get-CliSyncFingerprint -Changes $second)
         Get-CliSyncFingerprint -Changes $first | Should -Not -Be (Get-CliSyncFingerprint -Changes $other)
+    }
+}
+
+Describe 'The fingerprint of something new' {
+    It 'changes when a not yet recorded <what> changes again' -TestCases @(
+        @{ what = 'command'; before = @() ; first = @((@{ Name = 'x' })); second = @((@{ Name = 'x'; Options = @('a') })); isNewCommand = $true }
+        @{ what = 'flag'; before = @() ; first = @((@{ Name = 'x'; Options = @('a') })); second = @((@{ Name = 'x'; Options = @('a', 'b') })); isNewCommand = $false }
+    ) {
+        $old = New-Inventory @(New-Command 'thing show')
+        $prints = foreach ($flags in @($first, $second)) {
+            $built = @($flags | ForEach-Object { $p = $_; New-Flag @p })
+            if ($isNewCommand) { $new = New-Inventory @((New-Command 'thing show'), (New-Command 'thing list' $built)) }
+            else { $new = New-Inventory @(New-Command 'thing show' $built) }
+            Get-CliSyncFingerprint -Changes (Get-Change $old $new)
+        }
+        $prints[0] | Should -Not -Be $prints[1]
     }
 }
 

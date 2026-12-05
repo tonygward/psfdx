@@ -33,9 +33,22 @@ function New-CliSyncChange {
         [Parameter(Mandatory = $false)][string] $Command = '',
         [Parameter(Mandatory = $false)][string] $Flag = '',
         [Parameter(Mandatory = $false)][string] $Detail = '',
-        [Parameter(Mandatory = $false)][string] $Plugin = ''
+        [Parameter(Mandatory = $false)][string] $Plugin = '',
+        [Parameter(Mandatory = $false)][string] $Signature = ''
     )
-    return [pscustomobject][ordered]@{ kind = $Kind; breaking = $Breaking; command = $Command; flag = $Flag; detail = $Detail; plugin = $Plugin }
+    return [pscustomobject][ordered]@{ kind = $Kind; breaking = $Breaking; command = $Command; flag = $Flag; detail = $Detail; plugin = $Plugin; signature = $Signature }
+}
+
+function Get-CliSyncFlagSignature {
+    # Everything about a flag that a caller depends on. A new command or flag is one change, so this is how a later change to it, seen
+    # before the inventory is refreshed, still gives a different fingerprint.
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)] $Flag
+    )
+    $options = @(Get-CliSyncList -InputObject $Flag -Name 'options') -join ','
+    $default = @(Get-CliSyncList -InputObject $Flag -Name 'default') -join ','
+    return "$($Flag.name):$($Flag.type):$([bool]$Flag.required):$([bool]$Flag.multiple):$($options):$($default)"
 }
 
 function Compare-CliFlag {
@@ -95,7 +108,10 @@ function Compare-CliInventoryObject {
     foreach ($id in $newCommands.Keys) {
         $command = $newCommands[$id]
         if (-not $oldCommands.ContainsKey($id)) {
-            $changes.Add((New-CliSyncChange -Kind 'command added' -Breaking $false -Command $id -Detail ([string]$command.state) -Plugin ([string]$command.plugin)))
+            $contract = @(@($command.flags) | Where-Object { $null -ne $_ } | ForEach-Object { Get-CliSyncFlagSignature -Flag $_ } | Sort-ParityObject)
+            $contract += 'aliases:' + (@(Get-CliSyncList -InputObject $command -Name 'aliases') -join ',')
+            $contract += "hidden:$([bool]$command.hidden)"
+            $changes.Add((New-CliSyncChange -Kind 'command added' -Breaking $false -Command $id -Detail ([string]$command.state) -Plugin ([string]$command.plugin) -Signature ($contract -join ';')))
             continue
         }
         $previous = $oldCommands[$id]
@@ -123,7 +139,7 @@ function Compare-CliInventoryObject {
                 $required = [bool]$newFlags[$name].required
                 $kind = 'flag added'
                 if ($required) { $kind = 'required flag added' }
-                $changes.Add((New-CliSyncChange -Kind $kind -Breaking $required -Flag $name @common))
+                $changes.Add((New-CliSyncChange -Kind $kind -Breaking $required -Flag $name -Signature (Get-CliSyncFlagSignature -Flag $newFlags[$name]) @common))
             }
         }
         foreach ($name in $oldFlags.Keys) { if (-not $newFlags.ContainsKey($name)) { $changes.Add((New-CliSyncChange -Kind 'flag removed' -Breaking $true -Flag $name @common)) } }
@@ -142,7 +158,7 @@ function Get-CliSyncFingerprint {
     Param(
         [Parameter(Mandatory = $true)][AllowEmptyCollection()][object[]] $Changes
     )
-    $text = (@($Changes | ForEach-Object { "$($_.kind)|$($_.command)|$($_.flag)|$($_.detail)|$($_.plugin)" }) -join "`n")
+    $text = (@($Changes | ForEach-Object { "$($_.kind)|$($_.command)|$($_.flag)|$($_.detail)|$($_.plugin)|$($_.signature)" }) -join "`n")
     $sha = [System.Security.Cryptography.SHA256]::Create()
     try { $hash = $sha.ComputeHash((New-Object System.Text.UTF8Encoding($false)).GetBytes($text)) } finally { $sha.Dispose() }
     return (($hash | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 16)
