@@ -2530,7 +2530,7 @@ Creates the metadata of a Lightning Out 2.0 app, with its External Client App.
 #### Syntax
 
 ```powershell
-New-SalesforceLightningOutApp [[-AppName] <String>] [[-Components] <String[]>] [[-DefinitionFile] <String>] [[-EcaName] <String>] [[-EcaContactEmail] <String>] [[-EcaCallbackUrl] <String>] [[-HostDomains] <String[]>] [[-Runtime] <String>] [[-OutputDirectory] <String>] [-Force] [<CommonParameters>]
+New-SalesforceLightningOutApp [[-AppName] <String>] [[-Components] <String[]>] [[-DefinitionFile] <String>] [[-EcaName] <String>] [[-EcaContactEmail] <String>] [[-EcaCallbackUrl] <String>] [[-HostDomains] <String[]>] [[-Runtime] <String>] [[-Site] <String>] [[-Access] <String>] [[-OutputDirectory] <String>] [-Force] [<CommonParameters>]
 ```
 
 #### Description
@@ -2547,6 +2547,8 @@ Runs sf template generate lightning-out, which scaffolds the files for a Lightni
 - `-EcaCallbackUrl` (String): OAuth callback URL of the External Client App. It must be an absolute https:// URL. Passed to sf as --eca-callback-url.
 - `-HostDomains` (String[]): HTTP or HTTPS origins of the outside pages that embed the app. Each is passed to sf as its own --host-domains. They replace, not merge with, the host domains in the definition file. Passed to sf as --host-domains.
 - `-Runtime` (String): Runtime that serves the app. Valid values: LWR_CORE, CLWR. Passed to sf as --runtime.
+- `-Site` (String): Name of the Experience Cloud site to link a CLWR app to. Use the name shown on the All Sites page in Setup, not the URL path prefix. Used only with -Runtime CLWR. Passed to sf as --site.
+- `-Access` (String): Type of Experience Cloud site user who accesses a CLWR app. Valid values: guest, authenticated. The CLI default is authenticated. Used only with -Runtime CLWR. Passed to sf as --access.
 - `-OutputDirectory` (String): Folder to save the created files in. It is created if it does not exist. The CLI default is the current folder. Passed to sf as --output-dir.
 - `-Force` (switch): Generate even if the files already exist. Without it the cmdlet stops when the target is already there, because the CLI replaces any file that differs from the template without asking, and your changes in it would be lost. This switch is not a CLI flag.
 

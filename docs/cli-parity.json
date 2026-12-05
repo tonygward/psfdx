@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "cli": {
-    "version": "2.159.7",
-    "commandCount": 279,
+    "version": "2.160.6",
+    "commandCount": 280,
     "plugins": [
       {
         "name": "@oclif/plugin-autocomplete",
@@ -47,7 +47,7 @@
       {
         "name": "@salesforce/plugin-agent",
         "type": "core",
-        "commands": 41
+        "commands": 42
       },
       {
         "name": "@salesforce/plugin-apex",
@@ -183,37 +183,37 @@
   },
   "scope": "The plugin set that `sf commands` lists for the CLI version above: the core plugins that ship with it and the just-in-time plugins it installs on first use. Plugins you install yourself are not in scope.",
   "flagCoverage": {
-    "commandsPsfdxRuns": 250,
+    "commandsPsfdxRuns": 251,
     "flags": {
-      "total": 1148,
-      "passed": 1148
+      "total": 1156,
+      "passed": 1156
     },
     "requiredFlagsNotPassed": 0,
-    "flagsWithAListOfValues": 105,
+    "flagsWithAListOfValues": 106,
     "values": {
-      "total": 387,
-      "reachable": 387
+      "total": 389,
+      "reachable": 389
     }
   },
   "totals": {
     "all": {
-      "commands": 279,
-      "wrapped": 250,
+      "commands": 280,
+      "wrapped": 251,
       "partiallyWrapped": 0,
       "missing": 0,
       "excluded": 3,
       "notApplicable": 26,
-      "inScope": 250,
+      "inScope": 251,
       "coveredPercent": "100.0"
     },
     "core": {
-      "commands": 214,
-      "wrapped": 194,
+      "commands": 215,
+      "wrapped": 195,
       "partiallyWrapped": 0,
       "missing": 0,
       "excluded": 3,
       "notApplicable": 17,
-      "inScope": 194,
+      "inScope": 195,
       "coveredPercent": "100.0"
     },
     "jit": {
@@ -228,8 +228,8 @@
     }
   },
   "psfdx": {
-    "exportedFunctions": 303,
-    "runningTheCli": 270,
+    "exportedFunctions": 304,
+    "runningTheCli": 271,
     "withoutADirectCliCommand": [
       "Build-SalesforceQuery",
       "Clear-SalesforceMetadataTypeCache",
@@ -271,13 +271,13 @@
       "topic": "agent",
       "label": "Agentforce agents",
       "totals": {
-        "commands": 41,
-        "wrapped": 41,
+        "commands": 42,
+        "wrapped": 42,
         "partiallyWrapped": 0,
         "missing": 0,
         "excluded": 0,
         "notApplicable": 0,
-        "inScope": 41,
+        "inScope": 42,
         "coveredPercent": "100.0"
       },
       "commands": [
@@ -738,6 +738,33 @@
             "flagsWithAList": 1,
             "total": 2,
             "reachable": 2
+          }
+        },
+        {
+          "id": "agent mcp asset afscript",
+          "topic": "agent",
+          "plugin": "@salesforce/plugin-agent",
+          "pluginType": "core",
+          "state": "preview",
+          "summary": "Print or add the Agent Script action blocks and reasoning actions for MCP tools of a server.",
+          "status": "wrapped",
+          "reason": null,
+          "issue": null,
+          "psfdx": [
+            "Get-SalesforceMcpAssetAgentScript"
+          ],
+          "flags": {
+            "total": 6,
+            "passed": 6,
+            "required": 2
+          },
+          "uncoveredFlags": [],
+          "requiredFlagsNotPassed": [],
+          "valuesNotReachable": [],
+          "values": {
+            "flagsWithAList": 0,
+            "total": 0,
+            "reachable": 0
           }
         },
         {
@@ -8048,17 +8075,17 @@
             "New-SalesforceLightningOutApp"
           ],
           "flags": {
-            "total": 9,
-            "passed": 9,
+            "total": 11,
+            "passed": 11,
             "required": 0
           },
           "uncoveredFlags": [],
           "requiredFlagsNotPassed": [],
           "valuesNotReachable": [],
           "values": {
-            "flagsWithAList": 1,
-            "total": 2,
-            "reachable": 2
+            "flagsWithAList": 2,
+            "total": 4,
+            "reachable": 4
           }
         },
         {
@@ -8448,18 +8475,18 @@
     "flags": [
       {
         "flag": "json",
-        "psfdxFunctionsPassingIt": 231,
-        "commandsPsfdxRunsThatHaveIt": 236
+        "psfdxFunctionsPassingIt": 232,
+        "commandsPsfdxRunsThatHaveIt": 237
       },
       {
         "flag": "flags-dir",
         "psfdxFunctionsPassingIt": 0,
-        "commandsPsfdxRunsThatHaveIt": 244
+        "commandsPsfdxRunsThatHaveIt": 245
       },
       {
         "flag": "api-version",
         "psfdxFunctionsPassingIt": 1,
-        "commandsPsfdxRunsThatHaveIt": 180
+        "commandsPsfdxRunsThatHaveIt": 181
       }
     ]
   },

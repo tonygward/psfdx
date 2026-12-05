@@ -50,7 +50,8 @@
         'Get-SalesforceMcpServers',
         'Get-SalesforceMcpAssets',
         'Get-SalesforceMcpServerLiveAssets',
-        'Set-SalesforceMcpAssets'
+        'Set-SalesforceMcpAssets',
+        'Get-SalesforceMcpAssetAgentScript'
     )
     CmdletsToExport = @()
     AliasesToExport = @()

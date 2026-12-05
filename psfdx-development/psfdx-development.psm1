@@ -4575,7 +4575,7 @@ function New-SalesforceLightningOutApp {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf template generate lightning-out (plugin @salesforce/plugin-templates)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -AppName = --app-name; -Components = --components; -DefinitionFile = --definition-file; -EcaName = --eca-name; -EcaContactEmail = --eca-contact-email; -EcaCallbackUrl = --eca-callback-url; -HostDomains = --host-domains; -Runtime = --runtime; -OutputDirectory = --output-dir.
+        Parameter to flag: -AppName = --app-name; -Components = --components; -DefinitionFile = --definition-file; -EcaName = --eca-name; -EcaContactEmail = --eca-contact-email; -EcaCallbackUrl = --eca-callback-url; -HostDomains = --host-domains; -Runtime = --runtime; -Site = --site; -Access = --access; -OutputDirectory = --output-dir.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER AppName
@@ -4601,6 +4601,12 @@ function New-SalesforceLightningOutApp {
 
     .PARAMETER Runtime
     Runtime that serves the app. Valid values: LWR_CORE, CLWR. Passed to sf as --runtime.
+
+    .PARAMETER Site
+    Name of the Experience Cloud site to link a CLWR app to. Use the name shown on the All Sites page in Setup, not the URL path prefix. Used only with -Runtime CLWR. Passed to sf as --site.
+
+    .PARAMETER Access
+    Type of Experience Cloud site user who accesses a CLWR app. Valid values: guest, authenticated. The CLI default is authenticated. Used only with -Runtime CLWR. Passed to sf as --access.
 
     .PARAMETER OutputDirectory
     Folder to save the created files in. It is created if it does not exist. The CLI default is the current folder. Passed to sf as --output-dir.
@@ -4634,6 +4640,8 @@ function New-SalesforceLightningOutApp {
         [Parameter(Mandatory = $false)][string] $EcaCallbackUrl,
         [Parameter(Mandatory = $false)][string[]] $HostDomains,
         [Parameter(Mandatory = $false)][ValidateSet('LWR_CORE', 'CLWR')][string] $Runtime,
+        [Parameter(Mandatory = $false)][string] $Site,
+        [Parameter(Mandatory = $false)][ValidateSet('guest', 'authenticated')][string] $Access,
         [Parameter(Mandatory = $false)][string] $OutputDirectory,
         [Parameter(Mandatory = $false)][switch] $Force
     )
@@ -4671,6 +4679,8 @@ function New-SalesforceLightningOutApp {
     if ($EcaCallbackUrl) { $arguments += @('--eca-callback-url', $EcaCallbackUrl) }
     foreach ($item in @($HostDomains | Where-Object { $_ })) { $arguments += @('--host-domains', $item) }
     if ($Runtime) { $arguments += @('--runtime', $Runtime) }
+    if ($Site) { $arguments += @('--site', $Site) }
+    if ($Access) { $arguments += @('--access', $Access) }
     if ($OutputDirectory) { $arguments += @('--output-dir', $OutputDirectory) }
     $arguments += '--json'
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
