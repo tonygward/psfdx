@@ -56,6 +56,18 @@ The live lane fails when the **CLI** changed, not only when psfdx did, so a Mond
 
 `tests/cli-compatibility.json` holds `knownCommands`, `removedCommands` and `legacyFlags`. It has no CLI version. When psfdx starts using a new `sf` command, add it to `knownCommands`; the live lane then checks it against the real CLI.
 
+## Weekly upstream drift
+
+The lanes above catch what **breaks**. `Housekeeping - Weekly Salesforce CLI sync` also catches what is **new**: every Friday, and by hand, it takes the command list of the latest stable CLI and compares it with the committed [`cli-parity-inventory.json`](cli-parity-inventory.json) (`scripts/parity/Compare-CliInventory.ps1`). It needs no org or credentials and never blocks a pull request.
+
+- **Material changes:** a command, flag or listed value added or removed; a flag's type, default, required or repeatable setting; an alias, state or visibility; a plugin added or removed, or a command moving plugin. The CLI version, summaries and plugin versions alone are not material and raise nothing.
+- **One tracking issue**, titled `CLI sync: Salesforce CLI X.Y.Z`. It lists the changes, which may break callers, the psfdx functions that run each command, and the gaps the new inventory opens in the [parity report](cli-parity.md). The same changes are never raised twice, even after the issue is closed; different changes update the open issue.
+- **Artifacts:** each run keeps the new inventory, the plugin versions and the report as JSON and Markdown.
+- **Switches:** the repository variable `CLI_SYNC_ISSUE=false` keeps the report in the run only; `CLI_SYNC_ENABLED=false` stops the scheduled run.
+- **By hand:** the `cli_version` input compares an exact version, and the issue is only touched when `update_issue` is ticked.
+
+It sees only what the command list records. A change in what a command does or prints, with the same flags, does not show.
+
 ## First-generation (`package1`) commands
 
 Decision for issue 250: psfdx wraps the four `sf package1 version` commands (`create`, `create get`, `display`, `list`) in psfdx-packages, as `New-SalesforceFirstGenPackageVersion`, `Get-SalesforceFirstGenPackageVersionCreateStatus`, `Get-SalesforceFirstGenPackageVersion` and `Get-SalesforceFirstGenPackageVersions`.
