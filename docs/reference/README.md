@@ -15,4 +15,4 @@ The commands that do more than run a single Salesforce CLI command are also coll
 | [psfdx-data](psfdx-data.md) | 20 | SOQL, records, files, tree data and Bulk API 2.0 |
 | [psfdx-plugins](psfdx-plugins.md) | 11 | Install, inspect and manage Salesforce CLI plugins |
 | [psfdx-packages](psfdx-packages.md) | 30 | Create, version, promote and install packages |
-| [psfdx-agentforce](psfdx-agentforce.md) | 44 | Agents, Agentforce tests, Data Libraries and MCP |
+| [psfdx-agentforce](psfdx-agentforce.md) | 45 | Agents, Agentforce tests, Data Libraries and MCP |

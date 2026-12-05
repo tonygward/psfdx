@@ -34,7 +34,7 @@ Describe 'psfdx-agentforce module' {
                     'Get-SalesforceAgentDataLibraryFiles', 'Add-SalesforceAgentDataLibraryFile', 'Remove-SalesforceAgentDataLibraryFile',
                     'Send-SalesforceAgentDataLibraryFile', 'New-SalesforceMcpServer', 'Update-SalesforceMcpServer',
                     'Remove-SalesforceMcpServer', 'Get-SalesforceMcpServer', 'Get-SalesforceMcpServers', 'Get-SalesforceMcpAssets',
-                    'Get-SalesforceMcpServerLiveAssets', 'Set-SalesforceMcpAssets'
+                    'Get-SalesforceMcpServerLiveAssets', 'Set-SalesforceMcpAssets', 'Get-SalesforceMcpAssetAgentScript'
                 )
                 $exported | Should -Be @($expected | Sort-Object)
                 $exported | Should -Not -Contain 'Assert-SalesforceAgentInteractiveSession'
@@ -364,6 +364,8 @@ Describe 'psfdx-agentforce full sf agent parity (issue 255)' {
                 @{ Cmdlet = 'Remove-SalesforceMcpServer'; Splat = @{ McpServerId = '0Xxxx0000000001'; Confirm = $false }; Expected = 'agent|mcp|delete|--mcp-server-id|0Xxxx0000000001|--no-prompt|--json' }
                 @{ Cmdlet = 'Set-SalesforceMcpAssets'; Splat = @{ McpServerId = '0Xxxx0000000001'; AssetsFile = '{dir}\assets.json'; Confirm = $false }; Expected = 'agent|mcp|asset|replace|--mcp-server-id|0Xxxx0000000001|--assets-file|{dir}\assets.json|--json' }
                 @{ Cmdlet = 'Set-SalesforceMcpAssets'; Splat = @{ McpServerId = '0Xxxx0000000001'; AssetList = @([ordered]@{ name = 'tool1'; type = 'tool' }); Confirm = $false }; Expected = 'agent|mcp|asset|replace|--mcp-server-id|0Xxxx0000000001|--assets|[{"name":"tool1","type":"tool"}]|--json' }
+                @{ Cmdlet = 'Get-SalesforceMcpAssetAgentScript'; Splat = @{ McpServerId = '0XSxx0000000001'; Tool = 'hello_world', 'add'; AssetId = '1XOxx0000000001'; AuthoringBundle = 'My_Agent'; Subagent = 'order_status', 'returns'; TargetOrg = 'dev'; Confirm = $false }; Expected = 'agent|mcp|asset|afscript|--mcp-server-id|0XSxx0000000001|--tool|hello_world|--tool|add|--asset-id|1XOxx0000000001|--authoring-bundle|My_Agent|--subagent|order_status|--subagent|returns|--target-org|dev|--json' }
+                @{ Cmdlet = 'Get-SalesforceMcpAssetAgentScript'; Splat = @{ McpServerId = '0XSxx0000000001'; AssetId = '1XOxx0000000001' }; Expected = 'agent|mcp|asset|afscript|--mcp-server-id|0XSxx0000000001|--asset-id|1XOxx0000000001|--json' }
             ) {
                 $invokeArgs = @{}
                 foreach ($k in $Splat.Keys) { $v = $Splat[$k]; if ($v -is [array]) { $invokeArgs[$k] = @($v | ForEach-Object { & $script:resolve $_ }) } else { $invokeArgs[$k] = & $script:resolve $v } }
@@ -482,6 +484,9 @@ Describe 'psfdx-agentforce full sf agent parity (issue 255)' {
                 { Set-SalesforceMcpAssets -McpServerId 0Xxxx0000000001 -Assets '[]' -AssetsFile (Join-Path $script:dir 'assets.json') -Confirm:$false } | Should -Throw -ExpectedMessage '*exactly one*'
                 { Set-SalesforceMcpAssets -McpServerId 0Xxxx0000000001 -Confirm:$false } | Should -Throw -ExpectedMessage '*exactly one*'
                 { Set-SalesforceMcpAssets -McpServerId 0Xxxx0000000001 -Assets 'nope' -Confirm:$false } | Should -Throw -ExpectedMessage '*not valid JSON*'
+                { Get-SalesforceMcpAssetAgentScript -McpServerId 0XSxx0000000001 -Confirm:$false } | Should -Throw -ExpectedMessage '*at least one of -Tool and -AssetId*'
+                { Get-SalesforceMcpAssetAgentScript -McpServerId 0XSxx0000000001 -Tool t -AuthoringBundle B -Confirm:$false } | Should -Throw -ExpectedMessage '*needs at least one -Subagent*'
+                { Get-SalesforceMcpAssetAgentScript -McpServerId 0XSxx0000000001 -Tool t -Subagent s -Confirm:$false } | Should -Throw -ExpectedMessage '*needs -AuthoringBundle*'
                 @($script:Seen).Count | Should -Be 0
             }
             It 'refuses unsafe context variable names and values' {
