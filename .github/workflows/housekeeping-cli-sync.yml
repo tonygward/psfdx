@@ -118,7 +118,8 @@ jobs:
           if ([string]$result.newVersion -notmatch '^[0-9]+\.[0-9]+\.[0-9]+\z') { throw 'The report has no usable CLI version.' }
           $body = Join-Path $env:OUT 'cli-drift.md'
           $title = "CLI sync: Salesforce CLI $($result.newVersion)"
-          $issues = @(gh issue list --repo $env:GITHUB_REPOSITORY --state all --author 'app/github-actions' --limit 200 --json number,state,author,body | Out-String | ConvertFrom-Json)
+          # One JSON object per line. 'gh issue list --author' returned none of this workflow's own issues, so ask the REST endpoint.
+          $issues = @(gh api --paginate "repos/$env:GITHUB_REPOSITORY/issues?creator=github-actions%5Bbot%5D&state=all&per_page=100" --jq '.[]' | ForEach-Object { $_ | ConvertFrom-Json })
           $decision = Resolve-CliSyncIssueAction -Issues $issues -Fingerprint $result.fingerprint
           switch ($decision.action) {
             'create' { gh issue create --repo $env:GITHUB_REPOSITORY --title $title --body-file $body }
