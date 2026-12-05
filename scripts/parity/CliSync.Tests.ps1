@@ -156,6 +156,22 @@ Describe 'Compare-CliInventory.ps1' {
         @($removed.psfdx).Count | Should -BeGreaterThan 0
     }
 
+    It 'says code is needed' {
+        $script:Result.needsCode | Should -BeTrue
+    }
+
+    It 'says code is needed when a command psfdx runs loses a flag, though parity stays complete' {
+        $path = Join-Path $script:repoRoot (Join-Path 'docs' 'cli-parity-inventory.json')
+        $inventory = [System.IO.File]::ReadAllText($path) | ConvertFrom-Json
+        $command = $inventory.commands | Where-Object { $_.id -eq 'org logout' }
+        $command.flags = @($command.flags | Where-Object { $_.name -ne 'all' })
+        $trimmed = Join-Path $TestDrive 'trimmed.json'
+        $inventory | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $trimmed -Encoding utf8
+        $result = & (Join-Path $PSScriptRoot 'Compare-CliInventory.ps1') -NewInventory $trimmed -OutputDirectory (Join-Path $TestDrive 'trimmed')
+        @($result.work.commands).Count | Should -Be 0
+        $result.needsCode | Should -BeTrue
+    }
+
     It 'lists the new command as work and the removed one as no longer a command' {
         @($script:Result.work.commands | Where-Object { $_.id -eq 'org frobnicate' -and $_.status -eq 'missing' }).Count | Should -Be 1
         @($script:Result.work.unresolved | Where-Object { $_.words -like 'org logout*' }).Count | Should -BeGreaterThan 0
@@ -173,6 +189,7 @@ Describe 'Compare-CliInventory.ps1' {
         $same = Join-Path $script:repoRoot (Join-Path 'docs' 'cli-parity-inventory.json')
         $result = & (Join-Path $PSScriptRoot 'Compare-CliInventory.ps1') -NewInventory $same -OutputDirectory (Join-Path $TestDrive 'same')
         $result.material | Should -BeFalse
+        $result.needsCode | Should -BeFalse
         @($result.changes).Count | Should -Be 0
     }
 
@@ -205,6 +222,9 @@ Describe 'Resolve-CliSyncIssueAction' {
         (Resolve-CliSyncIssueAction -Issues @(New-Issue 5) -Fingerprint 'aaaa').action | Should -Be 'none'
         (Resolve-CliSyncIssueAction -Issues @(New-Issue 5 -State 'closed') -Fingerprint 'aaaa').action | Should -Be 'none'
     }
+    It 'names the open issue, not a closed duplicate, when both record the same changes' {
+        (Resolve-CliSyncIssueAction -Issues @((New-Issue 9 -State 'closed'), (New-Issue 7)) -Fingerprint 'aaaa').number | Should -Be 7
+    }
     It 'updates the open issue when the changes differ' {
         $decision = Resolve-CliSyncIssueAction -Issues @((New-Issue 5 -State 'closed'), (New-Issue 7)) -Fingerprint 'bbbb'
         $decision.action | Should -Be 'update'
@@ -217,5 +237,102 @@ Describe 'Resolve-CliSyncIssueAction' {
     }
     It 'ignores an issue someone else wrote the marker into' {
         (Resolve-CliSyncIssueAction -Issues @(New-Issue 9 -Login 'stranger') -Fingerprint 'aaaa').action | Should -Be 'create'
+    }
+}
+
+Describe 'Test-CliSyncPath' {
+    It 'lets Claude change <path>' -TestCases @(
+        @{ path = 'psfdx-metadata/psfdx-metadata.psm1' }, @{ path = 'psfdx/psfdx.psd1' }, @{ path = 'CHANGELOG.md' }
+        @{ path = 'tests/cli-compatibility.json' }, @{ path = 'docs/cli-parity-mapping.json' }
+    ) {
+        Test-CliSyncPath -Path $path -Stage author | Should -BeTrue
+    }
+
+    It 'accepts the generated file <path> only after the generators' -TestCases @(
+        @{ path = 'docs/cli-parity.md' }, @{ path = 'docs/cli-parity-inventory.json' }, @{ path = 'docs/reference/psfdx-logs.md' }
+        @{ path = 'docs/beyond-cli.md' }, @{ path = 'site/src/modules/psfdx-logs/index.html' }, @{ path = 'site/src/modules/index.html' }
+        @{ path = 'skills/psfdx/references/psfdx-logs.md' }
+    ) {
+        Test-CliSyncPath -Path $path -Stage author | Should -BeFalse
+        Test-CliSyncPath -Path $path -Stage final | Should -BeTrue
+    }
+
+    It 'never accepts <path>' -TestCases @(
+        @{ path = '.github/workflows/ci.yml' }, @{ path = 'scripts/parity/CliSync.ps1' }, @{ path = 'tools/matrix/agent.mjs' }
+        @{ path = 'VERSION' }, @{ path = 'install.ps1' }, @{ path = 'CLAUDE.md' }, @{ path = 'tests/Repository.Tests.ps1' }
+        @{ path = 'docs/execution-policy.md' }, @{ path = 'psfdx/../scripts/x.ps1' }, @{ path = 'psfdx/.git/config' }
+        @{ path = 'psfdx\..\x' }, @{ path = 'site/build.mjs' }, @{ path = 'skills/psfdx/SKILL.md' }, @{ path = '' }
+    ) {
+        Test-CliSyncPath -Path $path -Stage author | Should -BeFalse
+        Test-CliSyncPath -Path $path -Stage final | Should -BeFalse
+    }
+}
+
+Describe 'Get-CliSyncPatchProblems' {
+    BeforeAll {
+        # A real repository: only git can say what a patch changes.
+        $script:Repo = Join-Path $TestDrive 'repo'
+        New-Item -ItemType Directory -Path (Join-Path $script:Repo 'psfdx'), (Join-Path (Join-Path $script:Repo '.github') 'workflows') -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path (Join-Path $script:Repo 'psfdx') 'a.txt'), "one`n")
+        [System.IO.File]::WriteAllText((Join-Path (Join-Path (Join-Path $script:Repo '.github') 'workflows') 'x.yml'), "one`n")
+        & git -C $script:Repo init --quiet
+        & git -C $script:Repo config core.autocrlf false
+        & git -C $script:Repo add -A
+        & git -C $script:Repo -c user.name=test -c user.email=test@example.invalid commit --quiet -m base
+
+        function Get-Problems {
+            param([string] $Text)
+            $file = Join-Path $TestDrive 'change.patch'
+            [System.IO.File]::WriteAllText($file, $Text)
+            , @(Get-CliSyncPatchProblems -Patch $file -Stage final -Repository $script:Repo)
+        }
+        function New-Patch {
+            param([string] $Named, [string] $Changes = $Named)
+            "diff --git a/$Named b/$Named`n--- a/$Changes`n+++ b/$Changes`n@@ -1 +1 @@`n-one`n+two`n"
+        }
+    }
+
+    It 'accepts an ordinary change and leaves the repository untouched' {
+        (Get-Problems (New-Patch 'psfdx/a.txt')).Count | Should -Be 0
+        @(& git -C $script:Repo status --porcelain).Count | Should -Be 0
+    }
+
+    It 'accepts an empty patch' {
+        (Get-Problems '').Count | Should -Be 0
+    }
+
+    It 'refuses a patch whose first header names an allowed file but which changes a workflow' {
+        $problems = Get-Problems (New-Patch -Named 'psfdx/a.txt' -Changes '.github/workflows/x.yml')
+        $problems.Count | Should -BeGreaterThan 0
+    }
+
+    It 'refuses <name>' -TestCases @(
+        @{ name = 'a workflow'; patch = "diff --git a/.github/workflows/x.yml b/.github/workflows/x.yml`n--- a/.github/workflows/x.yml`n+++ b/.github/workflows/x.yml`n@@ -1 +1 @@`n-one`n+two`n" }
+        @{ name = 'a patch with no git header'; patch = "--- a/.github/workflows/x.yml`n+++ b/.github/workflows/x.yml`n@@ -1 +1 @@`n-one`n+two`n" }
+        @{ name = 'a rename out of the module'; patch = "diff --git a/psfdx/a.txt b/VERSION`nsimilarity index 100%`nrename from psfdx/a.txt`nrename to VERSION`n" }
+        @{ name = 'a symbolic link'; patch = "diff --git a/psfdx/link b/psfdx/link`nnew file mode 120000`n--- /dev/null`n+++ b/psfdx/link`n@@ -0,0 +1 @@`n+a.txt`n\\ No newline at end of file`n" }
+        @{ name = 'an executable'; patch = "diff --git a/psfdx/a.txt b/psfdx/a.txt`nold mode 100644`nnew mode 100755`n" }
+        @{ name = 'text that is not a patch'; patch = "hello`n" }
+    ) {
+        (Get-Problems $patch).Count | Should -BeGreaterThan 0
+    }
+}
+
+Describe 'Get-CliSyncGaps' {
+    It 'is empty for the committed parity report' {
+        $path = Join-Path $script:repoRoot (Join-Path 'docs' 'cli-parity.json')
+        @(Get-CliSyncGaps -Report ([System.IO.File]::ReadAllText($path) | ConvertFrom-Json)).Count | Should -Be 0
+    }
+
+    It 'names missing and partial commands, commands that went and warnings' {
+        $report = [pscustomobject]@{
+            capabilities = @([pscustomobject]@{ commands = @(
+                        [pscustomobject]@{ id = 'a b'; status = 'missing'; uncoveredFlags = @('x') }
+                        [pscustomobject]@{ id = 'c d'; status = 'partially wrapped'; uncoveredFlags = @() }
+                        [pscustomobject]@{ id = 'e f'; status = 'wrapped'; uncoveredFlags = @() }) })
+            unresolved   = @([pscustomobject]@{ words = 'g h'; function = 'Get-Thing' })
+            warnings     = @('stale rule')
+        }
+        @(Get-CliSyncGaps -Report $report).Count | Should -Be 4
     }
 }

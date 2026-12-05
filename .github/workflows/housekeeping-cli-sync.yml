@@ -2,10 +2,11 @@ name: Housekeeping - Weekly Salesforce CLI sync
 
 # Compares the command list of the LATEST STABLE Salesforce CLI (the npm `latest` tag; never a release candidate or nightly) with the
 # committed inventory (docs/cli-parity-inventory.json) and keeps one tracking issue for material changes. A release that adds, removes or
-# changes no command, flag, value, default, alias or state raises nothing. No org or credentials are used. See docs/cli-compatibility.md.
+# changes no command, flag, value, default, alias or state raises nothing. No org is used. It then has Claude write the change
+# (housekeeping-cli-sync-attempt.yml, with one repair) and opens a pull request. Nothing here merges it. See docs/cli-compatibility.md.
 #
 # Switches (repository variables): CLI_SYNC_ENABLED=false stops the scheduled run; CLI_SYNC_ISSUE=false keeps the report as a run
-# artifact only. A manual run can compare any exact CLI version.
+# artifact only. A manual run can compare any exact CLI version, and writes an issue or a pull request only when asked to.
 on:
   schedule:
     # Fridays, after Salesforce's weekly release.
@@ -18,6 +19,10 @@ on:
         default: latest
       update_issue:
         description: 'Create or update the tracking issue'
+        type: boolean
+        default: false
+      author:
+        description: 'Have Claude write the change and open a pull request'
         type: boolean
         default: false
 
@@ -36,6 +41,7 @@ jobs:
     timeout-minutes: 20
     outputs:
       material: ${{ steps.compare.outputs.material }}
+      version: ${{ steps.compare.outputs.version }}
     env:
       SF_DISABLE_TELEMETRY: 'true'
       SF_AUTOUPDATE_DISABLE: 'true'
@@ -68,8 +74,30 @@ jobs:
           ./scripts/parity/New-CliInventorySnapshot.ps1 -Output $inventory
           (& sf version --verbose --json | Out-String) | Set-Content -LiteralPath $version -Encoding utf8
           $result = ./scripts/parity/Compare-CliInventory.ps1 -NewInventory $inventory -OutputDirectory $env:OUT -VersionFile $version
+          if ([string]$result.newVersion -notmatch '^[0-9]+\.[0-9]+\.[0-9]+\z') { throw 'The report has no usable CLI version.' }
           "material=$("$($result.material)".ToLowerInvariant())" | Add-Content -Path $env:GITHUB_OUTPUT
+          "version=$($result.newVersion)" | Add-Content -Path $env:GITHUB_OUTPUT
           Get-Content -LiteralPath (Join-Path $env:OUT 'cli-drift.md') -Raw | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+
+      # What Claude needs to write the change, gathered here so that its job needs neither the CLI nor the web.
+      - name: Collect command help and release notes
+        if: steps.compare.outputs.material == 'true'
+        shell: pwsh
+        env:
+          OUT: ${{ runner.temp }}/cli-sync
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $help = Join-Path $env:OUT 'help'
+          New-Item -ItemType Directory -Path $help -Force | Out-Null
+          $result = Get-Content -LiteralPath (Join-Path $env:OUT 'cli-drift.json') -Raw | ConvertFrom-Json
+          foreach ($row in @($result.work.commands)) {
+            if ([string]$row.id -notmatch '^[a-z0-9][a-z0-9 -]*\z') { continue }
+            $words = @(([string]$row.id) -split ' ')
+            (& sf @words --help | Out-String) | Set-Content -LiteralPath (Join-Path $help (($words -join '-') + '.txt')) -Encoding utf8
+          }
+          $notes = (Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/forcedotcom/cli/main/releasenotes/README.md').Content
+          if ($notes.Length -gt 60000) { $notes = $notes.Substring(0, 60000) }
+          $notes | Set-Content -LiteralPath (Join-Path $env:OUT 'release-notes.md') -Encoding utf8
 
       - name: Upload the report
         if: always()
@@ -91,6 +119,8 @@ jobs:
     permissions:
       contents: read
       issues: write
+    outputs:
+      number: ${{ steps.issue.outputs.number }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -104,6 +134,7 @@ jobs:
           path: ${{ runner.temp }}/cli-sync
 
       - name: Create or update the issue
+        id: issue
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -121,11 +152,166 @@ jobs:
           # One JSON object per line. 'gh issue list --author' returned none of this workflow's own issues, so ask the REST endpoint.
           $issues = @(gh api --paginate "repos/$env:GITHUB_REPOSITORY/issues?creator=github-actions%5Bbot%5D&state=all&per_page=100" --jq '.[]' | ForEach-Object { $_ | ConvertFrom-Json })
           $decision = Resolve-CliSyncIssueAction -Issues $issues -Fingerprint $result.fingerprint
+          $number = $decision.number
           switch ($decision.action) {
-            'create' { gh issue create --repo $env:GITHUB_REPOSITORY --title $title --body-file $body }
+            'create' {
+              $url = @(gh issue create --repo $env:GITHUB_REPOSITORY --title $title --body-file $body)[-1]
+              $url
+              $number = ($url -split '/')[-1]
+            }
             'update' {
               gh issue edit $decision.number --repo $env:GITHUB_REPOSITORY --title $title --body-file $body
               gh issue comment $decision.number --repo $env:GITHUB_REPOSITORY --body "The upstream changes differ from what was recorded; the description now covers Salesforce CLI $($result.newVersion). Run: $env:RUN_URL"
             }
             default { "Already recorded in issue $($decision.number); nothing to do." }
           }
+          "number=$number" | Add-Content -Path $env:GITHUB_OUTPUT
+
+  plan:
+    name: Decide whether to write the change
+    needs: [detect, issue]
+    if: >-
+      !cancelled() && needs.detect.outputs.material == 'true' && needs.issue.result != 'failure' &&
+      (github.event_name == 'schedule' || inputs.author)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+      issues: write
+    outputs:
+      author: ${{ steps.plan.outputs.author }}
+    steps:
+      - name: Check for a pull request for this version
+        id: plan
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.detect.outputs.version }}
+          ISSUE: ${{ needs.issue.outputs.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # Open, merged or closed: a version someone has already decided about is not written again.
+          existing=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "sync/cli-$VERSION" --state all --json number --jq 'length')
+          if [[ "$existing" != "0" ]]; then echo "A pull request for $VERSION already exists."; echo 'author=false' >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo 'author=true' >> "$GITHUB_OUTPUT"
+          if [[ "$ISSUE" =~ ^[1-9][0-9]*$ ]]; then
+            gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "Picked up: writing the changes for Salesforce CLI $VERSION on \`sync/cli-$VERSION\`. Run: $RUN_URL"
+          fi
+
+  attempt1:
+    name: First attempt
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.author == 'true' }}
+    uses: ./.github/workflows/housekeeping-cli-sync-attempt.yml
+    with:
+      attempt: '1'
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  attempt2:
+    name: Repair
+    needs: [plan, attempt1]
+    if: ${{ !cancelled() && needs.plan.outputs.author == 'true' && needs.attempt1.outputs.passed == 'false' }}
+    uses: ./.github/workflows/housekeeping-cli-sync-attempt.yml
+    with:
+      attempt: '2'
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  # Runs no code from the change: it checks the patch's paths as text, applies it and opens the pull request.
+  open:
+    name: Open the pull request
+    needs: [detect, issue, plan, attempt1, attempt2]
+    if: ${{ !cancelled() && (needs.attempt1.outputs.passed == 'true' || needs.attempt2.outputs.passed == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli-sync-final-${{ needs.attempt1.outputs.passed == 'true' && '1' || '2' }}
+          path: ${{ runner.temp }}/final
+
+      - name: Commit, push and open the pull request
+        shell: bash
+        env:
+          # A scoped token, so that the pull request starts CI.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          ISSUE_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.detect.outputs.version }}
+          ISSUE: ${{ needs.issue.outputs.number }}
+          FINAL: ${{ runner.temp }}/final
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          [[ -n "$GH_TOKEN" ]] || { echo '::error::Configure RELEASE_TOKEN'; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          pwsh -NoProfile -File scripts/parity/Test-CliSyncPatch.ps1 -Patch "$FINAL/final.patch" -Stage final
+          [[ -s "$FINAL/final.patch" ]] || { echo 'Nothing changed.'; exit 0; }
+          branch="sync/cli-$VERSION"
+          git switch -c "$branch"
+          git apply --index "$FINAL/final.patch"
+          if git diff --cached --name-only | grep -q '^psfdx'; then
+            title="psfdx: cover Salesforce CLI $VERSION"
+          else
+            title="infra: record the commands of Salesforce CLI $VERSION"
+          fi
+          git config user.name "psfdx release bot"
+          git config user.email "psfdx-release-bot@users.noreply.github.com"
+          git commit -q -m "$title" -m "Co-Authored-By: Claude <noreply@anthropic.com>"
+          gh auth setup-git
+          git push --force origin "$branch"
+          {
+            echo "Written by the weekly Salesforce CLI sync for Salesforce CLI $VERSION. Run: $RUN_URL"
+            echo
+            echo "Salesforce CLI sync: awaiting a person's review. Tests are mocked, so no new command has been run against an org."
+            if [[ "$ISSUE" =~ ^[1-9][0-9]*$ ]]; then echo; echo "Closes #$ISSUE"; fi
+            if [[ -f "$FINAL/SUMMARY.md" ]]; then
+              # Model-written text: fenced, so it cannot mention anyone or close another issue.
+              echo; echo '## Summary from the author'; echo; echo '````text'
+              head -c 15000 "$FINAL/SUMMARY.md" | tr -d '`'
+              echo; echo '````'
+            fi
+          } > "$RUNNER_TEMP/body.md"
+          url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md")
+          echo "$url"
+          # An earlier week's unmerged pull request is replaced by this one.
+          for old in $(gh pr list --repo "$GITHUB_REPOSITORY" --state open --json number,headRefName,isCrossRepository \
+              --jq ".[] | select((.headRefName | startswith(\"sync/cli-\")) and .headRefName != \"$branch\" and (.isCrossRepository | not)) | .number"); do
+            gh pr close "$old" --repo "$GITHUB_REPOSITORY" --comment "Superseded by $url" --delete-branch
+          done
+          if [[ "$ISSUE" =~ ^[1-9][0-9]*$ ]]; then
+            GH_TOKEN="$ISSUE_TOKEN" gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "Pull request opened: $url. CI runs on it; nothing merges it automatically."
+          fi
+
+  failed:
+    name: Say that the change could not be written
+    needs: [issue, plan, attempt1, attempt2, open]
+    if: >-
+      !cancelled() && needs.plan.outputs.author == 'true' && needs.open.result != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Comment and fail
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ needs.issue.outputs.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [[ "$ISSUE" =~ ^[1-9][0-9]*$ ]]; then
+            gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "Blocked: no pull request was opened. The failing output is in the run's artifacts: $RUN_URL"
+          fi
+          echo '::error::The weekly CLI sync could not open a pull request'
+          exit 1

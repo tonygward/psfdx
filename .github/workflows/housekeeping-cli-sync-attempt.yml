@@ -1,0 +1,216 @@
+name: Housekeeping - CLI sync attempt
+
+# One attempt of the weekly CLI sync, called by housekeeping-cli-sync.yml. Two jobs, so that what holds a secret never runs code:
+#   author - Claude edits files with file tools only (no shell, no web, no GitHub token). Holds the Claude token and runs nothing it wrote.
+#   verify - runs the generators and the tests over that change. It runs the new code, so it holds no secret and cannot write.
+on:
+  workflow_call:
+    inputs:
+      attempt:
+        required: true
+        type: string
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: true
+    outputs:
+      passed:
+        value: ${{ jobs.verify.outputs.passed }}
+
+permissions:
+  contents: read
+
+jobs:
+  author:
+    name: Write the change
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Download the drift report
+        uses: actions/download-artifact@v4
+        with:
+          name: cli-sync
+          path: ${{ runner.temp }}/task
+
+      - name: Download the previous attempt
+        if: inputs.attempt != '1'
+        uses: actions/download-artifact@v4
+        with:
+          name: cli-sync-failure-1
+          path: ${{ runner.temp }}/previous
+
+      - name: Prepare the task
+        shell: bash
+        env:
+          TASK: ${{ runner.temp }}/task
+          PREVIOUS: ${{ runner.temp }}/previous
+        run: |
+          set -euo pipefail
+          cp scripts/parity/sync-prompt.md "$TASK/instructions.md"
+          if [[ -f "$PREVIOUS/author.patch" ]]; then
+            pwsh -NoProfile -File scripts/parity/Test-CliSyncPatch.ps1 -Patch "$PREVIOUS/author.patch" -Stage author
+            if [[ -s "$PREVIOUS/author.patch" ]]; then git apply "$PREVIOUS/author.patch"; fi
+            cp "$PREVIOUS/failure.log" "$TASK/failure.log"
+          fi
+          # Keep the repository data out of Claude's reach, so nothing it writes can change what the later git commands do.
+          mv .git "$RUNNER_TEMP/repository.git"
+
+      - name: Install Claude Code
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./tools/matrix-linux/versions.json').claudeCode")
+          npm install --global "@anthropic-ai/claude-code@$version"
+
+      - name: Run Claude
+        id: claude
+        # Nothing to write (for example only a command's state changed): the generators in verify still refresh the inventory.
+        shell: bash
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          TASK: ${{ runner.temp }}/task
+        run: |
+          set -euo pipefail
+          needed=$(node -e "console.log(require(process.env.TASK+'/cli-drift.json').needsCode===true||require('fs').existsSync(process.env.TASK+'/failure.log'))")
+          if [[ "$needed" != "true" ]]; then echo 'No code is needed.'; exit 0; fi
+          node scripts/parity/run-sync-agent.mjs "$TASK"
+
+      - name: Collect the change
+        shell: bash
+        env:
+          TASK: ${{ runner.temp }}/task
+          OUT: ${{ runner.temp }}/author
+        run: |
+          set -euo pipefail
+          rm -rf .git
+          mv "$RUNNER_TEMP/repository.git" .git
+          mkdir -p "$OUT"
+          git add -A
+          git -c core.quotePath=true diff --cached --binary --no-renames HEAD > "$OUT/author.patch"
+          if [[ -f "$TASK/SUMMARY.md" ]]; then head -c 20000 "$TASK/SUMMARY.md" > "$OUT/SUMMARY.md"; fi
+          git reset -q --hard HEAD
+          git clean -qfd
+          pwsh -NoProfile -File scripts/parity/Test-CliSyncPatch.ps1 -Patch "$OUT/author.patch" -Stage author
+
+      # The artifact of a public repository can be downloaded, so a change that carries the token is dropped.
+      - name: Refuse a change that contains the token
+        shell: bash
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          OUT: ${{ runner.temp }}/author
+        run: |
+          set -euo pipefail
+          if grep -rqF -- "${CLAUDE_CODE_OAUTH_TOKEN:0:24}" "$OUT"; then rm -rf "$OUT"; echo '::error::The change contains the Claude token'; exit 1; fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-sync-author-${{ inputs.attempt }}
+          path: ${{ runner.temp }}/author
+          if-no-files-found: error
+          retention-days: 14
+
+  verify:
+    name: Generate and test
+    needs: author
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      passed: ${{ steps.result.outputs.passed }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli-sync
+          path: ${{ runner.temp }}/task
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli-sync-author-${{ inputs.attempt }}
+          path: ${{ runner.temp }}/author
+
+      - name: Install Pester
+        shell: pwsh
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module Pester -MinimumVersion 5.0.0 -MaximumVersion 5.99.99 -Force -Scope CurrentUser
+
+      - name: Apply the change and run the generators
+        id: generate
+        continue-on-error: true
+        shell: bash
+        env:
+          TASK: ${{ runner.temp }}/task
+          AUTHOR: ${{ runner.temp }}/author
+          OUT: ${{ runner.temp }}/final
+        run: |
+          set -euo pipefail
+          mkdir -p "$OUT"
+          {
+            pwsh -NoProfile -File scripts/parity/Test-CliSyncPatch.ps1 -Patch "$AUTHOR/author.patch" -Stage author
+            if [[ -s "$AUTHOR/author.patch" ]]; then git apply "$AUTHOR/author.patch"; fi
+            pwsh -NoProfile -File scripts/parity/Complete-CliSyncChange.ps1 -NewInventory "$TASK/cli-parity-inventory.json"
+          } 2>&1 | tee "$RUNNER_TEMP/generate.log"
+          git add -A
+          git diff --cached --binary --no-renames HEAD > "$OUT/final.patch"
+          if [[ -f "$AUTHOR/SUMMARY.md" ]]; then cp "$AUTHOR/SUMMARY.md" "$OUT/SUMMARY.md"; fi
+
+      # Uploaded before any test runs, so a test cannot alter what goes on to the pull request.
+      - name: Keep the generated change
+        if: steps.generate.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-sync-final-${{ inputs.attempt }}
+          path: ${{ runner.temp }}/final
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Check parity and run the tests
+        id: tests
+        if: steps.generate.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            pwsh -NoProfile -File scripts/parity/Complete-CliSyncChange.ps1 -Check
+            pwsh -NoProfile -Command "Import-Module Pester -MinimumVersion 5.0.0 -MaximumVersion 5.99.99; Invoke-Pester -Path . -CI"
+            node --test "site/*.test.mjs"
+          } 2>&1 | tee "$RUNNER_TEMP/tests.log"
+
+      - name: Record the result
+        id: result
+        shell: bash
+        env:
+          PASSED: ${{ steps.generate.outcome == 'success' && steps.tests.outcome == 'success' }}
+          AUTHOR: ${{ runner.temp }}/author
+          OUT: ${{ runner.temp }}/failure
+        run: |
+          set -euo pipefail
+          echo "passed=$PASSED" >> "$GITHUB_OUTPUT"
+          mkdir -p "$OUT"
+          cp "$AUTHOR/author.patch" "$OUT/author.patch"
+          cat "$RUNNER_TEMP/generate.log" "$RUNNER_TEMP/tests.log" 2>/dev/null | grep -vF 'WARNING:' | tail -c 60000 > "$OUT/failure.log" || true
+
+      - name: Keep the failure for a repair
+        if: steps.result.outputs.passed != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-sync-failure-${{ inputs.attempt }}
+          path: ${{ runner.temp }}/failure
+          retention-days: 14

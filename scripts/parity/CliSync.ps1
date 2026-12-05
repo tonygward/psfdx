@@ -276,6 +276,9 @@ function New-CliSyncResult {
         changes        = $changes
         work           = [pscustomobject][ordered]@{ commands = $gaps; unresolved = @($after.unresolved); warnings = @($after.warnings) }
         pluginVersions = @($PluginVersions)
+        # Parity only measures what psfdx does not cover yet, so a removed or changed flag on a command it already runs needs this too.
+        needsCode      = ($gaps.Count -gt 0 -or @($after.unresolved).Count -gt 0 -or @($after.warnings).Count -gt 0 -or
+            @($changes | Where-Object { $_.breaking -and @($_.psfdx).Count -gt 0 }).Count -gt 0)
     }
 }
 
@@ -290,9 +293,90 @@ function Resolve-CliSyncIssueAction {
     )
 
     $ours = @($Issues | Where-Object { $null -ne $_ -and -not $_.pull_request -and $_.user -and $_.user.login -eq 'github-actions[bot]' -and ([string]$_.body).Contains('<!-- cli-sync -->') })
-    $same = @($ours | Where-Object { ([string]$_.body).Contains("<!-- cli-drift:$Fingerprint -->") })
+    # An open issue before a closed one: the caller comments on this number and the pull request closes it.
+    $same = @($ours | Where-Object { ([string]$_.body).Contains("<!-- cli-drift:$Fingerprint -->") } |
+            Sort-Object @{ Expression = { $_.state -eq 'open' }; Descending = $true }, @{ Expression = { [int]$_.number }; Descending = $true })
     if ($same.Count -gt 0) { return [pscustomobject]@{ action = 'none'; number = [int]$same[0].number } }
     $open = @($ours | Where-Object { $_.state -eq 'open' } | Sort-Object { [int]$_.number } -Descending)
     if ($open.Count -gt 0) { return [pscustomobject]@{ action = 'update'; number = [int]$open[0].number } }
     return [pscustomobject]@{ action = 'create'; number = 0 }
+}
+
+function Test-CliSyncPath {
+    # True when a sync may change this file. 'author' is what Claude may write; 'final' adds what the trusted generators write afterwards.
+    # Workflows, scripts, tools, installers, VERSION, the policy documents and any hidden path are never allowed.
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string] $Path,
+        [Parameter(Mandatory = $true)][ValidateSet('author', 'final')][string] $Stage
+    )
+    if (-not $Path -or $Path -match '[\\\x00-\x1f"]') { return $false }
+    foreach ($part in $Path.Split('/')) { if (-not $part -or $part.StartsWith('.')) { return $false } }
+    if ($Path -cmatch '^psfdx[a-z-]*/') { return $true }
+    if ($Path -cin 'CHANGELOG.md', 'README.md', 'modules.ps1', 'tests/cli-compatibility.json', 'docs/cli-parity-mapping.json') { return $true }
+    if ($Stage -eq 'author') { return $false }
+    if ($Path -cin 'docs/cli-parity-inventory.json', 'docs/cli-parity.json', 'docs/cli-parity.md', 'docs/beyond-cli.md', 'site/src/beyond-cli/index.html') { return $true }
+    return ($Path -cmatch '^(docs/reference|skills/psfdx/references)/[A-Za-z0-9._-]+\.md\z') -or ($Path -cmatch '^site/src/modules/([A-Za-z0-9-]+/)?index\.html\z')
+}
+
+function Get-CliSyncPatchProblems {
+    # Why a patch must not be applied; empty when it may. A patch's text cannot be trusted to say what it changes (git takes the file
+    # names from other headers than the 'diff --git' line), so this applies it to a throwaway index of -Repository and checks what git
+    # actually changed. The working tree and the real index are not touched, and nothing from the patch is run.
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)][string] $Patch,
+        [Parameter(Mandatory = $true)][ValidateSet('author', 'final')][string] $Stage,
+        [Parameter(Mandatory = $true)][string] $Repository
+    )
+    $file = (Resolve-Path -LiteralPath $Patch).Path
+    if (-not [System.IO.File]::ReadAllText($file).Trim()) { return @() }
+    $index = Join-Path ([System.IO.Path]::GetTempPath()) ('cli-sync-index-' + [guid]::NewGuid().ToString('N'))
+    $previous = $env:GIT_INDEX_FILE
+    $raw = ''
+    try {
+        $env:GIT_INDEX_FILE = $index
+        & git -C $Repository read-tree HEAD
+        if ($LASTEXITCODE -ne 0) { throw 'git read-tree failed.' }
+        & git -C $Repository apply --cached --whitespace=nowarn $file
+        if ($LASTEXITCODE -ne 0) { return @('The patch does not apply.') }
+        $raw = (& git -C $Repository -c core.quotePath=false diff --cached --raw --no-renames -z HEAD | Out-String)
+        if ($LASTEXITCODE -ne 0) { throw 'git diff failed.' }
+    } finally {
+        $env:GIT_INDEX_FILE = $previous
+        Remove-Item -LiteralPath $index -Force -ErrorAction SilentlyContinue
+    }
+
+    # ':<old mode> <new mode> <old> <new> <status>' NUL '<path>' NUL, repeated.
+    $problems = New-Object System.Collections.Generic.List[string]
+    $fields = @($raw.TrimEnd([char]13, [char]10).Split([char]0) | Where-Object { $_ })
+    if ($fields.Count -eq 0 -or $fields.Count % 2 -ne 0) { return @('What the patch changes could not be read.') }
+    for ($i = 0; $i -lt $fields.Count; $i += 2) {
+        $meta = $fields[$i].TrimStart(':') -split ' '
+        $path = $fields[$i + 1]
+        if (-not (Test-CliSyncPath -Path $path -Stage $Stage)) { $problems.Add("File is outside what a sync may change: $path") }
+        # Links, submodules and executables have no place in a module.
+        foreach ($mode in $meta[0], $meta[1]) { if ($mode -notin '100644', '000000') { $problems.Add("Unexpected file mode $mode for $path") } }
+    }
+    return $problems.ToArray()
+}
+
+function Get-CliSyncGaps {
+    # What still stands between the parity report (docs/cli-parity.json) and 100%. Empty when the sync's work is complete.
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)] $Report
+    )
+    $gaps = New-Object System.Collections.Generic.List[string]
+    foreach ($capability in @($Report.capabilities)) {
+        foreach ($row in @($capability.commands)) {
+            if ($row.status -in 'missing', 'partially wrapped') {
+                $flags = (@($row.uncoveredFlags) | Where-Object { $_ }) -join ', '
+                $gaps.Add("$($row.status): sf $($row.id) $flags".Trim())
+            }
+        }
+    }
+    foreach ($item in @($Report.unresolved)) { if ($null -ne $item) { $gaps.Add("no longer a command: sf $($item.words), run by $($item.function)") } }
+    foreach ($warning in @($Report.warnings)) { if ($warning) { $gaps.Add("warning: $warning") } }
+    return $gaps.ToArray()
 }
