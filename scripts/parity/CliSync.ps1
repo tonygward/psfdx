@@ -280,7 +280,8 @@ function New-CliSyncResult {
 }
 
 function Resolve-CliSyncIssueAction {
-    # What to do with the tracking issue. Only issues the workflow itself opened count: anyone can write the marker into an issue on a public
+    # What to do with the tracking issue. -Issues are objects of GitHub's REST issues endpoint, which also lists pull requests. (The
+    # workflow does not use 'gh issue list --author', which returned none of the workflow's own issues.) Only issues the workflow itself opened count: anyone can write the marker into an issue on a public
     # repository. A change set already recorded in an issue, open or closed, is never raised again; otherwise the open one is updated.
     [CmdletBinding()]
     Param(
@@ -288,10 +289,10 @@ function Resolve-CliSyncIssueAction {
         [Parameter(Mandatory = $true)][string] $Fingerprint
     )
 
-    $ours = @($Issues | Where-Object { $null -ne $_ -and $_.author -and ($_.author.login -in 'app/github-actions', 'github-actions') -and ([string]$_.body).Contains('<!-- cli-sync -->') })
+    $ours = @($Issues | Where-Object { $null -ne $_ -and -not $_.pull_request -and $_.user -and $_.user.login -eq 'github-actions[bot]' -and ([string]$_.body).Contains('<!-- cli-sync -->') })
     $same = @($ours | Where-Object { ([string]$_.body).Contains("<!-- cli-drift:$Fingerprint -->") })
     if ($same.Count -gt 0) { return [pscustomobject]@{ action = 'none'; number = [int]$same[0].number } }
-    $open = @($ours | Where-Object { $_.state -eq 'OPEN' } | Sort-Object { [int]$_.number } -Descending)
+    $open = @($ours | Where-Object { $_.state -eq 'open' } | Sort-Object { [int]$_.number } -Descending)
     if ($open.Count -gt 0) { return [pscustomobject]@{ action = 'update'; number = [int]$open[0].number } }
     return [pscustomobject]@{ action = 'create'; number = 0 }
 }

@@ -192,8 +192,9 @@ Describe 'ConvertTo-CliSyncText' {
 Describe 'Resolve-CliSyncIssueAction' {
     BeforeAll {
         function New-Issue {
-            param([int] $Number, [string] $State = 'OPEN', [string] $Fingerprint = 'aaaa', [string] $Login = 'app/github-actions')
-            [pscustomobject]@{ number = $Number; state = $State; author = [pscustomobject]@{ login = $Login }; body = "x`n<!-- cli-sync -->`n<!-- cli-drift:$Fingerprint -->" }
+            # The shape of GitHub's REST issues endpoint.
+            param([int] $Number, [string] $State = 'open', [string] $Fingerprint = 'aaaa', [string] $Login = 'github-actions[bot]')
+            [pscustomobject]@{ number = $Number; state = $State; user = [pscustomobject]@{ login = $Login }; body = "x`n<!-- cli-sync -->`n<!-- cli-drift:$Fingerprint -->" }
         }
     }
 
@@ -202,12 +203,17 @@ Describe 'Resolve-CliSyncIssueAction' {
     }
     It 'does nothing when the same changes are already recorded, open or closed' {
         (Resolve-CliSyncIssueAction -Issues @(New-Issue 5) -Fingerprint 'aaaa').action | Should -Be 'none'
-        (Resolve-CliSyncIssueAction -Issues @(New-Issue 5 -State 'CLOSED') -Fingerprint 'aaaa').action | Should -Be 'none'
+        (Resolve-CliSyncIssueAction -Issues @(New-Issue 5 -State 'closed') -Fingerprint 'aaaa').action | Should -Be 'none'
     }
     It 'updates the open issue when the changes differ' {
-        $decision = Resolve-CliSyncIssueAction -Issues @((New-Issue 5 -State 'CLOSED'), (New-Issue 7)) -Fingerprint 'bbbb'
+        $decision = Resolve-CliSyncIssueAction -Issues @((New-Issue 5 -State 'closed'), (New-Issue 7)) -Fingerprint 'bbbb'
         $decision.action | Should -Be 'update'
         $decision.number | Should -Be 7
+    }
+    It 'ignores a pull request that carries the marker' {
+        $pull = New-Issue 8
+        $pull | Add-Member -NotePropertyName pull_request -NotePropertyValue ([pscustomobject]@{ url = 'x' })
+        (Resolve-CliSyncIssueAction -Issues @($pull) -Fingerprint 'aaaa').action | Should -Be 'create'
     }
     It 'ignores an issue someone else wrote the marker into' {
         (Resolve-CliSyncIssueAction -Issues @(New-Issue 9 -Login 'stranger') -Fingerprint 'aaaa').action | Should -Be 'create'
