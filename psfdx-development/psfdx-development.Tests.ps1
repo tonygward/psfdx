@@ -1835,6 +1835,15 @@ Describe 'psfdx-development template generators (issue 254)' {
                 New-SalesforceLightningOutApp -AppName Widget -Runtime CLWR -Site 'My Site' -Access guest -EcaName WEca -EcaContactEmail a@b.com -EcaCallbackUrl https://x.example.com/cb -HostDomains https://x.example.com -OutputDirectory $script:out | Out-Null
                 Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq "template|generate|lightning-out|--app-name|Widget|--eca-name|WEca|--eca-contact-email|a@b.com|--eca-callback-url|https://x.example.com/cb|--host-domains|https://x.example.com|--runtime|CLWR|--site|My Site|--access|guest|--output-dir|$($script:out)|--json" }
             }
+            It 'needs no External Client App or host domains for a CLWR app for guests' {
+                New-SalesforceLightningOutApp -AppName MyLoApp -Runtime CLWR -Access guest -Site 'My Site' -Components c/myHeader -OutputDirectory $script:out | Out-Null
+                Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq "template|generate|lightning-out|--app-name|MyLoApp|--components|c/myHeader|--runtime|CLWR|--site|My Site|--access|guest|--output-dir|$($script:out)|--json" }
+            }
+            It 'still needs them for a CLWR app for signed-in users' {
+                { New-SalesforceLightningOutApp -AppName A -Runtime CLWR -Access authenticated } | Should -Throw -ExpectedMessage '*-EcaName, -HostDomains, -EcaContactEmail, -EcaCallbackUrl*'
+                { New-SalesforceLightningOutApp -AppName A -Runtime CLWR } | Should -Throw -ExpectedMessage '*-EcaName*'
+                Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
+            }
             It 'rejects an access value the CLI does not know' {
                 { New-SalesforceLightningOutApp -AppName A -Access anonymous } | Should -Throw
                 Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly

@@ -3,7 +3,7 @@
 ## Unreleased
 
 - psfdx-agentforce: new `Get-SalesforceMcpAssetAgentScript` gets the Agent Script blocks for tools of an MCP server (`sf agent mcp asset afscript`, a preview command). Select tools with `-Tool` or `-AssetId`, and use `-AuthoringBundle` with `-Subagent` to add them to a local authoring bundle. It assigns MCP runtime permissions in the org, so it supports `-WhatIf`.
-- psfdx-development: `New-SalesforceLightningOutApp` has new `-Site` and `-Access` parameters (`guest` or `authenticated`) to link a CLWR Lightning Out app to an Experience Cloud site.
+- psfdx-development: `New-SalesforceLightningOutApp` has new `-Site` and `-Access` parameters (`guest` or `authenticated`) to link a CLWR Lightning Out app to an Experience Cloud site. A CLWR app for guest users needs no External Client App values or host domains.
 
 ## 1.0.0 - 2026-11-30
 

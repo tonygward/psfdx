@@ -2535,7 +2535,7 @@ New-SalesforceLightningOutApp [[-AppName] <String>] [[-Components] <String[]>] [
 
 #### Description
 
-Runs sf template generate lightning-out, which scaffolds the files for a Lightning Out 2.0 app that puts Lightning web components in an outside web page. It writes local files and needs no org; run it inside a Salesforce DX project. It returns the CLI result: outputDir, created (the files it wrote) and rawOutput. The CLI needs the External Client App name, contact email and callback URL, the runtime and the host domains. Give them as parameters, or in a -DefinitionFile JSON file; a parameter replaces the same value in the file. Without a file all of them are needed, and the cmdlet says which are missing before it runs sf.
+Runs sf template generate lightning-out, which scaffolds the files for a Lightning Out 2.0 app that puts Lightning web components in an outside web page. It writes local files and needs no org; run it inside a Salesforce DX project. It returns the CLI result: outputDir, created (the files it wrote) and rawOutput. The CLI needs the External Client App name, contact email and callback URL, the runtime and the host domains. A CLWR app for guest users (-Runtime CLWR -Access guest) needs only the runtime, because guests do not log in: it gets no External Client App or host domain files. Give the values as parameters, or in a -DefinitionFile JSON file; a parameter replaces the same value in the file. Without a file the cmdlet says which are missing before it runs sf.
 
 #### Parameters
 

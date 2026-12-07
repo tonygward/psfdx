@@ -4569,7 +4569,7 @@ function New-SalesforceLightningOutApp {
     Creates the metadata of a Lightning Out 2.0 app, with its External Client App.
 
     .DESCRIPTION
-    Runs sf template generate lightning-out, which scaffolds the files for a Lightning Out 2.0 app that puts Lightning web components in an outside web page. It writes local files and needs no org; run it inside a Salesforce DX project. It returns the CLI result: outputDir, created (the files it wrote) and rawOutput. The CLI needs the External Client App name, contact email and callback URL, the runtime and the host domains. Give them as parameters, or in a -DefinitionFile JSON file; a parameter replaces the same value in the file. Without a file all of them are needed, and the cmdlet says which are missing before it runs sf.
+    Runs sf template generate lightning-out, which scaffolds the files for a Lightning Out 2.0 app that puts Lightning web components in an outside web page. It writes local files and needs no org; run it inside a Salesforce DX project. It returns the CLI result: outputDir, created (the files it wrote) and rawOutput. The CLI needs the External Client App name, contact email and callback URL, the runtime and the host domains. A CLWR app for guest users (-Runtime CLWR -Access guest) needs only the runtime, because guests do not log in: it gets no External Client App or host domain files. Give the values as parameters, or in a -DefinitionFile JSON file; a parameter replaces the same value in the file. Without a file the cmdlet says which are missing before it runs sf.
 
     SALESFORCE CLI
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
@@ -4618,6 +4618,10 @@ function New-SalesforceLightningOutApp {
     New-SalesforceLightningOutApp -AppName StoreWidget -Components storeCart -EcaName StoreWidgetEca -EcaContactEmail dev@example.com -EcaCallbackUrl https://shop.example.com/callback -HostDomains https://shop.example.com -Runtime LWR_CORE -OutputDirectory force-app/main/default
     Generate the app with every required value given.
 
+    .EXAMPLE
+    New-SalesforceLightningOutApp -AppName StoreHeader -Runtime CLWR -Access guest -Site 'My Site' -Components c/storeHeader
+    Generate a CLWR app for guest users of the Experience Cloud site My Site.
+
     .LINK
     https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html
 
@@ -4647,7 +4651,9 @@ function New-SalesforceLightningOutApp {
     )
     if ($DefinitionFile -and -not (Test-Path -LiteralPath $DefinitionFile -PathType Leaf)) { throw "Definition file '$DefinitionFile' does not exist." }
     if ($EcaCallbackUrl -and -not ([System.Uri]::TryCreate($EcaCallbackUrl, [System.UriKind]::Absolute, [ref]$null) -and $EcaCallbackUrl.StartsWith('https://', [System.StringComparison]::OrdinalIgnoreCase))) { throw "-EcaCallbackUrl must be an absolute https:// URL. Got '$EcaCallbackUrl'." }
-    if (-not $DefinitionFile) {
+    # Guests do not log in, so the CLI makes only the app for them: no External Client App and no host domains.
+    $guestApp = $Runtime -eq 'CLWR' -and $Access -eq 'guest'
+    if (-not $DefinitionFile -and -not $guestApp) {
         $missing = @()
         if (-not $EcaName) { $missing += '-EcaName' }
         if (-not $Runtime) { $missing += '-Runtime' }
@@ -4668,7 +4674,7 @@ function New-SalesforceLightningOutApp {
     }
     $targets = @()
     if ($effectiveApp) { $targets += (Join-Path 'lightningOutApps' "$effectiveApp.lightningOutApp-meta.xml") }
-    if ($effectiveEca) { $targets += (Join-Path 'externalClientApps' "$effectiveEca.eca-meta.xml") }
+    if ($effectiveEca -and -not $guestApp) { $targets += (Join-Path 'externalClientApps' "$effectiveEca.eca-meta.xml") }
     Assert-SalesforceGeneratedPathFree -Directory $OutputDirectory -RelativePath $targets -What 'Lightning Out app' -Force:$Force
     $arguments = @('template', 'generate', 'lightning-out')
     if ($AppName) { $arguments += @('--app-name', $AppName) }
