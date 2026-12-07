@@ -43,3 +43,11 @@ test('only main-trusted gate runs from workflow_run and never checks out PR code
   assert.doesNotMatch(gate.text, /pull_request_target/);
 });
 
+// A lane that waits for every run is only woken by the runs listed: one left out and finishing last would strand the pull request.
+test('the gate wakes on every CI workflow a pull request can start', () => {
+  const gate = workflows.find(w => w.file === 'gate-auto-merge.yml');
+  const listed = /workflows:s*[(.*?)]/s.exec(gate.text)[1];
+  for (const w of workflows) {
+    if (w.name?.startsWith('CI - ') && /^  pull_request:/m.test(w.text)) assert.ok(listed.includes('"' + w.name + '"'), 'the gate does not wake on ' + w.name);
+  }
+});
