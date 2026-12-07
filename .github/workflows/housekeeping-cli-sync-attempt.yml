@@ -1,8 +1,10 @@
 name: Housekeeping - CLI sync attempt
 
-# One attempt of the weekly CLI sync, called by housekeeping-cli-sync.yml. Two jobs, so that what holds a secret never runs code:
+# One attempt of the weekly CLI sync, called by housekeeping-cli-sync.yml. What holds a secret never runs the new code:
 #   author - Claude edits files with file tools only (no shell, no web, no GitHub token). Holds the Claude token and runs nothing it wrote.
 #   verify - runs the generators and the tests over that change. It runs the new code, so it holds no secret and cannot write.
+#   review - a second Claude session, which did not write the change, reads it against the CLI help. The change merges with no person,
+#            so only an explicit pass from this job lets it become a pull request.
 on:
   workflow_call:
     inputs:
@@ -14,7 +16,7 @@ on:
         required: true
     outputs:
       passed:
-        value: ${{ jobs.verify.outputs.passed }}
+        value: ${{ jobs.result.outputs.passed }}
 
 permissions:
   contents: read
@@ -162,7 +164,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$OUT"
           {
-            pwsh -NoProfile -File scripts/parity/Test-CliSyncPatch.ps1 -Patch "$AUTHOR/author.patch" -Stage author
+            pwsh -NoProfile -File scripts/parity/Test-CliSyncPatch.ps1 -Patch "$AUTHOR/author.patch" -Stage author -Code -Drift "$TASK/cli-drift.json"
             if [[ -s "$AUTHOR/author.patch" ]]; then git apply "$AUTHOR/author.patch"; fi
             pwsh -NoProfile -File scripts/parity/Complete-CliSyncChange.ps1 -NewInventory "$TASK/cli-parity-inventory.json"
           } 2>&1 | tee "$RUNNER_TEMP/generate.log"
@@ -214,3 +216,125 @@ jobs:
           name: cli-sync-failure-${{ inputs.attempt }}
           path: ${{ runner.temp }}/failure
           retention-days: 14
+
+
+  review:
+    name: Review the change independently
+    needs: verify
+    if: needs.verify.outputs.passed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      passed: ${{ steps.verdict.outputs.passed }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli-sync
+          path: ${{ runner.temp }}/task
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli-sync-author-${{ inputs.attempt }}
+          path: ${{ runner.temp }}/author
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli-sync-final-${{ inputs.attempt }}
+          path: ${{ runner.temp }}/final
+
+      - name: Prepare the review
+        id: prepare
+        shell: bash
+        env:
+          TASK: ${{ runner.temp }}/task
+          FINAL: ${{ runner.temp }}/final
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File scripts/parity/Test-CliSyncPatch.ps1 -Patch "$FINAL/final.patch" -Stage final -Code -Drift "$TASK/cli-drift.json"
+          needed=false
+          if [[ -s "$FINAL/final.patch" ]]; then
+            # A change that only records the inventory has nothing to review.
+            if git apply --numstat "$FINAL/final.patch" | cut -f3 | grep -qE '^(psfdx|tests/|docs/cli-parity-mapping\.json)'; then needed=true; fi
+            git apply "$FINAL/final.patch"
+          fi
+          echo "needed=$needed" >> "$GITHUB_OUTPUT"
+          cp "$FINAL/final.patch" "$TASK/change.patch"
+          if [[ -f "$FINAL/SUMMARY.md" ]]; then cp "$FINAL/SUMMARY.md" "$TASK/SUMMARY.md"; fi
+          cp scripts/parity/review-prompt.md "$TASK/instructions.md"
+          rm -f "$TASK/verdict.json"
+          mv .git "$RUNNER_TEMP/repository.git"
+
+      - name: Install Claude Code
+        if: steps.prepare.outputs.needed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./tools/matrix-linux/versions.json').claudeCode")
+          npm install --global "@anthropic-ai/claude-code@$version"
+
+      - name: Run the reviewer
+        if: steps.prepare.outputs.needed == 'true'
+        continue-on-error: true
+        shell: bash
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          TASK: ${{ runner.temp }}/task
+        run: node scripts/parity/run-sync-agent.mjs "$TASK"
+
+      - name: Read the verdict
+        id: verdict
+        shell: bash
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          NEEDED: ${{ steps.prepare.outputs.needed }}
+          TASK: ${{ runner.temp }}/task
+          AUTHOR: ${{ runner.temp }}/author
+          OUT: ${{ runner.temp }}/failure
+        run: |
+          set -euo pipefail
+          # Discard anything the reviewer touched in the repository, including the script that reads its verdict.
+          rm -rf .git
+          mv "$RUNNER_TEMP/repository.git" .git
+          git reset -q --hard HEAD
+          git clean -qfdx
+          mkdir -p "$OUT"
+          passed=true
+          if [[ "$NEEDED" == "true" ]]; then
+            node scripts/parity/review-verdict.mjs "$TASK" > "$OUT/failure.log" || passed=false
+            # Artifacts of a public repository can be downloaded, so findings that carry the token are dropped.
+            if grep -qF -- "${CLAUDE_CODE_OAUTH_TOKEN:0:24}" "$OUT/failure.log"; then echo 'The review is withheld.' > "$OUT/failure.log"; passed=false; fi
+            cat "$OUT/failure.log"
+          fi
+          cp "$AUTHOR/author.patch" "$OUT/author.patch"
+          echo "passed=$passed" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the findings for a repair
+        if: steps.verdict.outputs.passed == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-sync-failure-${{ inputs.attempt }}
+          path: ${{ runner.temp }}/failure
+          retention-days: 14
+
+  result:
+    name: Result of the attempt
+    needs: [verify, review]
+    if: ${{ !cancelled() && needs.verify.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      passed: ${{ steps.result.outputs.passed }}
+    steps:
+      - id: result
+        env:
+          PASSED: ${{ needs.verify.outputs.passed == 'true' && needs.review.outputs.passed == 'true' }}
+        run: echo "passed=$PASSED" >> "$GITHUB_OUTPUT"

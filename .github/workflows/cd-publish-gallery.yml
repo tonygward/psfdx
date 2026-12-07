@@ -113,3 +113,31 @@ jobs:
           Write-Host "::add-mask::$env:PSGALLERY_API_KEY"
           Publish-PSResource -Path $env:BUNDLE -Repository PSGallery -ApiKey $env:PSGALLERY_API_KEY -ErrorAction Stop
           Write-Host 'Published.'
+
+
+  # A weekly CLI sync merges with no person, so its tracking issue is told when the version is live.
+  report:
+    name: Tell the CLI sync issue
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+    steps:
+      - name: Comment when this release came from a CLI sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_VERSION:-}" ]; then tag="v${INPUT_VERSION#v}"; else tag="$EVENT_TAG"; fi
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 0
+          parent=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq '.parents[0].sha')
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$parent/pulls" --jq '.[0] | select(.head.ref | startswith("sync/cli-")) | .number')
+          [[ -n "$pr" ]] || exit 0
+          issue=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq '.body // ""' | tr -d '\r' | grep -m1 -oE '^Closes #[0-9]+$' | grep -oE '[0-9]+' || true)
+          [[ -n "$issue" ]] || exit 0
+          gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body "Published: psfdx ${tag#v} is on the PowerShell Gallery. This issue is done."

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   evaluate, inScope, inCoreScope, inOwnerScope, OWNER_STATEMENT, promptIdFromBranch, archivePath, markDone, rebaseLinks, relinkMoved,
-  BUILD_RUN, CORE_RUN, REQUIRED_JOBS, CORE_STATEMENT, ARCHIVE_STATEMENT,
+  BUILD_RUN, CORE_RUN, REQUIRED_JOBS, CORE_STATEMENT, ARCHIVE_STATEMENT, SYNC_STATEMENT, CLI_RUN,
 } from './automerge.mjs';
 
 const SHA = 'a'.repeat(40);
@@ -249,4 +249,52 @@ test('a task cannot change infrastructure, the policy docs or the repository-rul
     assert.equal(evaluate(task({ files: [file] })).merge, false, file);
   }
   for (const file of ['psfdx-logs/psfdx-logs.Tests.ps1', 'prompts/PSF-1-x.md', 'README.md', 'CHANGELOG.md']) assert.equal(inScope(file), true, file);
+});
+
+function sync(overrides = {}) {
+  return {
+    repository: 'tonygward/psfdx',
+    releaseLogin: 'owner',
+    pr: {
+      state: 'OPEN', baseRefName: 'main', headRefName: 'sync/cli-2.160.6', headRefOid: SHA, headRepository: 'tonygward/psfdx',
+      author: 'owner', body: `Written by the sync.\r\n\r\n${SYNC_STATEMENT} ${SHA}\r\n\r\nCloses #1\r\n`,
+    },
+    files: ['psfdx-logs/psfdx-logs.psm1', 'CHANGELOG.md', 'docs/cli-parity.md', 'site/src/modules/psfdx-logs/index.html'],
+    jobs: goodJobs,
+    otherRuns: [{ name: CLI_RUN, conclusion: 'success' }, { name: 'Housekeeping - Claude code review', conclusion: null }],
+    run: { name: BUILD_RUN, conclusion: 'success', event: 'pull_request', head_sha: SHA },
+    ...overrides,
+  };
+}
+
+test('sync lane merges the reviewed commit once everything has finished and passed', () => {
+  assert.deepEqual(evaluate(sync()), { merge: true, reasons: [], lane: 'sync', waiting: false });
+});
+
+test('sync lane needs the release identity and the reviewed commit to be the head', () => {
+  const base = sync();
+  assert.match(evaluate(withPr(base, { author: 'someone' })).reasons.join(), /release identity/);
+  assert.match(evaluate(withPr(base, { body: 'no statement' })).reasons.join(), /review statement/);
+  assert.match(evaluate(withPr(base, { body: `${SYNC_STATEMENT} ${'b'.repeat(40)}` })).reasons.join(), /not the pull request head/);
+  // Only the first statement counts, so text further down the description cannot replace it.
+  assert.equal(evaluate(withPr(base, { body: `${SYNC_STATEMENT} ${'b'.repeat(40)}\n${SYNC_STATEMENT} ${SHA}` })).merge, false);
+});
+
+test('sync lane waits for a running check and refuses a failed or missing one', () => {
+  const running = evaluate(sync({ otherRuns: [{ name: CLI_RUN, conclusion: null }] }));
+  assert.equal(running.merge, false);
+  assert.equal(running.waiting, true);
+  const failed = evaluate(sync({ otherRuns: [{ name: CLI_RUN, conclusion: 'failure' }] }));
+  assert.equal(failed.merge, false);
+  assert.equal(failed.waiting, false);
+  assert.equal(evaluate(sync({ otherRuns: [] })).merge, false);
+  assert.equal(evaluate(sync({ otherRuns: [], files: ['docs/cli-parity-inventory.json'] })).merge, true);
+  assert.equal(evaluate(sync({ jobs: [] })).merge, false);
+});
+
+test('sync lane never covers the shared module, the module list, installers or infrastructure', () => {
+  for (const file of ['psfdx-shared/Invoke-Salesforce.ps1', 'modules.ps1', 'install.ps1', 'VERSION', 'scripts/parity/CliSync.ps1',
+    '.github/workflows/ci.yml', 'docs/execution-policy.md', 'tests/Repository.Tests.ps1', 'site/build.mjs', 'psfdx/.hidden']) {
+    assert.equal(evaluate(sync({ files: [file] })).merge, false, file);
+  }
 });

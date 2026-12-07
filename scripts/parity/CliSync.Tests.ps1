@@ -260,6 +260,7 @@ Describe 'Test-CliSyncPath' {
     It 'never accepts <path>' -TestCases @(
         @{ path = '.github/workflows/ci.yml' }, @{ path = 'scripts/parity/CliSync.ps1' }, @{ path = 'tools/matrix/agent.mjs' }
         @{ path = 'VERSION' }, @{ path = 'install.ps1' }, @{ path = 'CLAUDE.md' }, @{ path = 'tests/Repository.Tests.ps1' }
+        @{ path = 'psfdx-shared/Invoke-Salesforce.ps1' }, @{ path = 'modules.ps1' }
         @{ path = 'docs/execution-policy.md' }, @{ path = 'psfdx/../scripts/x.ps1' }, @{ path = 'psfdx/.git/config' }
         @{ path = 'psfdx\..\x' }, @{ path = 'site/build.mjs' }, @{ path = 'skills/psfdx/SKILL.md' }, @{ path = '' }
     ) {
@@ -334,5 +335,93 @@ Describe 'Get-CliSyncGaps' {
             warnings     = @('stale rule')
         }
         @(Get-CliSyncGaps -Report $report).Count | Should -Be 4
+    }
+}
+
+Describe 'Get-CliSyncCodeProblems' {
+    BeforeAll {
+        $script:Wrapper = @'
+function Get-SalesforceThing {
+    Param([string] $Name)
+    $arguments = @('thing', 'get', '--name', $Name, '--json')
+    $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments
+    return Show-SalesforceResult -Result $result
+}
+'@
+        $script:Manifest = "@{ ModuleVersion = '1.0.0'; FunctionsToExport = @('Get-SalesforceThing') }"
+        function Get-Code {
+            param($Before, $After, [switch] $AllowRemoval, [string] $Path = 'psfdx-logs/psfdx-logs.psm1')
+            , @(Get-CliSyncCodeProblems -Path $Path -Before $Before -After $After -AllowRemoval:$AllowRemoval)
+        }
+    }
+
+    It 'accepts another wrapper of the same shape, and the helper it defines' {
+        $after = $script:Wrapper + @'
+
+function Get-SalesforceOtherName { Param([string] $Name) return $Name.Trim() }
+function Get-SalesforceOther {
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    Param([string] $Name)
+    if (-not $PSCmdlet.ShouldProcess($Name, 'Get')) { return }
+    $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+    $commonParams.Remove('WhatIf')
+    $result = Invoke-Salesforce -FilePath 'sf' -Arguments @('other', (Get-SalesforceOtherName $Name)) @commonParams
+    return Show-SalesforceResult -Result $result
+}
+'@
+        (Get-Code $script:Wrapper $after).Count | Should -Be 0
+    }
+
+    It 'refuses <call>' -TestCases @(
+        @{ call = 'Invoke-Expression'; code = 'Invoke-Expression $x' }
+        @{ call = 'Invoke-WebRequest'; code = 'Invoke-WebRequest https://example.invalid' }
+        @{ call = 'Start-Process'; code = 'Start-Process calc' }
+        @{ call = 'a command chosen at run time'; code = '& ("i" + "ex") $x' }
+        @{ call = 'New-Object'; code = '(New-Object System.Net.WebClient)' }
+        @{ call = '.DownloadString'; code = '$client.DownloadString($x)' }
+        @{ call = '[scriptblock]::Create'; code = '[scriptblock]::Create($x)' }
+        @{ call = 'a redirection to a file'; code = '$x > out.txt' }
+        @{ call = "Invoke-Salesforce 'curl'"; code = "Invoke-Salesforce -FilePath 'curl' -Arguments @()" }
+        @{ call = 'Invoke-Salesforce without -FilePath'; code = 'Invoke-Salesforce -Command $x' }
+    ) {
+        $problems = Get-Code $script:Wrapper ($script:Wrapper + [Environment]::NewLine + $code)
+        ($problems -join ' ') | Should -BeLike "*adds a call a sync may not add: $([System.Management.Automation.WildcardPattern]::Escape($call))*"
+    }
+
+    It 'refuses removing a command or parameter unless the CLI removed something' {
+        $renamed = $script:Wrapper.Replace('[string] $Name)', '[string] $Id)')
+        (Get-Code $script:Wrapper $renamed) -join ' ' | Should -BeLike '*removes -Name from Get-SalesforceThing*'
+        (Get-Code $script:Wrapper '') -join ' ' | Should -BeLike '*removes Get-SalesforceThing*'
+        (Get-Code $script:Wrapper $renamed -AllowRemoval).Count | Should -Be 0
+    }
+
+    It 'lets a manifest change only its exports' {
+        $path = 'psfdx-logs/psfdx-logs.psd1'
+        (Get-Code $script:Manifest "@{ ModuleVersion = '1.0.0'; FunctionsToExport = @('Get-SalesforceThing', 'Get-SalesforceOther') }" -Path $path).Count | Should -Be 0
+        (Get-Code $script:Manifest "@{ ModuleVersion = '1.0.0'; ScriptsToProcess = 'x.ps1'; FunctionsToExport = @('Get-SalesforceThing') }" -Path $path) -join ' ' | Should -BeLike '*changes ScriptsToProcess*'
+        (Get-Code $script:Manifest "@{ ModuleVersion = '1.0.0'; FunctionsToExport = @() }" -Path $path) -join ' ' | Should -BeLike '*stops exporting Get-SalesforceThing*'
+        (Get-Code $null $script:Manifest -Path $path) -join ' ' | Should -BeLike '*does not add a module*'
+    }
+
+    It 'refuses other kinds of file and deletions, and ignores tests' {
+        (Get-Code $null 'x' -Path 'psfdx-logs/tool.js') -join ' ' | Should -BeLike '*only PowerShell and Markdown*'
+        (Get-Code $script:Wrapper $null) -join ' ' | Should -BeLike '*does not delete*'
+        (Get-Code $null 'Invoke-Expression $x' -Path 'psfdx-logs/psfdx-logs.Tests.ps1').Count | Should -Be 0
+    }
+
+    It 'is applied to a patch with -Code' {
+        $repo = Join-Path $TestDrive 'code'
+        New-Item -ItemType Directory -Path (Join-Path $repo 'psfdx') -Force | Out-Null
+        $module = Join-Path (Join-Path $repo 'psfdx') 'psfdx.psm1'
+        [System.IO.File]::WriteAllText($module, "function Get-A { 'a' }`n")
+        & git -C $repo init --quiet
+        & git -C $repo config core.autocrlf false
+        & git -C $repo add -A
+        & git -C $repo -c user.name=test -c user.email=test@example.invalid commit --quiet -m base
+        [System.IO.File]::WriteAllText($module, "function Get-A { 'a' }`nStart-Process calc`n")
+        $patch = Join-Path $TestDrive 'code.patch'
+        & git -C $repo diff --output=$patch
+        @(Get-CliSyncPatchProblems -Patch $patch -Stage author -Repository $repo).Count | Should -Be 0
+        (Get-CliSyncPatchProblems -Patch $patch -Stage author -Repository $repo -Code) -join ' ' | Should -BeLike '*Start-Process*'
     }
 }

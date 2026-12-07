@@ -4,10 +4,11 @@ name: Gate - Matrix auto-merge
 # rule in scripts/matrix/automerge.mjs holds. Runs from main's copy of the workflow and scripts; pull
 # request code is never checked out or executed here. The merge uses RELEASE_TOKEN so that the push
 # to main starts CD - Bump version. Switch off with the repository variable MATRIX_AUTOMERGE_ENABLED=false
-# (it must be 'true' for the gate to run at all).
+# (it must be 'true' for the Matrix, archive and owner lanes). The weekly CLI sync lane (sync/ branches) has
+# its own switch: CLI_SYNC_AUTOMERGE=false.
 on:
   workflow_run:
-    workflows: ["CI - Pester tests", "CI - Matrix orchestration tests", "CI - Matrix gate tests", "CI - Release scripts", "CI - Suite install", "CI - Salesforce CLI compatibility"]
+    workflows: ["CI - Pester tests", "CI - Matrix orchestration tests", "CI - Matrix gate tests", "CI - Release scripts", "CI - Suite install", "CI - Salesforce CLI compatibility", "CI - Website build"]
     types: [completed]
 
 permissions:
@@ -23,15 +24,18 @@ jobs:
   merge:
     name: Decide and merge
     if: >-
-      vars.MATRIX_AUTOMERGE_ENABLED == 'true' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
-      (startsWith(github.event.workflow_run.head_branch, 'matrix/') ||
-       startsWith(github.event.workflow_run.head_branch, 'housekeeping/archive-') ||
-       startsWith(github.event.workflow_run.head_branch, 'infra/') ||
-       startsWith(github.event.workflow_run.head_branch, 'docs/'))
+      ((vars.MATRIX_AUTOMERGE_ENABLED == 'true' &&
+        (startsWith(github.event.workflow_run.head_branch, 'matrix/') ||
+         startsWith(github.event.workflow_run.head_branch, 'housekeeping/archive-') ||
+         startsWith(github.event.workflow_run.head_branch, 'infra/') ||
+         startsWith(github.event.workflow_run.head_branch, 'docs/'))) ||
+       (vars.CLI_SYNC_AUTOMERGE != 'false' && startsWith(github.event.workflow_run.head_branch, 'sync/cli-')))
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      merged: ${{ steps.merge.outputs.merged }}
     steps:
       - name: Check out main (trusted scripts only)
         uses: actions/checkout@v4
@@ -102,6 +106,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ -n "$GH_TOKEN" ]] || { echo '::warning::RELEASE_TOKEN is not set; cannot comment'; exit 0; }
+          if [[ "$(jq -r '.waiting // false' decision.json)" == "true" ]]; then echo "A run is still going; the gate will look again."; exit 0; fi
           marker="<!-- matrix-gate:$RUN_SHA -->"
           if gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --jq '.[].body' | grep -qF "$marker"; then
             echo "Already commented for this commit"; exit 0
@@ -116,6 +121,7 @@ jobs:
           gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file comment.md
 
       - name: Mark ready and merge
+        id: merge
         if: steps.gate.outputs.code == '0'
         env:
           # A scoped token is required so the merge to main starts CD - Bump version.
@@ -138,3 +144,53 @@ jobs:
           gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file comment.md
           if [[ "$(jq -r .draft pr.json)" == "true" ]]; then gh pr ready "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"; fi
           gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$RUN_SHA"
+          echo 'merged=true' >> "$GITHUB_OUTPUT"
+
+
+  # The weekly CLI sync's tracking issue is kept up to date, as every ticket is. The publish comment comes from CD.
+  report:
+    name: Tell the CLI sync issue
+    needs: merge
+    if: ${{ !cancelled() && needs.merge.result != 'skipped' && startsWith(github.event.workflow_run.head_branch, 'sync/cli-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+    steps:
+      - name: Check out main (trusted scripts only)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Comment on merge or failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          MERGED: ${{ needs.merge.outputs.merged }}
+        run: |
+          set -euo pipefail
+          [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || exit 0
+          issue=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' | tr -d '\r' | grep -m1 -oE '^Closes #[0-9]+$' | grep -oE '[0-9]+' || true)
+          [[ -n "$issue" ]] || exit 0
+          short=${RUN_SHA:0:7}
+          if [[ "$MERGED" == "true" ]]; then
+            merge=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.merge_commit_sha[0:7]')
+            ships=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename' | node scripts/release/changes.mjs ships)
+            if [[ "$ships" == "true" ]]; then release="A release and Gallery publish follow."; else release="No release: nothing that ships changed."; fi
+            gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body "CI passed on $short and #$PR_NUMBER merged as $merge. $release"
+          elif [[ "$CONCLUSION" == "failure" ]]; then
+            marker="<!-- cli-sync-ci:$RUN_SHA -->"
+            if gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$issue/comments" --jq '.[].body' | grep -qF "$marker"; then exit 0; fi
+            gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body "Blocked: a check failed on $short, so #$PR_NUMBER has not merged: $RUN_URL. The next weekly run writes it again.
+          $marker"
+          fi
