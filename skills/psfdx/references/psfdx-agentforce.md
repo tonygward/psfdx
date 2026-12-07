@@ -2,7 +2,7 @@
 
 Generated from the commands' own help by `site/Update-ModuleReference.ps1`: do not edit it by hand. The same reference is on the website: <https://psfdx.com/modules/psfdx-agentforce/>. It is part of the `psfdx` package; see the [installation guide](https://github.com/tonygward/psfdx/blob/main/docs/install.md).
 
-44 commands. Every command also takes the common parameters, such as `-Verbose`.
+45 commands. Every command also takes the common parameters, such as `-Verbose`.
 
 ## Commands
 
@@ -14,7 +14,7 @@ Generated from the commands' own help by `site/Update-ModuleReference.ps1`: do n
 
 **Tests and evaluations**: [Get-SalesforceAgentTestResult](#get-salesforceagenttestresult), [Get-SalesforceAgentTests](#get-salesforceagenttests), [New-SalesforceAgentTest](#new-salesforceagenttest), [New-SalesforceAgentTestSpecification](#new-salesforceagenttestspecification), [Resume-SalesforceAgentTest](#resume-salesforceagenttest), [Start-SalesforceAgentEvaluation](#start-salesforceagentevaluation), [Start-SalesforceAgentTest](#start-salesforceagenttest)
 
-**MCP servers and assets**: [Get-SalesforceMcpAssets](#get-salesforcemcpassets), [Get-SalesforceMcpServer](#get-salesforcemcpserver), [Get-SalesforceMcpServerLiveAssets](#get-salesforcemcpserverliveassets), [Get-SalesforceMcpServers](#get-salesforcemcpservers), [New-SalesforceMcpServer](#new-salesforcemcpserver), [Remove-SalesforceMcpServer](#remove-salesforcemcpserver), [Set-SalesforceMcpAssets](#set-salesforcemcpassets), [Update-SalesforceMcpServer](#update-salesforcemcpserver)
+**MCP servers and assets**: [Get-SalesforceMcpAssetAgentScript](#get-salesforcemcpassetagentscript), [Get-SalesforceMcpAssets](#get-salesforcemcpassets), [Get-SalesforceMcpServer](#get-salesforcemcpserver), [Get-SalesforceMcpServerLiveAssets](#get-salesforcemcpserverliveassets), [Get-SalesforceMcpServers](#get-salesforcemcpservers), [New-SalesforceMcpServer](#new-salesforcemcpserver), [Remove-SalesforceMcpServer](#remove-salesforcemcpserver), [Set-SalesforceMcpAssets](#set-salesforcemcpassets), [Update-SalesforceMcpServer](#update-salesforcemcpserver)
 
 ## Data libraries
 
@@ -1870,6 +1870,59 @@ Run the test and wait up to ten minutes.
 - <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
 
 ## MCP servers and assets
+
+### Get-SalesforceMcpAssetAgentScript
+
+#### Synopsis
+
+Gets the Agent Script blocks for tools of an MCP server, or adds them to an authoring bundle. Preview.
+
+#### Syntax
+
+```powershell
+Get-SalesforceMcpAssetAgentScript [-McpServerId] <String> [[-Tool] <String[]>] [[-AssetId] <String[]>] [[-AuthoringBundle] <String>] [[-Subagent] <String[]>] [[-TargetOrg] <String>] [-WhatIf] [-Confirm] [<CommonParameters>]
+```
+
+#### Description
+
+Runs sf agent mcp asset afscript, which returns the Agent Script action blocks and reasoning actions that Agentforce Builder writes when you add a tool of an MCP server to an agent. Select the tools by name with -Tool, by asset ID with -AssetId, or both; each tool must be allowed in the catalog (see Get-SalesforceMcpAssets and Set-SalesforceMcpAssets). With -AuthoringBundle and -Subagent the CLI adds the blocks to that local authoring bundle instead of only returning them; it does not compile the bundle, so validate the bundle after it, inside a Salesforce DX project. The returned blocks are not indented (the CLI indents them only in its printed output), so indent them yourself if you paste them into an Agent Script file, or use -AuthoringBundle. The API call also assigns the MCP runtime permissions that Agentforce Builder assigns, so the command is not read-only. This CLI command is a preview, so its flags and output can change in a later release. Supports -WhatIf and -Confirm; it does not prompt by default.
+
+#### Parameters
+
+- `-McpServerId` (String, required): ID of the MCP server that owns the tools. Passed to sf as --mcp-server-id. Required.
+- `-Tool` (String[]): Name of a tool on the server, with or without the McpTool__ prefix. Each is passed to sf as its own --tool. Give at least one of -Tool and -AssetId. Passed to sf as --tool.
+- `-AssetId` (String[]): Asset ID (1XO...) of a tool on the server. Each is passed to sf as its own --asset-id. Give at least one of -Tool and -AssetId. Passed to sf as --asset-id.
+- `-AuthoringBundle` (String): API name of a local authoring bundle to update instead of only returning the blocks. It needs -Subagent. Passed to sf as --authoring-bundle.
+- `-Subagent` (String[]): Name of a subagent (or the start agent) in the authoring bundle to add the tools to. Each is passed to sf as its own --subagent. It needs -AuthoringBundle. Passed to sf as --subagent.
+- `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+- `-WhatIf` (switch): 
+- `-Confirm` (switch): 
+
+#### Salesforce CLI
+
+- `sf agent mcp asset afscript`
+
+#### Examples
+
+```powershell
+PS> Get-SalesforceMcpAssetAgentScript -McpServerId 0XSxx0000000001 -Tool hello_world, add -TargetOrg dev1
+```
+
+Get the Agent Script blocks of two tools.
+
+#### Remarks
+
+- To see the examples, type: "Get-Help Get-SalesforceMcpAssetAgentScript -Examples"
+- For more information, type: "Get-Help Get-SalesforceMcpAssetAgentScript -Detailed"
+- For technical information, type: "Get-Help Get-SalesforceMcpAssetAgentScript -Full"
+- For online help, type: "Get-Help Get-SalesforceMcpAssetAgentScript -Online"
+
+#### Related Links
+
+- <https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html>
+- <https://github.com/salesforcecli/plugin-agent>
+- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
+- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
 
 ### Get-SalesforceMcpAssets
 

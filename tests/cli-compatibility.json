@@ -26,7 +26,7 @@
     "agent adl create", "agent adl delete", "agent adl file add", "agent adl file delete", "agent adl file list",
     "agent adl get", "agent adl list", "agent adl status", "agent adl update", "agent adl upload",
     "agent create", "agent generate agent-spec", "agent generate template", "agent generate test-spec",
-    "agent mcp asset list", "agent mcp asset replace", "agent mcp create", "agent mcp delete",
+    "agent mcp asset afscript", "agent mcp asset list", "agent mcp asset replace", "agent mcp create", "agent mcp delete",
     "agent mcp fetch", "agent mcp get", "agent mcp list", "agent mcp update",
     "agent preview", "agent preview end", "agent preview send", "agent preview sessions", "agent preview start",
     "agent test create", "agent test resume", "agent test run-eval",

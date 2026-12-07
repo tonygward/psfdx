@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "cliVersion": "2.159.7",
+  "cliVersion": "2.160.6",
   "plugins": [
     {
       "name": "@oclif/plugin-autocomplete",
@@ -45,7 +45,7 @@
     {
       "name": "@salesforce/plugin-agent",
       "type": "core",
-      "commands": 41
+      "commands": 42
     },
     {
       "name": "@salesforce/plugin-apex",
@@ -1229,6 +1229,72 @@
             "agentforce-studio",
             "testing-center"
           ]
+        }
+      ]
+    },
+    {
+      "id": "agent mcp asset afscript",
+      "plugin": "@salesforce/plugin-agent",
+      "pluginType": "core",
+      "state": "preview",
+      "hidden": false,
+      "aliases": [],
+      "deprecatedAliases": false,
+      "summary": "Print or add the Agent Script action blocks and reasoning actions for MCP tools of a server.",
+      "flags": [
+        {
+          "name": "api-version",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "asset-id",
+          "type": "option",
+          "required": false,
+          "multiple": true
+        },
+        {
+          "name": "authoring-bundle",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "flags-dir",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "json",
+          "type": "boolean",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "mcp-server-id",
+          "type": "option",
+          "required": true,
+          "multiple": false
+        },
+        {
+          "name": "subagent",
+          "type": "option",
+          "required": false,
+          "multiple": true
+        },
+        {
+          "name": "target-org",
+          "type": "option",
+          "required": true,
+          "multiple": false
+        },
+        {
+          "name": "tool",
+          "type": "option",
+          "required": false,
+          "multiple": true
         }
       ]
     },
@@ -15497,6 +15563,16 @@
       "summary": "Generate the required metadata to scaffold a Lightning Out 2.0 app.",
       "flags": [
         {
+          "name": "access",
+          "type": "option",
+          "required": false,
+          "multiple": false,
+          "options": [
+            "guest",
+            "authenticated"
+          ]
+        },
+        {
           "name": "app-name",
           "type": "option",
           "required": false,
@@ -15565,6 +15641,12 @@
             "LWR_CORE",
             "CLWR"
           ]
+        },
+        {
+          "name": "site",
+          "type": "option",
+          "required": false,
+          "multiple": false
         }
       ]
     },

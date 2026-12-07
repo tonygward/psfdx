@@ -4566,16 +4566,16 @@ function New-SalesforceFlexiPage {
 function New-SalesforceLightningOutApp {
     <#
     .SYNOPSIS
-    Creates the metadata of a Lightning Out 2.0 app, with its External Client App.
+    Creates the metadata of a Lightning Out 2.0 app, with its External Client App unless it is for guest users.
 
     .DESCRIPTION
-    Runs sf template generate lightning-out, which scaffolds the files for a Lightning Out 2.0 app that puts Lightning web components in an outside web page. It writes local files and needs no org; run it inside a Salesforce DX project. It returns the CLI result: outputDir, created (the files it wrote) and rawOutput. The CLI needs the External Client App name, contact email and callback URL, the runtime and the host domains. Give them as parameters, or in a -DefinitionFile JSON file; a parameter replaces the same value in the file. Without a file all of them are needed, and the cmdlet says which are missing before it runs sf.
+    Runs sf template generate lightning-out, which scaffolds the files for a Lightning Out 2.0 app that puts Lightning web components in an outside web page. It writes local files and needs no org; run it inside a Salesforce DX project. It returns the CLI result: outputDir, created (the files it wrote) and rawOutput. The CLI needs the External Client App name, contact email and callback URL, the runtime and the host domains. A CLWR app for guest users (-Runtime CLWR -Access guest) needs only the runtime, because guests do not log in: it gets no External Client App or host domain files. Give the values as parameters, or in a -DefinitionFile JSON file; a parameter replaces the same value in the file. Without a file the cmdlet says which are missing before it runs sf.
 
     SALESFORCE CLI
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf template generate lightning-out (plugin @salesforce/plugin-templates)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -AppName = --app-name; -Components = --components; -DefinitionFile = --definition-file; -EcaName = --eca-name; -EcaContactEmail = --eca-contact-email; -EcaCallbackUrl = --eca-callback-url; -HostDomains = --host-domains; -Runtime = --runtime; -OutputDirectory = --output-dir.
+        Parameter to flag: -AppName = --app-name; -Components = --components; -DefinitionFile = --definition-file; -EcaName = --eca-name; -EcaContactEmail = --eca-contact-email; -EcaCallbackUrl = --eca-callback-url; -HostDomains = --host-domains; -Runtime = --runtime; -Site = --site; -Access = --access; -OutputDirectory = --output-dir.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER AppName
@@ -4597,10 +4597,16 @@ function New-SalesforceLightningOutApp {
     OAuth callback URL of the External Client App. It must be an absolute https:// URL. Passed to sf as --eca-callback-url.
 
     .PARAMETER HostDomains
-    HTTP or HTTPS origins of the outside pages that embed the app. Each is passed to sf as its own --host-domains. They replace, not merge with, the host domains in the definition file. Passed to sf as --host-domains.
+    HTTP or HTTPS origins of the outside pages that embed the app. Each is passed to sf as its own --host-domains. They replace, not merge with, the host domains in the definition file. Not used for a CLWR app for guest users. Passed to sf as --host-domains.
 
     .PARAMETER Runtime
     Runtime that serves the app. Valid values: LWR_CORE, CLWR. Passed to sf as --runtime.
+
+    .PARAMETER Site
+    Name of the Experience Cloud site to link a CLWR app to. Use the name shown on the All Sites page in Setup, not the URL path prefix. Used only with -Runtime CLWR. Passed to sf as --site.
+
+    .PARAMETER Access
+    Type of Experience Cloud site user who accesses a CLWR app. Valid values: guest, authenticated. The CLI default is authenticated. Used only with -Runtime CLWR. Passed to sf as --access.
 
     .PARAMETER OutputDirectory
     Folder to save the created files in. It is created if it does not exist. The CLI default is the current folder. Passed to sf as --output-dir.
@@ -4611,6 +4617,10 @@ function New-SalesforceLightningOutApp {
     .EXAMPLE
     New-SalesforceLightningOutApp -AppName StoreWidget -Components storeCart -EcaName StoreWidgetEca -EcaContactEmail dev@example.com -EcaCallbackUrl https://shop.example.com/callback -HostDomains https://shop.example.com -Runtime LWR_CORE -OutputDirectory force-app/main/default
     Generate the app with every required value given.
+
+    .EXAMPLE
+    New-SalesforceLightningOutApp -AppName StoreHeader -Runtime CLWR -Access guest -Site 'My Site' -Components c/storeHeader
+    Generate a CLWR app for guest users of the Experience Cloud site My Site.
 
     .LINK
     https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html
@@ -4634,12 +4644,16 @@ function New-SalesforceLightningOutApp {
         [Parameter(Mandatory = $false)][string] $EcaCallbackUrl,
         [Parameter(Mandatory = $false)][string[]] $HostDomains,
         [Parameter(Mandatory = $false)][ValidateSet('LWR_CORE', 'CLWR')][string] $Runtime,
+        [Parameter(Mandatory = $false)][string] $Site,
+        [Parameter(Mandatory = $false)][ValidateSet('guest', 'authenticated')][string] $Access,
         [Parameter(Mandatory = $false)][string] $OutputDirectory,
         [Parameter(Mandatory = $false)][switch] $Force
     )
     if ($DefinitionFile -and -not (Test-Path -LiteralPath $DefinitionFile -PathType Leaf)) { throw "Definition file '$DefinitionFile' does not exist." }
     if ($EcaCallbackUrl -and -not ([System.Uri]::TryCreate($EcaCallbackUrl, [System.UriKind]::Absolute, [ref]$null) -and $EcaCallbackUrl.StartsWith('https://', [System.StringComparison]::OrdinalIgnoreCase))) { throw "-EcaCallbackUrl must be an absolute https:// URL. Got '$EcaCallbackUrl'." }
-    if (-not $DefinitionFile) {
+    # Guests do not log in, so the CLI makes only the app for them: no External Client App and no host domains.
+    $guestApp = $Runtime -eq 'CLWR' -and $Access -eq 'guest'
+    if (-not $DefinitionFile -and -not $guestApp) {
         $missing = @()
         if (-not $EcaName) { $missing += '-EcaName' }
         if (-not $Runtime) { $missing += '-Runtime' }
@@ -4660,7 +4674,7 @@ function New-SalesforceLightningOutApp {
     }
     $targets = @()
     if ($effectiveApp) { $targets += (Join-Path 'lightningOutApps' "$effectiveApp.lightningOutApp-meta.xml") }
-    if ($effectiveEca) { $targets += (Join-Path 'externalClientApps' "$effectiveEca.eca-meta.xml") }
+    if ($effectiveEca -and -not $guestApp) { $targets += (Join-Path 'externalClientApps' "$effectiveEca.eca-meta.xml") }
     Assert-SalesforceGeneratedPathFree -Directory $OutputDirectory -RelativePath $targets -What 'Lightning Out app' -Force:$Force
     $arguments = @('template', 'generate', 'lightning-out')
     if ($AppName) { $arguments += @('--app-name', $AppName) }
@@ -4671,6 +4685,8 @@ function New-SalesforceLightningOutApp {
     if ($EcaCallbackUrl) { $arguments += @('--eca-callback-url', $EcaCallbackUrl) }
     foreach ($item in @($HostDomains | Where-Object { $_ })) { $arguments += @('--host-domains', $item) }
     if ($Runtime) { $arguments += @('--runtime', $Runtime) }
+    if ($Site) { $arguments += @('--site', $Site) }
+    if ($Access) { $arguments += @('--access', $Access) }
     if ($OutputDirectory) { $arguments += @('--output-dir', $OutputDirectory) }
     $arguments += '--json'
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters

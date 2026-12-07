@@ -2525,17 +2525,17 @@ Generate the Lightning interface.
 
 #### Synopsis
 
-Creates the metadata of a Lightning Out 2.0 app, with its External Client App.
+Creates the metadata of a Lightning Out 2.0 app, with its External Client App unless it is for guest users.
 
 #### Syntax
 
 ```powershell
-New-SalesforceLightningOutApp [[-AppName] <String>] [[-Components] <String[]>] [[-DefinitionFile] <String>] [[-EcaName] <String>] [[-EcaContactEmail] <String>] [[-EcaCallbackUrl] <String>] [[-HostDomains] <String[]>] [[-Runtime] <String>] [[-OutputDirectory] <String>] [-Force] [<CommonParameters>]
+New-SalesforceLightningOutApp [[-AppName] <String>] [[-Components] <String[]>] [[-DefinitionFile] <String>] [[-EcaName] <String>] [[-EcaContactEmail] <String>] [[-EcaCallbackUrl] <String>] [[-HostDomains] <String[]>] [[-Runtime] <String>] [[-Site] <String>] [[-Access] <String>] [[-OutputDirectory] <String>] [-Force] [<CommonParameters>]
 ```
 
 #### Description
 
-Runs sf template generate lightning-out, which scaffolds the files for a Lightning Out 2.0 app that puts Lightning web components in an outside web page. It writes local files and needs no org; run it inside a Salesforce DX project. It returns the CLI result: outputDir, created (the files it wrote) and rawOutput. The CLI needs the External Client App name, contact email and callback URL, the runtime and the host domains. Give them as parameters, or in a -DefinitionFile JSON file; a parameter replaces the same value in the file. Without a file all of them are needed, and the cmdlet says which are missing before it runs sf.
+Runs sf template generate lightning-out, which scaffolds the files for a Lightning Out 2.0 app that puts Lightning web components in an outside web page. It writes local files and needs no org; run it inside a Salesforce DX project. It returns the CLI result: outputDir, created (the files it wrote) and rawOutput. The CLI needs the External Client App name, contact email and callback URL, the runtime and the host domains. A CLWR app for guest users (-Runtime CLWR -Access guest) needs only the runtime, because guests do not log in: it gets no External Client App or host domain files. Give the values as parameters, or in a -DefinitionFile JSON file; a parameter replaces the same value in the file. Without a file the cmdlet says which are missing before it runs sf.
 
 #### Parameters
 
@@ -2545,8 +2545,10 @@ Runs sf template generate lightning-out, which scaffolds the files for a Lightni
 - `-EcaName` (String): Developer name of the External Client App of the app. Passed to sf as --eca-name.
 - `-EcaContactEmail` (String): Contact email of the External Client App. Passed to sf as --eca-contact-email.
 - `-EcaCallbackUrl` (String): OAuth callback URL of the External Client App. It must be an absolute https:// URL. Passed to sf as --eca-callback-url.
-- `-HostDomains` (String[]): HTTP or HTTPS origins of the outside pages that embed the app. Each is passed to sf as its own --host-domains. They replace, not merge with, the host domains in the definition file. Passed to sf as --host-domains.
+- `-HostDomains` (String[]): HTTP or HTTPS origins of the outside pages that embed the app. Each is passed to sf as its own --host-domains. They replace, not merge with, the host domains in the definition file. Not used for a CLWR app for guest users. Passed to sf as --host-domains.
 - `-Runtime` (String): Runtime that serves the app. Valid values: LWR_CORE, CLWR. Passed to sf as --runtime.
+- `-Site` (String): Name of the Experience Cloud site to link a CLWR app to. Use the name shown on the All Sites page in Setup, not the URL path prefix. Used only with -Runtime CLWR. Passed to sf as --site.
+- `-Access` (String): Type of Experience Cloud site user who accesses a CLWR app. Valid values: guest, authenticated. The CLI default is authenticated. Used only with -Runtime CLWR. Passed to sf as --access.
 - `-OutputDirectory` (String): Folder to save the created files in. It is created if it does not exist. The CLI default is the current folder. Passed to sf as --output-dir.
 - `-Force` (switch): Generate even if the files already exist. Without it the cmdlet stops when the target is already there, because the CLI replaces any file that differs from the template without asking, and your changes in it would be lost. This switch is not a CLI flag.
 

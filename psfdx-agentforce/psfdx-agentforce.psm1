@@ -3524,4 +3524,92 @@ function Set-SalesforceMcpAssets {
     return Show-SalesforceResult -Result $result
 }
 
+function Get-SalesforceMcpAssetAgentScript {
+    <#
+    .SYNOPSIS
+    Gets the Agent Script blocks for tools of an MCP server, or adds them to an authoring bundle. Preview.
+
+    .DESCRIPTION
+    Runs sf agent mcp asset afscript, which returns the Agent Script action blocks and reasoning actions that Agentforce Builder writes when you add a tool of an MCP server to an agent. Select the tools by name with -Tool, by asset ID with -AssetId, or both; each tool must be allowed in the catalog (see Get-SalesforceMcpAssets and Set-SalesforceMcpAssets). With -AuthoringBundle and -Subagent the CLI adds the blocks to that local authoring bundle instead of only returning them; it does not compile the bundle, so validate the bundle after it, inside a Salesforce DX project. The returned blocks are not indented (the CLI indents them only in its printed output), so indent them yourself if you paste them into an Agent Script file, or use -AuthoringBundle. The API call also assigns the MCP runtime permissions that Agentforce Builder assigns, so the command is not read-only. This CLI command is a preview, so its flags and output can change in a later release. Supports -WhatIf and -Confirm; it does not prompt by default.
+
+    SALESFORCE CLI
+        Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
+        Command run: sf agent mcp asset afscript (plugin @salesforce/plugin-agent)
+          Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
+        Parameter to flag: -McpServerId = --mcp-server-id; -Tool = --tool; -AssetId = --asset-id; -AuthoringBundle = --authoring-bundle; -Subagent = --subagent; -TargetOrg = --target-org.
+        psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
+
+    .PARAMETER McpServerId
+    ID of the MCP server that owns the tools. Passed to sf as --mcp-server-id. Required.
+
+    .PARAMETER Tool
+    Name of a tool on the server, with or without the McpTool__ prefix. Each is passed to sf as its own --tool. Give at least one of -Tool and -AssetId. Passed to sf as --tool.
+
+    .PARAMETER AssetId
+    Asset ID (1XO...) of a tool on the server. Each is passed to sf as its own --asset-id. Give at least one of -Tool and -AssetId. Passed to sf as --asset-id.
+
+    .PARAMETER AuthoringBundle
+    API name of a local authoring bundle to update instead of only returning the blocks. It needs -Subagent. Passed to sf as --authoring-bundle.
+
+    .PARAMETER Subagent
+    Name of a subagent (or the start agent) in the authoring bundle to add the tools to. Each is passed to sf as its own --subagent. It needs -AuthoringBundle. Passed to sf as --subagent.
+
+    .PARAMETER TargetOrg
+    Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+
+    .EXAMPLE
+    Get-SalesforceMcpAssetAgentScript -McpServerId 0XSxx0000000001 -Tool hello_world, add -TargetOrg dev1
+    Get the Agent Script blocks of two tools.
+
+    .EXAMPLE
+    Get-SalesforceMcpAssetAgentScript -McpServerId 0XSxx0000000001 -Tool hello_world -AuthoringBundle My_Agent -Subagent order_status -TargetOrg dev1 -WhatIf
+    Preview adding a tool to a subagent of a local authoring bundle.
+
+    .NOTES
+    Assigns MCP runtime permissions in the org and, with -AuthoringBundle, changes local files. Try it with -WhatIf first.
+
+    .LINK
+    https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html
+
+    .LINK
+    https://github.com/salesforcecli/plugin-agent
+
+    .LINK
+    https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md
+
+    .LINK
+    https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters
+    #>
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
+    Param(
+        [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\z')][string] $McpServerId,
+        [Parameter(Mandatory = $false)][string[]] $Tool,
+        [Parameter(Mandatory = $false)][string[]] $AssetId,
+        [Parameter(Mandatory = $false)][string] $AuthoringBundle,
+        [Parameter(Mandatory = $false)][string[]] $Subagent,
+        [Parameter(Mandatory = $false)][string] $TargetOrg
+    )
+    $tools = @($Tool | Where-Object { $_ })
+    $assetIds = @($AssetId | Where-Object { $_ })
+    $subagents = @($Subagent | Where-Object { $_ })
+    if ($tools.Count -eq 0 -and $assetIds.Count -eq 0) { throw 'Give at least one of -Tool and -AssetId.' }
+    if ($AuthoringBundle -and $subagents.Count -eq 0) { throw '-AuthoringBundle needs at least one -Subagent.' }
+    if ($subagents.Count -gt 0 -and -not $AuthoringBundle) { throw '-Subagent needs -AuthoringBundle.' }
+    $arguments = @('agent', 'mcp', 'asset', 'afscript', '--mcp-server-id', $McpServerId)
+    foreach ($item in $tools) { $arguments += @('--tool', $item) }
+    foreach ($item in $assetIds) { $arguments += @('--asset-id', $item) }
+    if ($AuthoringBundle) { $arguments += @('--authoring-bundle', $AuthoringBundle) }
+    foreach ($item in $subagents) { $arguments += @('--subagent', $item) }
+    if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
+    $arguments += '--json'
+    $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+    $commonParams.Remove('WhatIf'); $commonParams.Remove('Confirm')
+    Assert-SalesforceAgentPlugin -CommonParams $commonParams
+    $action = 'Get the Agent Script of MCP tools (assigns MCP runtime permissions)'
+    if ($AuthoringBundle) { $action = "Add MCP tools to $($subagents -join ', ') of the local authoring bundle $AuthoringBundle (assigns MCP runtime permissions)" }
+    if (-not $PSCmdlet.ShouldProcess($McpServerId, $action)) { return }
+    $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
+    return Show-SalesforceResult -Result $result
+}
+
 #endregion
