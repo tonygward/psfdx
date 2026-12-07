@@ -13,11 +13,15 @@ export const REQUIRED_JOBS = [
 export const CORE_STATEMENT = 'Matrix core change: owner-approved lane';
 export const ARCHIVE_STATEMENT = 'Housekeeping: archive merged prompt';
 export const OWNER_STATEMENT = 'Owner change: infrastructure auto-merge lane';
+// Followed by the commit the weekly CLI sync reviewed.
+export const SYNC_STATEMENT = 'Salesforce CLI sync: reviewed commit';
+export const CLI_RUN = 'CI - Salesforce CLI compatibility';
 
 export const TASK_BRANCH = /^matrix\/(?:PSF|AUTO)-\d+(?:-[a-z0-9]+)*$/;
 export const CORE_BRANCH = /^matrix\/core\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const ARCHIVE_BRANCH = /^housekeeping\/archive-(?:PSF|AUTO)-\d+$/;
 export const OWNER_BRANCH = /^(?:infra|docs)\/[a-z0-9][a-z0-9._-]*$/;
+export const SYNC_BRANCH = /^sync\/cli-\d+\.\d+\.\d+$/;
 
 function safePath(file) {
   if (typeof file !== 'string' || !file || /[\\\x00-\x1f]/.test(file)) return false;
@@ -62,6 +66,17 @@ export function inOwnerScope(file) {
     || ['README.md', 'CHANGELOG.md'].includes(file);
 }
 
+// Sync lane: what the weekly Salesforce CLI sync writes (the same list as Test-CliSyncPath in scripts/parity/CliSync.ps1).
+// Never psfdx-shared, modules.ps1, installers, VERSION or any infrastructure.
+export function inSyncScope(file) {
+  if (!safePath(file) || file.startsWith('psfdx-shared/')) return false;
+  return /^psfdx[a-z-]*\//.test(file)
+    || ['CHANGELOG.md', 'README.md', 'tests/cli-compatibility.json', 'docs/cli-parity-mapping.json', 'docs/cli-parity-inventory.json',
+      'docs/cli-parity.json', 'docs/cli-parity.md', 'docs/beyond-cli.md', 'site/src/beyond-cli/index.html'].includes(file)
+    || /^(?:docs\/reference|skills\/psfdx\/references)\/[A-Za-z0-9._-]+\.md$/.test(file)
+    || /^site\/src\/modules\/(?:[A-Za-z0-9-]+\/)?index\.html$/.test(file);
+}
+
 // The archive lane may only touch prompts.
 export function inArchiveScope(file) {
   return safePath(file) && /^prompts\/(?:done\/)?[A-Za-z0-9._-]+\.md$/.test(file);
@@ -103,6 +118,7 @@ export function evaluate(facts) {
   if (CORE_BRANCH.test(branch)) return evaluateCore(facts);
   if (ARCHIVE_BRANCH.test(branch)) return evaluateArchive(facts);
   if (OWNER_BRANCH.test(branch)) return evaluateOwner(facts);
+  if (SYNC_BRANCH.test(branch)) return evaluateSync(facts);
 
   const reasons = [];
   const no = reason => reasons.push(reason);
@@ -142,6 +158,32 @@ function evaluateOwner(facts) {
     if (other.conclusion === null || other.conclusion === undefined) no(`Another workflow run has not finished: ${String(other.name).slice(0, 80)}`);
   }
   return { merge: reasons.length === 0, reasons, lane: 'owner' };
+}
+
+// Weekly CLI sync pull requests are product changes that no person reads. The sync workflow reviewed one exact commit and says
+// which; anything pushed afterwards does not merge. Every run must have finished, and a module change needs the live CLI check.
+// `waiting` marks a refusal that only means a run is still going.
+function evaluateSync(facts) {
+  const { pr, files, releaseLogin } = facts;
+  const reasons = [];
+  const no = reason => reasons.push(reason);
+  commonChecks(facts, inSyncScope, 'sync', no);
+  if (!releaseLogin || pr?.author !== releaseLogin) no('Pull request was not opened by the release identity');
+  const reviewed = new RegExp(`^${SYNC_STATEMENT} ([0-9a-f]{40})\\r?$`, 'm').exec(String(pr?.body ?? ''))?.[1];
+  if (!reviewed) no('Description does not carry the sync review statement');
+  else if (reviewed !== pr?.headRefOid) no('The reviewed commit is not the pull request head');
+  runChecks(facts, BUILD_RUN, REQUIRED_JOBS, no);
+  const runs = (Array.isArray(facts.otherRuns) ? facts.otherRuns : []).filter(r => !/^(?:Housekeeping|Gate) - /.test(r.name ?? ''));
+  const refusals = reasons.length;
+  for (const other of runs) {
+    if (other.conclusion === null || other.conclusion === undefined) no(`Another workflow run has not finished: ${String(other.name).slice(0, 80)}`);
+  }
+  const unfinished = reasons.length - refusals;
+  if (Array.isArray(files) && files.some(f => /^psfdx/.test(f))
+    && !runs.some(r => r.name === CLI_RUN && (r.conclusion === 'success' || !r.conclusion))) {
+    no(`${CLI_RUN} has not succeeded for the pull request`);
+  }
+  return { merge: reasons.length === 0, reasons, lane: 'sync', waiting: unfinished > 0 && reasons.length === unfinished };
 }
 
 // Archive pull requests are opened by the archive workflow with RELEASE_TOKEN, so their author is the release identity, not the worker.

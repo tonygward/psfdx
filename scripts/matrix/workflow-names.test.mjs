@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { BUILD_RUN, CORE_RUN, REQUIRED_JOBS } from './automerge.mjs';
+import { BUILD_RUN, CORE_RUN, REQUIRED_JOBS, CLI_RUN } from './automerge.mjs';
 
 const dir = new URL('../../.github/workflows/', import.meta.url);
 const workflows = fs.readdirSync(dir).filter(f => f.endsWith('.yml')).map(file => {
@@ -27,6 +27,7 @@ test('workflow_run triggers name workflows that exist', () => {
 
 test('the gate constants match the workflow files', () => {
   assert.ok(names.includes(BUILD_RUN), `${BUILD_RUN} is not a workflow name`);
+  assert.ok(names.includes(CLI_RUN), `${CLI_RUN} is not a workflow name`);
   const ci = workflows.find(w => w.name === BUILD_RUN);
   for (const job of REQUIRED_JOBS) {
     assert.ok(ci.text.includes(`name: ${job}`), `CI is missing the job name "${job}"`);

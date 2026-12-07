@@ -66,17 +66,23 @@ The lanes above catch what **breaks**. `Housekeeping - Weekly Salesforce CLI syn
 - **Switches:** the repository variable `CLI_SYNC_ISSUE=false` keeps the report in the run only; `CLI_SYNC_ENABLED=false` stops the scheduled run.
 - **By hand:** the `cli_version` input compares an exact version, and the issue is only touched when `update_issue` is ticked.
 
-### Writing the change
+### Writing and merging the change
 
-On the Friday run, or a manual run with `author` ticked, the workflow then writes the change and opens a pull request on `sync/cli-<version>`. It never merges it.
+On the Friday run, or a manual run with `author` ticked, the workflow then writes the change, opens a pull request on `sync/cli-<version>`, and the merge gate merges it. No person approves it (owner's decision, 2026-12-07; see the [execution policy](execution-policy.md)).
 
 1. **Author** ([`housekeeping-cli-sync-attempt.yml`](../.github/workflows/housekeeping-cli-sync-attempt.yml)): Claude follows [`sync-prompt.md`](../scripts/parity/sync-prompt.md) with the same arguments Matrix uses: file tools only, confined to the repository and the task folder, with a turn and cost limit. The job holds the Claude token, no GitHub write access, and runs nothing Claude wrote.
-2. **Verify:** a second job with no secrets applies the change, takes the new inventory, regenerates the parity report and command reference, requires parity back at 100% and runs the Pester and website tests. One repair attempt follows a failure.
-3. **Open:** a third job runs no code from the change. It checks every path (`Test-CliSyncPatch.ps1`), applies the patch and opens the pull request with `RELEASE_TOKEN`, so CI runs. An earlier unmerged sync pull request is closed as superseded.
+2. **Verify:** a second job with no secrets applies the change, takes the new inventory, regenerates the parity report and command reference, requires parity back at 100% and runs the Pester and website tests.
+3. **Review:** a second Claude session, which did not write the change, reads it against the new `sf` help ([`review-prompt.md`](../scripts/parity/review-prompt.md)). Only an explicit pass counts. A failed test or a refused review gets one repair attempt.
+4. **Open:** a last job runs no code from the change. It checks every path and call (`Test-CliSyncPatch.ps1`), applies the patch and opens the pull request with `RELEASE_TOKEN`, so CI runs. An earlier unmerged sync pull request is closed as superseded.
+5. **Merge:** the gate's [sync lane](pipelines.md#gate---matrix-auto-merge) merges the reviewed commit once every check passes. The usual release and Gallery publish follow, and the tracking issue is told at each step.
 
-A version that already has a pull request, open or closed, is not written again.
+The code checks (`Get-CliSyncCodeProblems`) refuse a change that adds anything a wrapper does not need (network, process, file-writing or run-time-chosen calls), changes a manifest beyond its exports, adds a module, touches `psfdx-shared`, or removes a command or parameter when the CLI removed nothing.
 
-It sees only what the command list records. A change in what a command does or prints, with the same flags, does not show.
+A version whose pull request was merged or closed is not written again; one still open at the next run did not merge, and is rewritten from the current `main`. To stop a pull request, close it.
+
+**What can still go wrong.** The tests are mocked and no org is used, and a review by a model can miss a defect. A published Gallery version cannot be replaced: unlist it and release a fix.
+
+The sync sees only what the command list records. A change in what a command does or prints, with the same flags, does not show.
 
 ## First-generation (`package1`) commands
 

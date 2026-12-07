@@ -312,11 +312,136 @@ function Test-CliSyncPath {
     )
     if (-not $Path -or $Path -match '[\\\x00-\x1f"]') { return $false }
     foreach ($part in $Path.Split('/')) { if (-not $part -or $part.StartsWith('.')) { return $false } }
+    # psfdx-shared runs every command for every module, and a new module (modules.ps1) is not a weekly change.
+    if ($Path -cmatch '^psfdx-shared/') { return $false }
     if ($Path -cmatch '^psfdx[a-z-]*/') { return $true }
-    if ($Path -cin 'CHANGELOG.md', 'README.md', 'modules.ps1', 'tests/cli-compatibility.json', 'docs/cli-parity-mapping.json') { return $true }
+    if ($Path -cin 'CHANGELOG.md', 'README.md', 'tests/cli-compatibility.json', 'docs/cli-parity-mapping.json') { return $true }
     if ($Stage -eq 'author') { return $false }
     if ($Path -cin 'docs/cli-parity-inventory.json', 'docs/cli-parity.json', 'docs/cli-parity.md', 'docs/beyond-cli.md', 'site/src/beyond-cli/index.html') { return $true }
     return ($Path -cmatch '^(docs/reference|skills/psfdx/references)/[A-Za-z0-9._-]+\.md\z') -or ($Path -cmatch '^site/src/modules/([A-Za-z0-9-]+/)?index\.html\z')
+}
+
+# What a wrapper cmdlet is made of. A sync merges without a person, so module code may not gain any other kind of call.
+$script:CliSyncSafeCalls = @(
+    "Invoke-Salesforce 'sf'", 'Show-SalesforceResult', 'Get-PsfdxCommonParameterSplat', 'ConvertTo-SalesforceSoqlLiteral', 'ConvertTo-SalesforceSoqlIdentifier',
+    'ConvertTo-SalesforceSoqlDateTime', 'Join-Path', 'Split-Path', 'Test-Path', 'Resolve-Path', 'Get-Item', 'Get-ChildItem', 'Get-Content', 'ConvertFrom-Json',
+    'Where-Object', 'ForEach-Object', 'Select-Object', 'Sort-Object', 'Measure-Object', 'Out-Null', 'Write-Verbose', 'Write-Warning', 'Write-Error', 'Write-Debug', 'Out-String', 'Get-Location', 'Add-Member', 'ConvertTo-Json',
+    'Select-SalesforceRecords', 'Get-SalesforceApexCliTestArguments', '.Remove', '[string]::Join', '[string]::Equals', '[string]::Format',
+    '[version]::TryParse', '[System.IO.Path]::ChangeExtension',
+    '.Add', '.Contains', '.ContainsKey', '.StartsWith', '.EndsWith', '.Trim', '.TrimStart', '.TrimEnd', '.Split', '.Substring', '.IndexOf', '.Equals', '.Replace',
+    '.ToString', '.ToArray', '.ToLowerInvariant', '.ToUpperInvariant', '.ShouldProcess', '.ShouldContinue', '.ThrowTerminatingError',
+    '[string]::IsNullOrEmpty', '[string]::IsNullOrWhiteSpace', '[System.Uri]::TryCreate', '[regex]::Escape', '[System.IO.Path]::Combine',
+    '[System.IO.Path]::GetExtension', '[System.IO.Path]::GetFileName', '[System.IO.Path]::GetFileNameWithoutExtension', '[System.IO.Path]::GetFullPath'
+)
+
+function Get-CliSyncCodeShape {
+    # What a module script calls, which functions it defines and their parameters. Parses only; nothing is run.
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string] $Text
+    )
+    $errors = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseInput($Text, [ref]$null, [ref]$errors)
+    $calls = @{}
+    $functions = @{}
+    foreach ($node in $ast.FindAll({ $true }, $true)) {
+        $name = $null
+        if ($node -is [System.Management.Automation.Language.CommandAst]) {
+            $name = $node.GetCommandName()
+            if (-not $name) { $name = 'a command chosen at run time' }
+            elseif ($name -eq 'Invoke-Salesforce') {
+                $elements = @($node.CommandElements)
+                $target = 'without -FilePath'
+                for ($i = 1; $i -lt $elements.Count - 1; $i++) {
+                    if ($elements[$i] -is [System.Management.Automation.Language.CommandParameterAst] -and $elements[$i].ParameterName -eq 'FilePath') { $target = $elements[$i + 1].Extent.Text }
+                }
+                $name = "$name $target"
+            }
+        } elseif ($node -is [System.Management.Automation.Language.InvokeMemberExpressionAst]) {
+            $member = $node.Member.Extent.Text
+            if ($node.Static) { $name = "$($node.Expression.Extent.Text)::$member" } else { $name = ".$member" }
+        } elseif ($node -is [System.Management.Automation.Language.FileRedirectionAst]) {
+            $name = 'a redirection to a file'
+        } elseif ($node -is [System.Management.Automation.Language.UsingStatementAst]) {
+            $name = 'a using statement'
+        } elseif ($node -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
+            $parameters = @()
+            if ($node.Body.ParamBlock) { $parameters = @($node.Body.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath }) }
+            $functions[$node.Name] = $parameters
+        }
+        if ($name) { $calls[$name] = 1 + [int]$calls[$name] }
+    }
+    return [pscustomobject]@{ calls = $calls; functions = $functions; errors = @($errors).Count }
+}
+
+function Get-CliSyncManifestShape {
+    # The entries of a module manifest, read as text so nothing is run.
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string] $Text
+    )
+    $ast = [System.Management.Automation.Language.Parser]::ParseInput($Text, [ref]$null, [ref]$null)
+    $table = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.HashtableAst] }, $true)
+    $entries = @{}
+    $exports = @()
+    if ($table) {
+        foreach ($pair in $table.KeyValuePairs) {
+            $key = $pair.Item1.Extent.Text.Trim("'", '"')
+            if ($key -eq 'FunctionsToExport') {
+                $exports = @($pair.Item2.FindAll({ param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true) | ForEach-Object { $_.Value })
+            } else {
+                $entries[$key] = $pair.Item2.Extent.Text -replace '\s+', ' '
+            }
+        }
+    }
+    return [pscustomobject]@{ entries = $entries; exports = $exports }
+}
+
+function Get-CliSyncCodeProblems {
+    # Why a changed module file must not merge on its own. -Before is $null for a new file, -After for a removed one.
+    # -AllowRemoval is for a CLI release that itself removed or changed something psfdx runs.
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)][string] $Path,
+        [Parameter(Mandatory = $false)][AllowNull()] $Before,
+        [Parameter(Mandatory = $false)][AllowNull()] $After,
+        [Parameter(Mandatory = $false)][switch] $AllowRemoval
+    )
+    if ($Path -match '\.Tests\.ps1\z' -or $Path -match '\.md\z') { return @() }
+    if ($Path -notmatch '\.(psm1|psd1|ps1)\z') { return @("A sync changes only PowerShell and Markdown files in a module: $Path") }
+    if ($null -eq $After) { return @("A sync does not delete a module file: $Path") }
+    if ($Path -match '\.psd1\z') {
+        if ($null -eq $Before) { return @("A sync does not add a module: $Path") }
+        $old = Get-CliSyncManifestShape -Text ([string]$Before)
+        $new = Get-CliSyncManifestShape -Text ([string]$After)
+        $problems = @()
+        foreach ($key in @(@($old.entries.Keys) + @($new.entries.Keys) | Sort-Object -Unique)) {
+            if ([string]$old.entries[$key] -cne [string]$new.entries[$key]) { $problems += "$Path changes $key; a sync may change only FunctionsToExport." }
+        }
+        if (-not $AllowRemoval) {
+            foreach ($export in $old.exports) { if ($export -notin $new.exports) { $problems += "$Path stops exporting $export, but the CLI removed nothing." } }
+        }
+        return $problems
+    }
+    if ($null -eq $Before) { $Before = '' }
+    $old = Get-CliSyncCodeShape -Text ([string]$Before)
+    $new = Get-CliSyncCodeShape -Text ([string]$After)
+    if ($new.errors -gt 0) { return @("$Path does not parse.") }
+    $problems = @()
+    foreach ($call in @($new.calls.Keys | Sort-Object)) {
+        if ($new.calls[$call] -le [int]$old.calls[$call]) { continue }
+        if ($call -in $script:CliSyncSafeCalls -or $new.functions.ContainsKey($call)) { continue }
+        $problems += "$Path adds a call a sync may not add: $call"
+    }
+    if (-not $AllowRemoval) {
+        foreach ($function in @($old.functions.Keys | Sort-Object)) {
+            if (-not $new.functions.ContainsKey($function)) { $problems += "$Path removes $function, but the CLI removed nothing."; continue }
+            foreach ($parameter in $old.functions[$function]) {
+                if ($parameter -notin $new.functions[$function]) { $problems += "$Path removes -$parameter from $function, but the CLI removed nothing." }
+            }
+        }
+    }
+    return $problems
 }
 
 function Get-CliSyncPatchProblems {
@@ -327,7 +452,10 @@ function Get-CliSyncPatchProblems {
     Param(
         [Parameter(Mandatory = $true)][string] $Patch,
         [Parameter(Mandatory = $true)][ValidateSet('author', 'final')][string] $Stage,
-        [Parameter(Mandatory = $true)][string] $Repository
+        [Parameter(Mandatory = $true)][string] $Repository,
+        # Also check what the changed module code does (Get-CliSyncCodeProblems).
+        [Parameter(Mandatory = $false)][switch] $Code,
+        [Parameter(Mandatory = $false)][switch] $AllowRemoval
     )
     $file = (Resolve-Path -LiteralPath $Patch).Path
     if (-not [System.IO.File]::ReadAllText($file).Trim()) { return @() }
@@ -342,6 +470,17 @@ function Get-CliSyncPatchProblems {
         if ($LASTEXITCODE -ne 0) { return @('The patch does not apply.') }
         $raw = (& git -C $Repository -c core.quotePath=false diff --cached --raw --no-renames -z HEAD | Out-String)
         if ($LASTEXITCODE -ne 0) { throw 'git diff failed.' }
+        $codeProblems = @()
+        if ($Code) {
+            foreach ($path in @(& git -C $Repository -c core.quotePath=false diff --cached --name-only --no-renames HEAD)) {
+                if ($path -cnotmatch '^psfdx[a-z-]*/') { continue }
+                $sides = foreach ($side in "HEAD:$path", ":$path") {
+                    & git -C $Repository cat-file -e $side 2>$null
+                    if ($LASTEXITCODE -ne 0) { , $null } else { , ((& git -C $Repository cat-file blob $side) -join "`n") }
+                }
+                $codeProblems += @(Get-CliSyncCodeProblems -Path $path -Before $sides[0] -After $sides[1] -AllowRemoval:$AllowRemoval)
+            }
+        }
     } finally {
         $env:GIT_INDEX_FILE = $previous
         Remove-Item -LiteralPath $index -Force -ErrorAction SilentlyContinue
@@ -358,6 +497,7 @@ function Get-CliSyncPatchProblems {
         # Links, submodules and executables have no place in a module.
         foreach ($mode in $meta[0], $meta[1]) { if ($mode -notin '100644', '000000') { $problems.Add("Unexpected file mode $mode for $path") } }
     }
+    foreach ($problem in $codeProblems) { $problems.Add($problem) }
     return $problems.ToArray()
 }
 

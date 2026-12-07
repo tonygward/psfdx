@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/matrix/**'
+      - 'scripts/parity/**'
       - '.github/workflows/gate-*.yml'
       - '.github/workflows/housekeeping-archive-prompt.yml'
       - '.github/workflows/ci*.yml'
@@ -25,4 +26,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --test "scripts/matrix/*.test.mjs"
+      - run: node --test "scripts/matrix/*.test.mjs" "scripts/parity/*.test.mjs"

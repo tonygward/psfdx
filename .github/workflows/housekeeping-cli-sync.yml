@@ -3,10 +3,11 @@ name: Housekeeping - Weekly Salesforce CLI sync
 # Compares the command list of the LATEST STABLE Salesforce CLI (the npm `latest` tag; never a release candidate or nightly) with the
 # committed inventory (docs/cli-parity-inventory.json) and keeps one tracking issue for material changes. A release that adds, removes or
 # changes no command, flag, value, default, alias or state raises nothing. No org is used. It then has Claude write the change
-# (housekeeping-cli-sync-attempt.yml, with one repair) and opens a pull request. Nothing here merges it. See docs/cli-compatibility.md.
+# (housekeeping-cli-sync-attempt.yml, with an independent review and one repair) and opens a pull request, which the merge gate merges
+# once every check passes (gate-auto-merge.yml, lane 'sync'). No person is involved. See docs/cli-compatibility.md.
 #
 # Switches (repository variables): CLI_SYNC_ENABLED=false stops the scheduled run; CLI_SYNC_ISSUE=false keeps the report as a run
-# artifact only. A manual run can compare any exact CLI version, and writes an issue or a pull request only when asked to.
+# artifact only; CLI_SYNC_AUTOMERGE=false leaves the pull request open. A manual run can compare any exact CLI version, and writes an issue or a pull request only when asked to.
 on:
   schedule:
     # Fridays, after Salesforce's weekly release.
@@ -191,9 +192,10 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          # Open, merged or closed: a version someone has already decided about is not written again.
-          existing=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "sync/cli-$VERSION" --state all --json number --jq 'length')
-          if [[ "$existing" != "0" ]]; then echo "A pull request for $VERSION already exists."; echo 'author=false' >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Merged is done, and closed means someone said no. One still open did not merge (it should have within the hour), so it is
+          # written again from the current main.
+          decided=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "sync/cli-$VERSION" --state all --json state --jq '[.[] | select(.state != "OPEN")] | length')
+          if [[ "$decided" != "0" ]]; then echo "A pull request for $VERSION was already merged or closed."; echo 'author=false' >> "$GITHUB_OUTPUT"; exit 0; fi
           echo 'author=true' >> "$GITHUB_OUTPUT"
           if [[ "$ISSUE" =~ ^[1-9][0-9]*$ ]]; then
             gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "Picked up: writing the changes for Salesforce CLI $VERSION on \`sync/cli-$VERSION\`. Run: $RUN_URL"
@@ -219,7 +221,7 @@ jobs:
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
-  # Runs no code from the change: it checks the patch's paths as text, applies it and opens the pull request.
+  # Runs no code from the change: it checks the patch's paths and calls, applies it and opens the pull request.
   open:
     name: Open the pull request
     needs: [detect, issue, plan, attempt1, attempt2]
@@ -237,6 +239,11 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
+          name: cli-sync
+          path: ${{ runner.temp }}/task
+
+      - uses: actions/download-artifact@v4
+        with:
           name: cli-sync-final-${{ needs.attempt1.outputs.passed == 'true' && '1' || '2' }}
           path: ${{ runner.temp }}/final
 
@@ -249,12 +256,13 @@ jobs:
           VERSION: ${{ needs.detect.outputs.version }}
           ISSUE: ${{ needs.issue.outputs.number }}
           FINAL: ${{ runner.temp }}/final
+          TASK: ${{ runner.temp }}/task
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
           [[ -n "$GH_TOKEN" ]] || { echo '::error::Configure RELEASE_TOKEN'; exit 1; }
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
-          pwsh -NoProfile -File scripts/parity/Test-CliSyncPatch.ps1 -Patch "$FINAL/final.patch" -Stage final
+          pwsh -NoProfile -File scripts/parity/Test-CliSyncPatch.ps1 -Patch "$FINAL/final.patch" -Stage final -Code -Drift "$TASK/cli-drift.json"
           [[ -s "$FINAL/final.patch" ]] || { echo 'Nothing changed.'; exit 0; }
           branch="sync/cli-$VERSION"
           git switch -c "$branch"
@@ -272,7 +280,10 @@ jobs:
           {
             echo "Written by the weekly Salesforce CLI sync for Salesforce CLI $VERSION. Run: $RUN_URL"
             echo
-            echo "Salesforce CLI sync: awaiting a person's review. Tests are mocked, so no new command has been run against an org."
+            # The merge gate merges only this exact commit.
+            echo "Salesforce CLI sync: reviewed commit $(git rev-parse HEAD)"
+            echo
+            echo "Merges by itself once every check passes. Tests are mocked, so no new command has been run against an org."
             if [[ "$ISSUE" =~ ^[1-9][0-9]*$ ]]; then echo; echo "Closes #$ISSUE"; fi
             if [[ -f "$FINAL/SUMMARY.md" ]]; then
               # Model-written text: fenced, so it cannot mention anyone or close another issue.
@@ -281,7 +292,12 @@ jobs:
               echo; echo '````'
             fi
           } > "$RUNNER_TEMP/body.md"
-          url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md")
+          url=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" --state open --json url --jq '.[0].url // ""')
+          if [[ -n "$url" ]]; then
+            gh pr edit "$url" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          else
+            url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md")
+          fi
           echo "$url"
           # An earlier week's unmerged pull request is replaced by this one.
           for old in $(gh pr list --repo "$GITHUB_REPOSITORY" --state open --json number,headRefName,isCrossRepository \
@@ -289,7 +305,7 @@ jobs:
             gh pr close "$old" --repo "$GITHUB_REPOSITORY" --comment "Superseded by $url" --delete-branch
           done
           if [[ "$ISSUE" =~ ^[1-9][0-9]*$ ]]; then
-            GH_TOKEN="$ISSUE_TOKEN" gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "Pull request opened: $url. CI runs on it; nothing merges it automatically."
+            GH_TOKEN="$ISSUE_TOKEN" gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "Pull request opened: $url. It passed the independent review and merges by itself once every check passes."
           fi
 
   failed:
