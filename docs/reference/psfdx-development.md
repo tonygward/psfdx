@@ -2525,7 +2525,7 @@ Generate the Lightning interface.
 
 #### Synopsis
 
-Creates the metadata of a Lightning Out 2.0 app, with its External Client App.
+Creates the metadata of a Lightning Out 2.0 app, with its External Client App unless it is for guest users.
 
 #### Syntax
 
@@ -2545,7 +2545,7 @@ Runs sf template generate lightning-out, which scaffolds the files for a Lightni
 - `-EcaName` (String): Developer name of the External Client App of the app. Passed to sf as --eca-name.
 - `-EcaContactEmail` (String): Contact email of the External Client App. Passed to sf as --eca-contact-email.
 - `-EcaCallbackUrl` (String): OAuth callback URL of the External Client App. It must be an absolute https:// URL. Passed to sf as --eca-callback-url.
-- `-HostDomains` (String[]): HTTP or HTTPS origins of the outside pages that embed the app. Each is passed to sf as its own --host-domains. They replace, not merge with, the host domains in the definition file. Passed to sf as --host-domains.
+- `-HostDomains` (String[]): HTTP or HTTPS origins of the outside pages that embed the app. Each is passed to sf as its own --host-domains. They replace, not merge with, the host domains in the definition file. Not used for a CLWR app for guest users. Passed to sf as --host-domains.
 - `-Runtime` (String): Runtime that serves the app. Valid values: LWR_CORE, CLWR. Passed to sf as --runtime.
 - `-Site` (String): Name of the Experience Cloud site to link a CLWR app to. Use the name shown on the All Sites page in Setup, not the URL path prefix. Used only with -Runtime CLWR. Passed to sf as --site.
 - `-Access` (String): Type of Experience Cloud site user who accesses a CLWR app. Valid values: guest, authenticated. The CLI default is authenticated. Used only with -Runtime CLWR. Passed to sf as --access.

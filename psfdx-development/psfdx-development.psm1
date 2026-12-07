@@ -4566,7 +4566,7 @@ function New-SalesforceFlexiPage {
 function New-SalesforceLightningOutApp {
     <#
     .SYNOPSIS
-    Creates the metadata of a Lightning Out 2.0 app, with its External Client App.
+    Creates the metadata of a Lightning Out 2.0 app, with its External Client App unless it is for guest users.
 
     .DESCRIPTION
     Runs sf template generate lightning-out, which scaffolds the files for a Lightning Out 2.0 app that puts Lightning web components in an outside web page. It writes local files and needs no org; run it inside a Salesforce DX project. It returns the CLI result: outputDir, created (the files it wrote) and rawOutput. The CLI needs the External Client App name, contact email and callback URL, the runtime and the host domains. A CLWR app for guest users (-Runtime CLWR -Access guest) needs only the runtime, because guests do not log in: it gets no External Client App or host domain files. Give the values as parameters, or in a -DefinitionFile JSON file; a parameter replaces the same value in the file. Without a file the cmdlet says which are missing before it runs sf.
@@ -4597,7 +4597,7 @@ function New-SalesforceLightningOutApp {
     OAuth callback URL of the External Client App. It must be an absolute https:// URL. Passed to sf as --eca-callback-url.
 
     .PARAMETER HostDomains
-    HTTP or HTTPS origins of the outside pages that embed the app. Each is passed to sf as its own --host-domains. They replace, not merge with, the host domains in the definition file. Passed to sf as --host-domains.
+    HTTP or HTTPS origins of the outside pages that embed the app. Each is passed to sf as its own --host-domains. They replace, not merge with, the host domains in the definition file. Not used for a CLWR app for guest users. Passed to sf as --host-domains.
 
     .PARAMETER Runtime
     Runtime that serves the app. Valid values: LWR_CORE, CLWR. Passed to sf as --runtime.
