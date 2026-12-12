@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "cliVersion": "2.160.6",
+  "cliVersion": "2.161.16",
   "plugins": [
     {
       "name": "@oclif/plugin-autocomplete",
@@ -45,7 +45,7 @@
     {
       "name": "@salesforce/plugin-agent",
       "type": "core",
-      "commands": 42
+      "commands": 49
     },
     {
       "name": "@salesforce/plugin-apex",
@@ -911,6 +911,342 @@
           "name": "json",
           "type": "boolean",
           "required": false,
+          "multiple": false
+        },
+        {
+          "name": "target-org",
+          "type": "option",
+          "required": true,
+          "multiple": false
+        }
+      ]
+    },
+    {
+      "id": "agent express-context create",
+      "plugin": "@salesforce/plugin-agent",
+      "pluginType": "core",
+      "state": "ga",
+      "hidden": false,
+      "aliases": [],
+      "deprecatedAliases": false,
+      "summary": "Create an Agentforce Express Context library from files and add its retriever action to a subagent of a local authoring bundle.",
+      "flags": [
+        {
+          "name": "action-description",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "action-label",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "api-version",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "authoring-bundle",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "file",
+          "type": "option",
+          "required": true,
+          "multiple": true
+        },
+        {
+          "name": "flags-dir",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "json",
+          "type": "boolean",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "subagent",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "target-org",
+          "type": "option",
+          "required": true,
+          "multiple": false
+        }
+      ]
+    },
+    {
+      "id": "agent express-context delete",
+      "plugin": "@salesforce/plugin-agent",
+      "pluginType": "core",
+      "state": "ga",
+      "hidden": false,
+      "aliases": [],
+      "deprecatedAliases": false,
+      "summary": "Delete an Agentforce Express Context library.",
+      "flags": [
+        {
+          "name": "api-version",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "flags-dir",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "json",
+          "type": "boolean",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "library-id",
+          "type": "option",
+          "required": true,
+          "multiple": false
+        },
+        {
+          "name": "no-prompt",
+          "type": "boolean",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "target-org",
+          "type": "option",
+          "required": true,
+          "multiple": false
+        }
+      ]
+    },
+    {
+      "id": "agent express-context files",
+      "plugin": "@salesforce/plugin-agent",
+      "pluginType": "core",
+      "state": "ga",
+      "hidden": false,
+      "aliases": [],
+      "deprecatedAliases": false,
+      "summary": "List the files indexed into an Agentforce Express Context library.",
+      "flags": [
+        {
+          "name": "api-version",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "flags-dir",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "json",
+          "type": "boolean",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "library-id",
+          "type": "option",
+          "required": true,
+          "multiple": false
+        },
+        {
+          "name": "offset",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "page-size",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "target-org",
+          "type": "option",
+          "required": true,
+          "multiple": false
+        }
+      ]
+    },
+    {
+      "id": "agent express-context get",
+      "plugin": "@salesforce/plugin-agent",
+      "pluginType": "core",
+      "state": "ga",
+      "hidden": false,
+      "aliases": [],
+      "deprecatedAliases": false,
+      "summary": "Get details for a single Agentforce Express Context library.",
+      "flags": [
+        {
+          "name": "api-version",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "flags-dir",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "json",
+          "type": "boolean",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "library-id",
+          "type": "option",
+          "required": true,
+          "multiple": false
+        },
+        {
+          "name": "target-org",
+          "type": "option",
+          "required": true,
+          "multiple": false
+        }
+      ]
+    },
+    {
+      "id": "agent express-context list",
+      "plugin": "@salesforce/plugin-agent",
+      "pluginType": "core",
+      "state": "ga",
+      "hidden": false,
+      "aliases": [],
+      "deprecatedAliases": false,
+      "summary": "List the Agentforce Express Context libraries in an org.",
+      "flags": [
+        {
+          "name": "api-version",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "flags-dir",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "json",
+          "type": "boolean",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "target-org",
+          "type": "option",
+          "required": true,
+          "multiple": false
+        }
+      ]
+    },
+    {
+      "id": "agent express-context status",
+      "plugin": "@salesforce/plugin-agent",
+      "pluginType": "core",
+      "state": "ga",
+      "hidden": false,
+      "aliases": [],
+      "deprecatedAliases": false,
+      "summary": "Show the indexing status of an Agentforce Express Context library.",
+      "flags": [
+        {
+          "name": "api-version",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "flags-dir",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "json",
+          "type": "boolean",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "library-id",
+          "type": "option",
+          "required": true,
+          "multiple": false
+        },
+        {
+          "name": "target-org",
+          "type": "option",
+          "required": true,
+          "multiple": false
+        }
+      ]
+    },
+    {
+      "id": "agent express-context upload",
+      "plugin": "@salesforce/plugin-agent",
+      "pluginType": "core",
+      "state": "ga",
+      "hidden": false,
+      "aliases": [],
+      "deprecatedAliases": false,
+      "summary": "Upload one or more files to an existing Agentforce Express Context library and wait for them to be indexed.",
+      "flags": [
+        {
+          "name": "api-version",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "file",
+          "type": "option",
+          "required": true,
+          "multiple": true
+        },
+        {
+          "name": "flags-dir",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "json",
+          "type": "boolean",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "library-id",
+          "type": "option",
+          "required": true,
           "multiple": false
         },
         {
@@ -15735,6 +16071,7 @@
             "angularinternalapp",
             "angularexternalapp",
             "vueinternalapp",
+            "vueexternalapp",
             "agent"
           ],
           "default": [

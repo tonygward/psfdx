@@ -33,6 +33,9 @@ Describe 'psfdx-agentforce module' {
                     'Get-SalesforceAgentDataLibraryStatus', 'Update-SalesforceAgentDataLibrary', 'Remove-SalesforceAgentDataLibrary',
                     'Get-SalesforceAgentDataLibraryFiles', 'Add-SalesforceAgentDataLibraryFile', 'Remove-SalesforceAgentDataLibraryFile',
                     'Send-SalesforceAgentDataLibraryFile', 'New-SalesforceMcpServer', 'Update-SalesforceMcpServer',
+                    'New-SalesforceAgentExpressContext', 'Get-SalesforceAgentExpressContexts', 'Get-SalesforceAgentExpressContext',
+                    'Get-SalesforceAgentExpressContextStatus', 'Get-SalesforceAgentExpressContextFiles',
+                    'Send-SalesforceAgentExpressContextFile', 'Remove-SalesforceAgentExpressContext',
                     'Remove-SalesforceMcpServer', 'Get-SalesforceMcpServer', 'Get-SalesforceMcpServers', 'Get-SalesforceMcpAssets',
                     'Get-SalesforceMcpServerLiveAssets', 'Set-SalesforceMcpAssets', 'Get-SalesforceMcpAssetAgentScript'
                 )
@@ -504,6 +507,99 @@ Describe 'psfdx-agentforce full sf agent parity (issue 255)' {
                 { New-SalesforceMcpServer -Name Orders -ServerUrl 'mcp.example.com' -Confirm:$false } | Should -Throw -ExpectedMessage '*https*'
                 { Update-SalesforceMcpServer -McpServerId 0Xxxx0000000001 -ServerUrl http://mcp.example.com -Confirm:$false } | Should -Throw -ExpectedMessage '*https*'
                 @($script:Seen).Count | Should -Be 0
+            }
+        }
+
+        Context 'Express Context libraries (sf agent express-context)' {
+            It 'read-only cmdlets pass exactly their flags and ask for JSON' {
+                Get-SalesforceAgentExpressContexts -TargetOrg myOrg | Out-Null
+                Get-SalesforceAgentExpressContexts | Out-Null
+                Get-SalesforceAgentExpressContext -LibraryId 1JDSG000007IbWX4A0 -TargetOrg myOrg | Out-Null
+                Get-SalesforceAgentExpressContextStatus -LibraryId 1JDSG000007IbWX4A0 -TargetOrg myOrg | Out-Null
+                Get-SalesforceAgentExpressContextFiles -LibraryId 1JDSG000007IbWX4A0 -TargetOrg myOrg | Out-Null
+                Get-SalesforceAgentExpressContextFiles -LibraryId 1JDSG000007IbWX4A0 -Offset 50 -PageSize 25 -TargetOrg myOrg | Out-Null
+                @($script:Seen | ForEach-Object { $_.Args }) | Should -Be @(
+                    'agent|express-context|list|--target-org|myOrg|--json',
+                    'agent|express-context|list|--json',
+                    'agent|express-context|get|--library-id|1JDSG000007IbWX4A0|--target-org|myOrg|--json',
+                    'agent|express-context|status|--library-id|1JDSG000007IbWX4A0|--target-org|myOrg|--json',
+                    'agent|express-context|files|--library-id|1JDSG000007IbWX4A0|--target-org|myOrg|--json',
+                    'agent|express-context|files|--library-id|1JDSG000007IbWX4A0|--offset|50|--page-size|25|--target-org|myOrg|--json'
+                )
+            }
+            It 'list and files return one object per item' {
+                Mock Invoke-Salesforce {
+                    if (($Arguments -join '|') -eq 'plugins|--core|--json') { return '{"status":0,"result":[{"name":"@salesforce/plugin-agent"}]}' }
+                    if ($Arguments -contains 'list') { return '{"status":0,"result":{"libraries":[{"id":"1JD1"},{"id":"1JD2"}]}}' }
+                    return '{"status":0,"result":{"files":[{"id":"f1"},{"id":"f2"},{"id":"f3"}]}}'
+                }
+                @(Get-SalesforceAgentExpressContexts).Count | Should -Be 2
+                @(Get-SalesforceAgentExpressContextFiles -LibraryId 1JD1).Count | Should -Be 3
+            }
+            It 'checks the page size and the library id' {
+                { Get-SalesforceAgentExpressContextFiles -LibraryId 1JD1 -PageSize 201 } | Should -Throw
+                { Get-SalesforceAgentExpressContextFiles -LibraryId 1JD1 -PageSize 0 } | Should -Throw
+                { Get-SalesforceAgentExpressContext -LibraryId '--json' } | Should -Throw
+                @($script:Seen).Count | Should -Be 0
+            }
+            It 'create with only -File runs the CLI interactively, without --json and without the other flags' {
+                New-SalesforceAgentExpressContext -File (Join-Path $script:dir 'a.pdf'), (Join-Path $script:dir 'b.pdf') -TargetOrg myOrg
+                @($script:Seen).Count | Should -Be 1
+                $script:Seen[0].Interactive | Should -BeTrue
+                $script:Seen[0].Args | Should -Be "agent|express-context|create|--file|$(Join-Path $script:dir 'a.pdf')|--file|$(Join-Path $script:dir 'b.pdf')|--target-org|myOrg"
+                Assert-MockCalled Assert-SalesforceAgentInteractiveSession -Times 1 -Exactly -ParameterFilter { $Command -eq 'sf agent express-context create' }
+            }
+            It 'create with some values passes only those and lets the CLI ask for the rest' {
+                New-SalesforceAgentExpressContext -File (Join-Path $script:dir 'a.pdf') -AuthoringBundle My_Agent -ActionLabel 'Label' -TargetOrg myOrg
+                $script:Seen[0].Interactive | Should -BeTrue
+                $script:Seen[0].Args | Should -Be "agent|express-context|create|--file|$(Join-Path $script:dir 'a.pdf')|--authoring-bundle|My_Agent|--action-label|Label|--target-org|myOrg"
+            }
+            It 'create with every value runs without prompts and returns the JSON result' {
+                $r = New-SalesforceAgentExpressContext -File (Join-Path $script:dir 'a.pdf') -AuthoringBundle My_Agent -Subagent acura_vehicles -ActionLabel 'Acura Management Action' -ActionDescription 'Answers questions about Acura models, pricing, and specifications.' -TargetOrg myOrg
+                $script:Seen[0].Interactive | Should -BeFalse
+                $script:Seen[0].Args | Should -Be "agent|express-context|create|--file|$(Join-Path $script:dir 'a.pdf')|--authoring-bundle|My_Agent|--subagent|acura_vehicles|--action-label|Acura Management Action|--action-description|Answers questions about Acura models, pricing, and specifications.|--target-org|myOrg|--json"
+                $r.ok | Should -BeTrue
+                Assert-MockCalled Assert-SalesforceAgentInteractiveSession -Times 0 -Exactly
+            }
+            It 'create refuses to prompt without a terminal and checks the files' {
+                Mock Assert-SalesforceAgentInteractiveSession { throw 'needs a terminal' }
+                { New-SalesforceAgentExpressContext -File (Join-Path $script:dir 'a.pdf') } | Should -Throw -ExpectedMessage '*needs a terminal*'
+                { New-SalesforceAgentExpressContext -File (Join-Path $script:dir 'nope.pdf') } | Should -Throw -ExpectedMessage '*does not exist*'
+                @($script:Seen).Count | Should -Be 0
+            }
+            It 'create makes no CLI call with -WhatIf' {
+                New-SalesforceAgentExpressContext -File (Join-Path $script:dir 'a.pdf') -WhatIf | Out-Null
+                @($script:Seen).Count | Should -Be 0
+            }
+            It 'upload repeats --file and returns the JSON result' {
+                Send-SalesforceAgentExpressContextFile -LibraryId 1JDSG000007IbWX4A0 -File (Join-Path $script:dir 'a.pdf'), (Join-Path $script:dir 'b.pdf') -TargetOrg myOrg | Out-Null
+                $script:Seen[0].Args | Should -Be "agent|express-context|upload|--library-id|1JDSG000007IbWX4A0|--file|$(Join-Path $script:dir 'a.pdf')|--file|$(Join-Path $script:dir 'b.pdf')|--target-org|myOrg|--json"
+                { Send-SalesforceAgentExpressContextFile -LibraryId 1JD1 -File (Join-Path $script:dir 'nope.pdf') } | Should -Throw -ExpectedMessage '*does not exist*'
+                Send-SalesforceAgentExpressContextFile -LibraryId 1JD1 -File (Join-Path $script:dir 'a.pdf') -WhatIf | Out-Null
+                @($script:Seen).Count | Should -Be 1
+            }
+            It 'delete without -NoPrompt lets the CLI ask for confirmation (no --json, no --no-prompt)' {
+                Remove-SalesforceAgentExpressContext -LibraryId 1JDSG000007IbWX4A0 -TargetOrg myOrg
+                @($script:Seen).Count | Should -Be 1
+                $script:Seen[0].Interactive | Should -BeTrue
+                $script:Seen[0].Args | Should -Be 'agent|express-context|delete|--library-id|1JDSG000007IbWX4A0|--target-org|myOrg'
+            }
+            It 'delete with -NoPrompt skips every prompt and returns the JSON result' {
+                $r = Remove-SalesforceAgentExpressContext -LibraryId 1JDSG000007IbWX4A0 -NoPrompt -TargetOrg myOrg
+                $script:Seen[0].Interactive | Should -BeFalse
+                $script:Seen[0].Args | Should -Be 'agent|express-context|delete|--library-id|1JDSG000007IbWX4A0|--no-prompt|--target-org|myOrg|--json'
+                $r.ok | Should -BeTrue
+            }
+            It 'delete makes no CLI call with -WhatIf, with or without -NoPrompt' {
+                Remove-SalesforceAgentExpressContext -LibraryId 1JDSG000007IbWX4A0 -WhatIf | Out-Null
+                Remove-SalesforceAgentExpressContext -LibraryId 1JDSG000007IbWX4A0 -NoPrompt -WhatIf | Out-Null
+                @($script:Seen).Count | Should -Be 0
+            }
+            It 'delete is high impact and the file changes are medium' {
+                (Get-Command Remove-SalesforceAgentExpressContext).ScriptBlock.Attributes.Where({ $_ -is [System.Management.Automation.CmdletBindingAttribute] })[0].ConfirmImpact | Should -Be 'High'
+                foreach ($n in 'New-SalesforceAgentExpressContext', 'Send-SalesforceAgentExpressContextFile') {
+                    (Get-Command $n).ScriptBlock.Attributes.Where({ $_ -is [System.Management.Automation.CmdletBindingAttribute] })[0].ConfirmImpact | Should -Be 'Medium'
+                }
             }
         }
 

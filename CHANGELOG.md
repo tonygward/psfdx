@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- psfdx-agentforce: seven new commands for Agentforce Express Context libraries (`sf agent express-context`): `New-SalesforceAgentExpressContext` (create a library from files and add its retriever action to a local authoring bundle), `Get-SalesforceAgentExpressContexts` (list), `Get-SalesforceAgentExpressContext` (get), `Get-SalesforceAgentExpressContextStatus` (indexing status), `Get-SalesforceAgentExpressContextFiles` (files, with `-Offset` and `-PageSize`), `Send-SalesforceAgentExpressContextFile` (upload more files) and `Remove-SalesforceAgentExpressContext` (delete, supports `-WhatIf`). `New-SalesforceAgentExpressContext` needs only `-File`: leave out the authoring bundle, subagent or action details and the Salesforce CLI asks for them in your terminal. `Remove-SalesforceAgentExpressContext` lets the CLI ask for confirmation unless you pass `-NoPrompt`.
+- psfdx-development: `New-SalesforceProject -Template` accepts the new `vueexternalapp` template.
+
 ## 1.0.1 - 2026-12-07
 
 - psfdx-agentforce: new `Get-SalesforceMcpAssetAgentScript` gets the Agent Script blocks for tools of an MCP server (`sf agent mcp asset afscript`, a preview command). Select tools with `-Tool` or `-AssetId`, and use `-AuthoringBundle` with `-Subagent` to add them to a local authoring bundle. It assigns MCP runtime permissions in the org, so it supports `-WhatIf`.

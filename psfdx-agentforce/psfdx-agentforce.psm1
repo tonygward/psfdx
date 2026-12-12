@@ -2965,6 +2965,467 @@ function Send-SalesforceAgentDataLibraryFile {
 
 #endregion
 
+#region Agent Express Context libraries
+
+# Wraps sf agent express-context: lightweight, realtime retrieval libraries (AEC) that bypass the Data Cloud pipeline of Agentforce Data Libraries.
+
+function New-SalesforceAgentExpressContext {
+    <#
+    .SYNOPSIS
+    Creates an Agentforce Express Context library from files and adds its retriever action to a local authoring bundle.
+
+    .DESCRIPTION
+    Runs sf agent express-context create. It creates a library for one subagent of a local authoring bundle, uploads the files you give, waits for them to be indexed, and adds a retriever action for the library to the subagent in the bundle's .agent file. The bundle is only edited locally; validate, preview or publish it separately. Supports -WhatIf and -Confirm; it does not prompt by default.
+
+    Two ways to run it. Give -File only (or only some of the other values) and the CLI asks, in your terminal, for whatever you left out: the authoring bundle, the subagent, and the label and description of the retriever action. That run is interactive: it needs a terminal, shows the CLI's own questions and returns no object. The CLI also asks what to do when only some files are indexed or indexing times out, and whether to delete a half-made library after a failure. Give all of -AuthoringBundle, -Subagent, -ActionLabel and -ActionDescription and psfdx adds --json: there are no prompts, the result comes back as an object, and any failure or partial indexing aborts and cleans up.
+
+    SALESFORCE CLI
+        Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
+        Command run: sf agent express-context create (plugin @salesforce/plugin-agent)
+          Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
+        Parameter to flag: -File = --file; -AuthoringBundle = --authoring-bundle; -Subagent = --subagent; -ActionLabel = --action-label; -ActionDescription = --action-description; -TargetOrg = --target-org.
+        psfdx adds --json only when -AuthoringBundle, -Subagent, -ActionLabel and -ActionDescription are all given, because the CLI cannot prompt in JSON mode. Otherwise it runs the command without --json so the CLI can ask. It does not pass --api-version or --flags-dir.
+
+    .PARAMETER File
+    Files to upload into the new library. Each is passed to sf as its own --file, so the flag is repeated. Each must exist. The CLI allows at most 50 files of 100 MB each. Required.
+
+    .PARAMETER AuthoringBundle
+    API name of the local authoring bundle (draft Agent Script agent) to add the retriever action to. Passed to sf as --authoring-bundle. Optional: if omitted, the CLI asks you to pick one.
+
+    .PARAMETER Subagent
+    Developer name of the subagent that gets the retriever action; the library is named after its display name. Passed to sf as --subagent. Optional: if omitted, the CLI asks you to pick one.
+
+    .PARAMETER ActionLabel
+    Label of the retriever action added to the subagent. Passed to sf as --action-label. Optional: if omitted, the CLI asks for it.
+
+    .PARAMETER ActionDescription
+    Description of the retriever action; the planner uses it to decide when to call the action. It is also used as the library description. Passed to sf as --action-description. Optional: if omitted, the CLI asks for it.
+
+    .PARAMETER TargetOrg
+    Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+
+    .EXAMPLE
+    New-SalesforceAgentExpressContext -File .\docs\fact-sheet.pdf, .\docs\owners-manual.pdf -TargetOrg myOrg
+    Interactive: the CLI asks for the authoring bundle, the subagent and the action details. Needs a terminal.
+
+    .EXAMPLE
+    New-SalesforceAgentExpressContext -File .\docs\fact-sheet.pdf -AuthoringBundle My_Agent -Subagent acura_vehicles -ActionLabel 'Acura Management Action' -ActionDescription 'Answers questions about Acura models, pricing, and specifications.' -TargetOrg myOrg
+    Without prompts: every value is given, so the result comes back as an object.
+
+    .NOTES
+    Changes data or settings in the org and edits the local authoring bundle. Try it with -WhatIf first.
+
+    .LINK
+    https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html
+
+    .LINK
+    https://github.com/salesforcecli/plugin-agent
+
+    .LINK
+    https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md
+
+    .LINK
+    https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters
+    #>
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
+    Param(
+        [Parameter(Mandatory = $true)][string[]] $File,
+        [Parameter(Mandatory = $false)][string] $AuthoringBundle,
+        [Parameter(Mandatory = $false)][string] $Subagent,
+        [Parameter(Mandatory = $false)][string] $ActionLabel,
+        [Parameter(Mandatory = $false)][string] $ActionDescription,
+        [Parameter(Mandatory = $false)][string] $TargetOrg
+    )
+    $files = @($File | Where-Object { $_ })
+    if ($files.Count -eq 0) { throw 'Give at least one -File.' }
+    foreach ($item in $files) { if (-not (Test-Path -LiteralPath $item -PathType Leaf)) { throw "File '$item' does not exist." } }
+    $arguments = @('agent', 'express-context', 'create')
+    foreach ($item in $files) { $arguments += @('--file', $item) }
+    if (-not [string]::IsNullOrWhiteSpace($AuthoringBundle)) { $arguments += @('--authoring-bundle', $AuthoringBundle) }
+    if (-not [string]::IsNullOrWhiteSpace($Subagent)) { $arguments += @('--subagent', $Subagent) }
+    if (-not [string]::IsNullOrWhiteSpace($ActionLabel)) { $arguments += @('--action-label', $ActionLabel) }
+    if (-not [string]::IsNullOrWhiteSpace($ActionDescription)) { $arguments += @('--action-description', $ActionDescription) }
+    if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
+    # The CLI cannot prompt with --json and then requires all four values, so ask for JSON only when none is left to prompt for.
+    $allGiven = (-not [string]::IsNullOrWhiteSpace($AuthoringBundle)) -and (-not [string]::IsNullOrWhiteSpace($Subagent)) -and (-not [string]::IsNullOrWhiteSpace($ActionLabel)) -and (-not [string]::IsNullOrWhiteSpace($ActionDescription))
+    if ($allGiven) { $arguments += '--json' }
+    $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+    $commonParams.Remove('WhatIf'); $commonParams.Remove('Confirm')
+    Assert-SalesforceAgentPlugin -CommonParams $commonParams
+    if (-not $PSCmdlet.ShouldProcess("$($files.Count) file(s) into a new Express Context library", 'Create Express Context library')) { return }
+    if (-not $allGiven) {
+        Assert-SalesforceAgentInteractiveSession -Command 'sf agent express-context create'
+        Invoke-Salesforce -FilePath 'sf' -Arguments $arguments -Interactive @commonParams
+        return
+    }
+    $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
+    return Show-SalesforceResult -Result $result
+}
+
+function Get-SalesforceAgentExpressContexts {
+    <#
+    .SYNOPSIS
+    Lists the Agentforce Express Context libraries in an org.
+
+    .DESCRIPTION
+    Runs sf agent express-context list and returns one object per library, with its ID, developer name and indexing status. It only reads.
+
+    SALESFORCE CLI
+        Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
+        Command run: sf agent express-context list (plugin @salesforce/plugin-agent)
+          Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
+        Parameter to flag: -TargetOrg = --target-org.
+        psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
+
+    .PARAMETER TargetOrg
+    Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+
+    .EXAMPLE
+    Get-SalesforceAgentExpressContexts -TargetOrg myOrg
+    All Express Context libraries of the org.
+
+    .LINK
+    https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html
+
+    .LINK
+    https://github.com/salesforcecli/plugin-agent
+
+    .LINK
+    https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md
+
+    .LINK
+    https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters
+    #>
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $false)][string] $TargetOrg
+    )
+    $arguments = @('agent', 'express-context', 'list')
+    if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
+    $arguments += '--json'
+    $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+    Assert-SalesforceAgentPlugin -CommonParams $commonParams
+    $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
+    $parsed = Show-SalesforceResult -Result $result
+    return Get-SalesforceAgentResultItems -Result $parsed -Property 'libraries'
+}
+
+function Get-SalesforceAgentExpressContext {
+    <#
+    .SYNOPSIS
+    Shows the details of one Agentforce Express Context library.
+
+    .DESCRIPTION
+    Runs sf agent express-context get and returns the full metadata of one library, including its retriever and retriever-action wiring. It only reads.
+
+    SALESFORCE CLI
+        Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
+        Command run: sf agent express-context get (plugin @salesforce/plugin-agent)
+          Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
+        Parameter to flag: -LibraryId = --library-id; -TargetOrg = --target-org.
+        psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
+
+    .PARAMETER LibraryId
+    Express Context library ID (18-character Salesforce ID with prefix 1JD) or developer name (including the hash suffix). Passed to sf as --library-id. Required.
+
+    .PARAMETER TargetOrg
+    Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+
+    .EXAMPLE
+    Get-SalesforceAgentExpressContext -LibraryId 1JDSG000007IbWX4A0 -TargetOrg myOrg
+    Get a library by ID.
+
+    .LINK
+    https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html
+
+    .LINK
+    https://github.com/salesforcecli/plugin-agent
+
+    .LINK
+    https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md
+
+    .LINK
+    https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters
+    #>
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\z')][string] $LibraryId,
+        [Parameter(Mandatory = $false)][string] $TargetOrg
+    )
+    $arguments = @('agent', 'express-context', 'get', '--library-id', $LibraryId)
+    if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
+    $arguments += '--json'
+    $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+    Assert-SalesforceAgentPlugin -CommonParams $commonParams
+    $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
+    return Show-SalesforceResult -Result $result
+}
+
+function Get-SalesforceAgentExpressContextStatus {
+    <#
+    .SYNOPSIS
+    Shows the indexing status of an Agentforce Express Context library.
+
+    .DESCRIPTION
+    Runs sf agent express-context status. It returns richer detail than the file list: the overall status, the retriever and retriever-action wiring, per-run indexed and failed file counts, and the last indexed timestamp. It only reads.
+
+    SALESFORCE CLI
+        Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
+        Command run: sf agent express-context status (plugin @salesforce/plugin-agent)
+          Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
+        Parameter to flag: -LibraryId = --library-id; -TargetOrg = --target-org.
+        psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
+
+    .PARAMETER LibraryId
+    Express Context library ID (18-character Salesforce ID with prefix 1JD) or developer name (including the hash suffix). Passed to sf as --library-id. Required.
+
+    .PARAMETER TargetOrg
+    Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+
+    .EXAMPLE
+    Get-SalesforceAgentExpressContextStatus -LibraryId 1JDSG000007IbWX4A0 -TargetOrg myOrg
+    Is the library indexed yet?
+
+    .LINK
+    https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html
+
+    .LINK
+    https://github.com/salesforcecli/plugin-agent
+
+    .LINK
+    https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md
+
+    .LINK
+    https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters
+    #>
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\z')][string] $LibraryId,
+        [Parameter(Mandatory = $false)][string] $TargetOrg
+    )
+    $arguments = @('agent', 'express-context', 'status', '--library-id', $LibraryId)
+    if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
+    $arguments += '--json'
+    $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+    Assert-SalesforceAgentPlugin -CommonParams $commonParams
+    $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
+    return Show-SalesforceResult -Result $result
+}
+
+function Get-SalesforceAgentExpressContextFiles {
+    <#
+    .SYNOPSIS
+    Lists the files indexed into an Agentforce Express Context library.
+
+    .DESCRIPTION
+    Runs sf agent express-context files and returns one object per file, with its name, ID, size and indexing status. It returns file metadata only: the Express Context API has no file download, so the file contents cannot be retrieved. It only reads. Use -Offset and -PageSize to page through a big library.
+
+    SALESFORCE CLI
+        Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
+        Command run: sf agent express-context files (plugin @salesforce/plugin-agent)
+          Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
+        Parameter to flag: -LibraryId = --library-id; -Offset = --offset; -PageSize = --page-size; -TargetOrg = --target-org.
+        psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
+
+    .PARAMETER LibraryId
+    Express Context library ID (18-character Salesforce ID with prefix 1JD) or developer name (including the hash suffix). Passed to sf as --library-id. Required.
+
+    .PARAMETER Offset
+    Number of files to skip before returning results, for paging. Passed to sf as --offset.
+
+    .PARAMETER PageSize
+    Number of files to return per page, from 1 to 200. The CLI default is 50. Passed to sf as --page-size.
+
+    .PARAMETER TargetOrg
+    Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+
+    .EXAMPLE
+    Get-SalesforceAgentExpressContextFiles -LibraryId 1JDSG000007IbWX4A0 -TargetOrg myOrg
+    The files of a library.
+
+    .EXAMPLE
+    Get-SalesforceAgentExpressContextFiles -LibraryId 1JDSG000007IbWX4A0 -Offset 50 -TargetOrg myOrg
+    The second page of 50 files.
+
+    .LINK
+    https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html
+
+    .LINK
+    https://github.com/salesforcecli/plugin-agent
+
+    .LINK
+    https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md
+
+    .LINK
+    https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters
+    #>
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\z')][string] $LibraryId,
+        [Parameter(Mandatory = $false)][ValidateRange(0, 1000000)][int] $Offset,
+        [Parameter(Mandatory = $false)][ValidateRange(1, 200)][int] $PageSize,
+        [Parameter(Mandatory = $false)][string] $TargetOrg
+    )
+    $arguments = @('agent', 'express-context', 'files', '--library-id', $LibraryId)
+    if ($PSBoundParameters.ContainsKey('Offset')) { $arguments += @('--offset', $Offset) }
+    if ($PSBoundParameters.ContainsKey('PageSize')) { $arguments += @('--page-size', $PageSize) }
+    if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
+    $arguments += '--json'
+    $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+    Assert-SalesforceAgentPlugin -CommonParams $commonParams
+    $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
+    $parsed = Show-SalesforceResult -Result $result
+    return Get-SalesforceAgentResultItems -Result $parsed -Property 'files'
+}
+
+function Send-SalesforceAgentExpressContextFile {
+    <#
+    .SYNOPSIS
+    Uploads files to an existing Agentforce Express Context library and waits for them to be indexed.
+
+    .DESCRIPTION
+    Runs sf agent express-context upload. It uploads each file and checks indexing every 2 seconds for up to 10 minutes. With the --json that psfdx adds there are no prompts: any failure or partial indexing aborts and deletes the files this run uploaded (the library itself is never deleted). The CLI allows at most 50 files per run and 100 MB per file. To create a new library, use New-SalesforceAgentExpressContext. Supports -WhatIf and -Confirm; it does not prompt by default.
+
+    SALESFORCE CLI
+        Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
+        Command run: sf agent express-context upload (plugin @salesforce/plugin-agent)
+          Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
+        Parameter to flag: -LibraryId = --library-id; -File = --file; -TargetOrg = --target-org.
+        psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
+
+    .PARAMETER LibraryId
+    Express Context library ID (18-character Salesforce ID with prefix 1JD) or developer name (including the hash suffix). Passed to sf as --library-id. Required.
+
+    .PARAMETER File
+    Files to upload. Each is passed to sf as its own --file, so the flag is repeated. Each must exist. Required.
+
+    .PARAMETER TargetOrg
+    Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+
+    .EXAMPLE
+    Send-SalesforceAgentExpressContextFile -LibraryId 1JDSG000007IbWX4A0 -File .\docs\faq.pdf -TargetOrg myOrg
+    Upload a single file.
+
+    .EXAMPLE
+    Send-SalesforceAgentExpressContextFile -LibraryId 1JDSG000007IbWX4A0 -File .\a.pdf, .\b.pdf -TargetOrg myOrg
+    Upload several files.
+
+    .NOTES
+    Changes data or settings in the org. Try it with -WhatIf first.
+
+    .LINK
+    https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html
+
+    .LINK
+    https://github.com/salesforcecli/plugin-agent
+
+    .LINK
+    https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md
+
+    .LINK
+    https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters
+    #>
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
+    Param(
+        [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\z')][string] $LibraryId,
+        [Parameter(Mandatory = $true)][string[]] $File,
+        [Parameter(Mandatory = $false)][string] $TargetOrg
+    )
+    $files = @($File | Where-Object { $_ })
+    if ($files.Count -eq 0) { throw 'Give at least one -File.' }
+    foreach ($item in $files) { if (-not (Test-Path -LiteralPath $item -PathType Leaf)) { throw "File '$item' does not exist." } }
+    $arguments = @('agent', 'express-context', 'upload', '--library-id', $LibraryId)
+    foreach ($item in $files) { $arguments += @('--file', $item) }
+    if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
+    $arguments += '--json'
+    $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+    $commonParams.Remove('WhatIf'); $commonParams.Remove('Confirm')
+    Assert-SalesforceAgentPlugin -CommonParams $commonParams
+    if (-not $PSCmdlet.ShouldProcess("$($files.Count) file(s) to Express Context library $LibraryId", 'Upload files')) { return }
+    $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
+    return Show-SalesforceResult -Result $result
+}
+
+function Remove-SalesforceAgentExpressContext {
+    <#
+    .SYNOPSIS
+    Deletes an Agentforce Express Context library.
+
+    .DESCRIPTION
+    Runs sf agent express-context delete. It permanently deletes the library, its indexed files and the org-level retriever action (GenAiFunctionDefinition) generated for it. This cannot be undone. Supports -WhatIf.
+
+    Two ways to run it. Without -NoPrompt the CLI asks you to confirm, in your terminal: that run is interactive, needs a terminal, and returns no object (psfdx does not add its own prompt unless you pass -Confirm). With -NoPrompt psfdx passes --no-prompt and --json, nothing is asked, and the result comes back as an object, as scripts and CI need.
+
+    SALESFORCE CLI
+        Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
+        Command run: sf agent express-context delete (plugin @salesforce/plugin-agent)
+          Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
+        Parameter to flag: -LibraryId = --library-id; -NoPrompt = --no-prompt; -TargetOrg = --target-org.
+        psfdx adds --json only together with -NoPrompt, because the CLI cannot ask for confirmation in JSON mode. It does not pass --api-version or --flags-dir.
+
+    .PARAMETER LibraryId
+    Express Context library ID (18-character Salesforce ID with prefix 1JD) or developer name (including the hash suffix). Passed to sf as --library-id. Required.
+
+    .PARAMETER NoPrompt
+    Skip the confirmation prompt. Adds --no-prompt, and also skips any PowerShell confirmation; it does not turn off -WhatIf.
+
+    .PARAMETER TargetOrg
+    Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+
+    .EXAMPLE
+    Remove-SalesforceAgentExpressContext -LibraryId 1JDSG000007IbWX4A0 -TargetOrg myOrg
+    The CLI asks you to confirm. Needs a terminal.
+
+    .EXAMPLE
+    Remove-SalesforceAgentExpressContext -LibraryId 1JDSG000007IbWX4A0 -NoPrompt -TargetOrg myOrg
+    Delete without prompting, for scripts and CI.
+
+    .EXAMPLE
+    Remove-SalesforceAgentExpressContext -LibraryId 1JDSG000007IbWX4A0 -TargetOrg myOrg -WhatIf
+    Preview the delete.
+
+    .NOTES
+    Changes data or settings in the org. Try it with -WhatIf first.
+
+    .LINK
+    https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html
+
+    .LINK
+    https://github.com/salesforcecli/plugin-agent
+
+    .LINK
+    https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md
+
+    .LINK
+    https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters
+    #>
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    Param(
+        [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\z')][string] $LibraryId,
+        [Parameter(Mandatory = $false)][switch] $NoPrompt,
+        [Parameter(Mandatory = $false)][string] $TargetOrg
+    )
+    $arguments = @('agent', 'express-context', 'delete', '--library-id', $LibraryId)
+    if ($NoPrompt) { $arguments += '--no-prompt' }
+    if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
+    if ($NoPrompt) { $arguments += '--json' }
+    $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+    $commonParams.Remove('WhatIf'); $commonParams.Remove('Confirm')
+    Assert-SalesforceAgentPlugin -CommonParams $commonParams
+    # -NoPrompt means no question at all. Without it the CLI asks, so psfdx adds its own prompt only when -Confirm is given.
+    if ($NoPrompt -or -not $PSBoundParameters.ContainsKey('Confirm')) { $ConfirmPreference = 'None' }
+    if (-not $PSCmdlet.ShouldProcess($LibraryId, 'Delete Express Context library')) { return }
+    if (-not $NoPrompt) {
+        Assert-SalesforceAgentInteractiveSession -Command 'sf agent express-context delete'
+        Invoke-Salesforce -FilePath 'sf' -Arguments $arguments -Interactive @commonParams
+        return
+    }
+    $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
+    return Show-SalesforceResult -Result $result
+}
+
+#endregion
+
 #region Agent MCP servers
 
 # Wraps sf agent mcp, preview commands for MCP servers in the API Catalog. Their flags and output can change in a later release.

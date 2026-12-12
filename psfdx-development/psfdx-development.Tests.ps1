@@ -1924,7 +1924,7 @@ Describe 'psfdx-development template generators (issue 254)' {
             It 'New-SalesforceProject passes -LwcLanguage and every template' {
                 New-SalesforceProject -Name p -LwcLanguage typescript | Out-Null
                 Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'template|generate|project|--name|p|--lwc-language|typescript|--template|standard|--json' }
-                foreach ($t in 'standard', 'empty', 'analytics', 'reactinternalapp', 'reactexternalapp', 'angularinternalapp', 'angularexternalapp', 'vueinternalapp', 'agent') { { New-SalesforceProject -Name p -Template $t } | Should -Not -Throw }
+                foreach ($t in 'standard', 'empty', 'analytics', 'reactinternalapp', 'reactexternalapp', 'angularinternalapp', 'angularexternalapp', 'vueinternalapp', 'vueexternalapp', 'agent') { { New-SalesforceProject -Name p -Template $t } | Should -Not -Throw }
                 { New-SalesforceProject -Name p -LwcLanguage python } | Should -Throw
             }
         }
