@@ -2,13 +2,13 @@
 
 Generated from the commands' own help by `site/Update-ModuleReference.ps1`: do not edit it by hand. The same reference is on the website: <https://psfdx.com/modules/psfdx-agentforce/>. It is part of the `psfdx` package; see the [installation guide](https://github.com/tonygward/psfdx/blob/main/docs/install.md).
 
-45 commands. Every command also takes the common parameters, such as `-Verbose`.
+52 commands. Every command also takes the common parameters, such as `-Verbose`.
 
 ## Commands
 
 **Data libraries**: [Add-SalesforceAgentDataLibraryFile](#add-salesforceagentdatalibraryfile), [Get-SalesforceAgentDataLibraries](#get-salesforceagentdatalibraries), [Get-SalesforceAgentDataLibrary](#get-salesforceagentdatalibrary), [Get-SalesforceAgentDataLibraryFiles](#get-salesforceagentdatalibraryfiles), [Get-SalesforceAgentDataLibraryStatus](#get-salesforceagentdatalibrarystatus), [New-SalesforceAgentDataLibrary](#new-salesforceagentdatalibrary), [Remove-SalesforceAgentDataLibrary](#remove-salesforceagentdatalibrary), [Remove-SalesforceAgentDataLibraryFile](#remove-salesforceagentdatalibraryfile), [Send-SalesforceAgentDataLibraryFile](#send-salesforceagentdatalibraryfile), [Update-SalesforceAgentDataLibrary](#update-salesforceagentdatalibrary)
 
-**Agent setup and authoring**: [Disable-SalesforceAgent](#disable-salesforceagent), [Enable-SalesforceAgent](#enable-salesforceagent), [New-SalesforceAgent](#new-salesforceagent), [New-SalesforceAgentAuthoringBundle](#new-salesforceagentauthoringbundle), [New-SalesforceAgentSpecification](#new-salesforceagentspecification), [New-SalesforceAgentTemplate](#new-salesforceagenttemplate), [New-SalesforceAgentUser](#new-salesforceagentuser), [Open-SalesforceAgent](#open-salesforceagent), [Publish-SalesforceAgentAuthoringBundle](#publish-salesforceagentauthoringbundle), [Test-SalesforceAgentAuthoringBundle](#test-salesforceagentauthoringbundle), [Test-SalesforceAgentPlugin](#test-salesforceagentplugin)
+**Agent setup and authoring**: [Disable-SalesforceAgent](#disable-salesforceagent), [Enable-SalesforceAgent](#enable-salesforceagent), [Get-SalesforceAgentExpressContext](#get-salesforceagentexpresscontext), [Get-SalesforceAgentExpressContextFiles](#get-salesforceagentexpresscontextfiles), [Get-SalesforceAgentExpressContexts](#get-salesforceagentexpresscontexts), [Get-SalesforceAgentExpressContextStatus](#get-salesforceagentexpresscontextstatus), [New-SalesforceAgent](#new-salesforceagent), [New-SalesforceAgentAuthoringBundle](#new-salesforceagentauthoringbundle), [New-SalesforceAgentExpressContext](#new-salesforceagentexpresscontext), [New-SalesforceAgentSpecification](#new-salesforceagentspecification), [New-SalesforceAgentTemplate](#new-salesforceagenttemplate), [New-SalesforceAgentUser](#new-salesforceagentuser), [Open-SalesforceAgent](#open-salesforceagent), [Publish-SalesforceAgentAuthoringBundle](#publish-salesforceagentauthoringbundle), [Remove-SalesforceAgentExpressContext](#remove-salesforceagentexpresscontext), [Send-SalesforceAgentExpressContextFile](#send-salesforceagentexpresscontextfile), [Test-SalesforceAgentAuthoringBundle](#test-salesforceagentauthoringbundle), [Test-SalesforceAgentPlugin](#test-salesforceagentplugin)
 
 **Preview and traces**: [Get-SalesforceAgentPreviewSessions](#get-salesforceagentpreviewsessions), [Get-SalesforceAgentTraces](#get-salesforceagenttraces), [Invoke-SalesforceAgentPreview](#invoke-salesforceagentpreview), [Read-SalesforceAgentTrace](#read-salesforceagenttrace), [Remove-SalesforceAgentTrace](#remove-salesforceagenttrace), [Send-SalesforceAgentPreviewMessage](#send-salesforceagentpreviewmessage), [Start-SalesforceAgentPreview](#start-salesforceagentpreview), [Stop-SalesforceAgentPreview](#stop-salesforceagentpreview)
 
@@ -627,6 +627,194 @@ Preview activating version 2.
 - <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
 - <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
 
+### Get-SalesforceAgentExpressContext
+
+#### Synopsis
+
+Shows the details of one Agentforce Express Context library.
+
+#### Syntax
+
+```powershell
+Get-SalesforceAgentExpressContext [-LibraryId] <String> [[-TargetOrg] <String>] [<CommonParameters>]
+```
+
+#### Description
+
+Runs sf agent express-context get and returns the full metadata of one library, including its retriever and retriever-action wiring. It only reads.
+
+#### Parameters
+
+- `-LibraryId` (String, required): Express Context library ID (18-character Salesforce ID with prefix 1JD) or developer name (including the hash suffix). Passed to sf as --library-id. Required.
+- `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+
+#### Salesforce CLI
+
+- `sf agent express-context get`
+
+#### Examples
+
+```powershell
+PS> Get-SalesforceAgentExpressContext -LibraryId 1JDSG000007IbWX4A0 -TargetOrg myOrg
+```
+
+Get a library by ID.
+
+#### Remarks
+
+- To see the examples, type: "Get-Help Get-SalesforceAgentExpressContext -Examples"
+- For more information, type: "Get-Help Get-SalesforceAgentExpressContext -Detailed"
+- For technical information, type: "Get-Help Get-SalesforceAgentExpressContext -Full"
+- For online help, type: "Get-Help Get-SalesforceAgentExpressContext -Online"
+
+#### Related Links
+
+- <https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html>
+- <https://github.com/salesforcecli/plugin-agent>
+- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
+- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
+
+### Get-SalesforceAgentExpressContextFiles
+
+#### Synopsis
+
+Lists the files indexed into an Agentforce Express Context library.
+
+#### Syntax
+
+```powershell
+Get-SalesforceAgentExpressContextFiles [-LibraryId] <String> [[-Offset] <Int32>] [[-PageSize] <Int32>] [[-TargetOrg] <String>] [<CommonParameters>]
+```
+
+#### Description
+
+Runs sf agent express-context files and returns one object per file, with its name, ID, size and indexing status. It returns file metadata only: the Express Context API has no file download, so the file contents cannot be retrieved. It only reads. Use -Offset and -PageSize to page through a big library.
+
+#### Parameters
+
+- `-LibraryId` (String, required): Express Context library ID (18-character Salesforce ID with prefix 1JD) or developer name (including the hash suffix). Passed to sf as --library-id. Required.
+- `-Offset` (Int32): Number of files to skip before returning results, for paging. Passed to sf as --offset.
+- `-PageSize` (Int32): Number of files to return per page, from 1 to 200. The CLI default is 50. Passed to sf as --page-size.
+- `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+
+#### Salesforce CLI
+
+- `sf agent express-context files`
+
+#### Examples
+
+```powershell
+PS> Get-SalesforceAgentExpressContextFiles -LibraryId 1JDSG000007IbWX4A0 -TargetOrg myOrg
+```
+
+The files of a library.
+
+#### Remarks
+
+- To see the examples, type: "Get-Help Get-SalesforceAgentExpressContextFiles -Examples"
+- For more information, type: "Get-Help Get-SalesforceAgentExpressContextFiles -Detailed"
+- For technical information, type: "Get-Help Get-SalesforceAgentExpressContextFiles -Full"
+- For online help, type: "Get-Help Get-SalesforceAgentExpressContextFiles -Online"
+
+#### Related Links
+
+- <https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html>
+- <https://github.com/salesforcecli/plugin-agent>
+- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
+- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
+
+### Get-SalesforceAgentExpressContexts
+
+#### Synopsis
+
+Lists the Agentforce Express Context libraries in an org.
+
+#### Syntax
+
+```powershell
+Get-SalesforceAgentExpressContexts [[-TargetOrg] <String>] [<CommonParameters>]
+```
+
+#### Description
+
+Runs sf agent express-context list and returns one object per library, with its ID, developer name and indexing status. It only reads.
+
+#### Parameters
+
+- `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+
+#### Salesforce CLI
+
+- `sf agent express-context list`
+
+#### Examples
+
+```powershell
+PS> Get-SalesforceAgentExpressContexts -TargetOrg myOrg
+```
+
+All Express Context libraries of the org.
+
+#### Remarks
+
+- To see the examples, type: "Get-Help Get-SalesforceAgentExpressContexts -Examples"
+- For more information, type: "Get-Help Get-SalesforceAgentExpressContexts -Detailed"
+- For technical information, type: "Get-Help Get-SalesforceAgentExpressContexts -Full"
+- For online help, type: "Get-Help Get-SalesforceAgentExpressContexts -Online"
+
+#### Related Links
+
+- <https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html>
+- <https://github.com/salesforcecli/plugin-agent>
+- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
+- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
+
+### Get-SalesforceAgentExpressContextStatus
+
+#### Synopsis
+
+Shows the indexing status of an Agentforce Express Context library.
+
+#### Syntax
+
+```powershell
+Get-SalesforceAgentExpressContextStatus [-LibraryId] <String> [[-TargetOrg] <String>] [<CommonParameters>]
+```
+
+#### Description
+
+Runs sf agent express-context status. It returns richer detail than the file list: the overall status, the retriever and retriever-action wiring, per-run indexed and failed file counts, and the last indexed timestamp. It only reads.
+
+#### Parameters
+
+- `-LibraryId` (String, required): Express Context library ID (18-character Salesforce ID with prefix 1JD) or developer name (including the hash suffix). Passed to sf as --library-id. Required.
+- `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+
+#### Salesforce CLI
+
+- `sf agent express-context status`
+
+#### Examples
+
+```powershell
+PS> Get-SalesforceAgentExpressContextStatus -LibraryId 1JDSG000007IbWX4A0 -TargetOrg myOrg
+PS> Is the library indexed yet?
+```
+
+#### Remarks
+
+- To see the examples, type: "Get-Help Get-SalesforceAgentExpressContextStatus -Examples"
+- For more information, type: "Get-Help Get-SalesforceAgentExpressContextStatus -Detailed"
+- For technical information, type: "Get-Help Get-SalesforceAgentExpressContextStatus -Full"
+- For online help, type: "Get-Help Get-SalesforceAgentExpressContextStatus -Online"
+
+#### Related Links
+
+- <https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html>
+- <https://github.com/salesforcecli/plugin-agent>
+- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
+- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
+
 ### New-SalesforceAgent
 
 #### Synopsis
@@ -727,6 +915,60 @@ PS> New-SalesforceAgentAuthoringBundle -Name 'Service Agent' -ApiName Service_Ag
 - For more information, type: "Get-Help New-SalesforceAgentAuthoringBundle -Detailed"
 - For technical information, type: "Get-Help New-SalesforceAgentAuthoringBundle -Full"
 - For online help, type: "Get-Help New-SalesforceAgentAuthoringBundle -Online"
+
+#### Related Links
+
+- <https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html>
+- <https://github.com/salesforcecli/plugin-agent>
+- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
+- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
+
+### New-SalesforceAgentExpressContext
+
+#### Synopsis
+
+Creates an Agentforce Express Context library from files and adds its retriever action to a local authoring bundle.
+
+#### Syntax
+
+```powershell
+New-SalesforceAgentExpressContext [-File] <String[]> [[-AuthoringBundle] <String>] [[-Subagent] <String>] [[-ActionLabel] <String>] [[-ActionDescription] <String>] [[-TargetOrg] <String>] [-WhatIf] [-Confirm] [<CommonParameters>]
+```
+
+#### Description
+
+Runs sf agent express-context create. It creates a library for one subagent of a local authoring bundle, uploads the files you give, waits for them to be indexed, and adds a retriever action for the library to the subagent in the bundle's .agent file. The bundle is only edited locally; validate, preview or publish it separately. Supports -WhatIf and -Confirm; it does not prompt by default.
+
+Two ways to run it. Give -File only (or only some of the other values) and the CLI asks, in your terminal, for whatever you left out: the authoring bundle, the subagent, and the label and description of the retriever action. That run is interactive: it needs a terminal, shows the CLI's own questions and returns no object. The CLI also asks what to do when only some files are indexed or indexing times out, and whether to delete a half-made library after a failure. Give all of -AuthoringBundle, -Subagent, -ActionLabel and -ActionDescription and psfdx adds --json: there are no prompts, the result comes back as an object, and any failure or partial indexing aborts and cleans up.
+
+#### Parameters
+
+- `-File` (String[], required): Files to upload into the new library. Each is passed to sf as its own --file, so the flag is repeated. Each must exist. The CLI allows at most 50 files of 100 MB each. Required.
+- `-AuthoringBundle` (String): API name of the local authoring bundle (draft Agent Script agent) to add the retriever action to. Passed to sf as --authoring-bundle. Optional: if omitted, the CLI asks you to pick one.
+- `-Subagent` (String): Developer name of the subagent that gets the retriever action; the library is named after its display name. Passed to sf as --subagent. Optional: if omitted, the CLI asks you to pick one.
+- `-ActionLabel` (String): Label of the retriever action added to the subagent. Passed to sf as --action-label. Optional: if omitted, the CLI asks for it.
+- `-ActionDescription` (String): Description of the retriever action; the planner uses it to decide when to call the action. It is also used as the library description. Passed to sf as --action-description. Optional: if omitted, the CLI asks for it.
+- `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+- `-WhatIf` (switch): 
+- `-Confirm` (switch): 
+
+#### Salesforce CLI
+
+- `sf agent express-context create`
+
+#### Examples
+
+```powershell
+PS> New-SalesforceAgentExpressContext -File .\docs\fact-sheet.pdf, .\docs\owners-manual.pdf -TargetOrg myOrg
+PS> Interactive: the CLI asks for the authoring bundle, the subagent and the action details. Needs a terminal.
+```
+
+#### Remarks
+
+- To see the examples, type: "Get-Help New-SalesforceAgentExpressContext -Examples"
+- For more information, type: "Get-Help New-SalesforceAgentExpressContext -Detailed"
+- For technical information, type: "Get-Help New-SalesforceAgentExpressContext -Full"
+- For online help, type: "Get-Help New-SalesforceAgentExpressContext -Online"
 
 #### Related Links
 
@@ -997,6 +1239,108 @@ PS> Publish-SalesforceAgentAuthoringBundle -ApiName Service_Agent -TargetOrg my-
 - For more information, type: "Get-Help Publish-SalesforceAgentAuthoringBundle -Detailed"
 - For technical information, type: "Get-Help Publish-SalesforceAgentAuthoringBundle -Full"
 - For online help, type: "Get-Help Publish-SalesforceAgentAuthoringBundle -Online"
+
+#### Related Links
+
+- <https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html>
+- <https://github.com/salesforcecli/plugin-agent>
+- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
+- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
+
+### Remove-SalesforceAgentExpressContext
+
+#### Synopsis
+
+Deletes an Agentforce Express Context library.
+
+#### Syntax
+
+```powershell
+Remove-SalesforceAgentExpressContext [-LibraryId] <String> [-NoPrompt] [[-TargetOrg] <String>] [-WhatIf] [-Confirm] [<CommonParameters>]
+```
+
+#### Description
+
+Runs sf agent express-context delete. It permanently deletes the library, its indexed files and the org-level retriever action (GenAiFunctionDefinition) generated for it. This cannot be undone. Supports -WhatIf.
+
+Two ways to run it. Without -NoPrompt the CLI asks you to confirm, in your terminal: that run is interactive, needs a terminal, and returns no object (psfdx does not add its own prompt unless you pass -Confirm). With -NoPrompt psfdx passes --no-prompt and --json, nothing is asked, and the result comes back as an object, as scripts and CI need.
+
+#### Parameters
+
+- `-LibraryId` (String, required): Express Context library ID (18-character Salesforce ID with prefix 1JD) or developer name (including the hash suffix). Passed to sf as --library-id. Required.
+- `-NoPrompt` (switch): Skip the confirmation prompt. Adds --no-prompt, and also skips any PowerShell confirmation; it does not turn off -WhatIf.
+- `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+- `-WhatIf` (switch): 
+- `-Confirm` (switch): 
+
+#### Salesforce CLI
+
+- `sf agent express-context delete`
+
+#### Examples
+
+```powershell
+PS> Remove-SalesforceAgentExpressContext -LibraryId 1JDSG000007IbWX4A0 -TargetOrg myOrg
+```
+
+The CLI asks you to confirm. Needs a terminal.
+
+#### Remarks
+
+- To see the examples, type: "Get-Help Remove-SalesforceAgentExpressContext -Examples"
+- For more information, type: "Get-Help Remove-SalesforceAgentExpressContext -Detailed"
+- For technical information, type: "Get-Help Remove-SalesforceAgentExpressContext -Full"
+- For online help, type: "Get-Help Remove-SalesforceAgentExpressContext -Online"
+
+#### Related Links
+
+- <https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html>
+- <https://github.com/salesforcecli/plugin-agent>
+- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
+- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
+
+### Send-SalesforceAgentExpressContextFile
+
+#### Synopsis
+
+Uploads files to an existing Agentforce Express Context library and waits for them to be indexed.
+
+#### Syntax
+
+```powershell
+Send-SalesforceAgentExpressContextFile [-LibraryId] <String> [-File] <String[]> [[-TargetOrg] <String>] [-WhatIf] [-Confirm] [<CommonParameters>]
+```
+
+#### Description
+
+Runs sf agent express-context upload. It uploads each file and checks indexing every 2 seconds for up to 10 minutes. With the --json that psfdx adds there are no prompts: any failure or partial indexing aborts and deletes the files this run uploaded (the library itself is never deleted). The CLI allows at most 50 files per run and 100 MB per file. To create a new library, use New-SalesforceAgentExpressContext. Supports -WhatIf and -Confirm; it does not prompt by default.
+
+#### Parameters
+
+- `-LibraryId` (String, required): Express Context library ID (18-character Salesforce ID with prefix 1JD) or developer name (including the hash suffix). Passed to sf as --library-id. Required.
+- `-File` (String[], required): Files to upload. Each is passed to sf as its own --file, so the flag is repeated. Each must exist. Required.
+- `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+- `-WhatIf` (switch): 
+- `-Confirm` (switch): 
+
+#### Salesforce CLI
+
+- `sf agent express-context upload`
+
+#### Examples
+
+```powershell
+PS> Send-SalesforceAgentExpressContextFile -LibraryId 1JDSG000007IbWX4A0 -File .\docs\faq.pdf -TargetOrg myOrg
+```
+
+Upload a single file.
+
+#### Remarks
+
+- To see the examples, type: "Get-Help Send-SalesforceAgentExpressContextFile -Examples"
+- For more information, type: "Get-Help Send-SalesforceAgentExpressContextFile -Detailed"
+- For technical information, type: "Get-Help Send-SalesforceAgentExpressContextFile -Full"
+- For online help, type: "Get-Help Send-SalesforceAgentExpressContextFile -Online"
 
 #### Related Links
 

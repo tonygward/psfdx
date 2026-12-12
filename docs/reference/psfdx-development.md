@@ -487,7 +487,7 @@ Runs sf template generate project and creates the project folder with sfdx-proje
 #### Parameters
 
 - `-Name` (String, required): Name of the generated project. Passed to sf as --name. Required.
-- `-Template` (String): Template to use for project creation. Passed to sf as --template. Default: standard. Valid values: standard, empty, analytics, reactinternalapp, reactexternalapp, angularinternalapp, angularexternalapp, vueinternalapp, agent.
+- `-Template` (String): Template to use for project creation. Passed to sf as --template. Default: standard. Valid values: standard, empty, analytics, reactinternalapp, reactexternalapp, angularinternalapp, angularexternalapp, vueinternalapp, vueexternalapp, agent.
 - `-DefaultUserName` (String): A user name or alias to set as the default target org (target-org) after the project is created. psfdx does this with Set-SalesforceTargetOrg; it is not a flag of the CLI command.
 - `-OutputDirectory` (String): Directory for saving the created files. Passed to sf as --output-dir.
 - `-DefaultPackageDirectory` (String): Default package directory name. Passed to sf as --default-package-dir.

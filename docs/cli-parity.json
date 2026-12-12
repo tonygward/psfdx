@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "cli": {
-    "version": "2.160.6",
-    "commandCount": 280,
+    "version": "2.161.16",
+    "commandCount": 287,
     "plugins": [
       {
         "name": "@oclif/plugin-autocomplete",
@@ -47,7 +47,7 @@
       {
         "name": "@salesforce/plugin-agent",
         "type": "core",
-        "commands": 42
+        "commands": 49
       },
       {
         "name": "@salesforce/plugin-apex",
@@ -183,37 +183,37 @@
   },
   "scope": "The plugin set that `sf commands` lists for the CLI version above: the core plugins that ship with it and the just-in-time plugins it installs on first use. Plugins you install yourself are not in scope.",
   "flagCoverage": {
-    "commandsPsfdxRuns": 251,
+    "commandsPsfdxRuns": 258,
     "flags": {
-      "total": 1156,
-      "passed": 1156
+      "total": 1177,
+      "passed": 1177
     },
     "requiredFlagsNotPassed": 0,
     "flagsWithAListOfValues": 106,
     "values": {
-      "total": 389,
-      "reachable": 389
+      "total": 390,
+      "reachable": 390
     }
   },
   "totals": {
     "all": {
-      "commands": 280,
-      "wrapped": 251,
+      "commands": 287,
+      "wrapped": 258,
       "partiallyWrapped": 0,
       "missing": 0,
       "excluded": 3,
       "notApplicable": 26,
-      "inScope": 251,
+      "inScope": 258,
       "coveredPercent": "100.0"
     },
     "core": {
-      "commands": 215,
-      "wrapped": 195,
+      "commands": 222,
+      "wrapped": 202,
       "partiallyWrapped": 0,
       "missing": 0,
       "excluded": 3,
       "notApplicable": 17,
-      "inScope": 195,
+      "inScope": 202,
       "coveredPercent": "100.0"
     },
     "jit": {
@@ -228,8 +228,8 @@
     }
   },
   "psfdx": {
-    "exportedFunctions": 304,
-    "runningTheCli": 271,
+    "exportedFunctions": 311,
+    "runningTheCli": 278,
     "withoutADirectCliCommand": [
       "Build-SalesforceQuery",
       "Clear-SalesforceMetadataTypeCache",
@@ -271,13 +271,13 @@
       "topic": "agent",
       "label": "Agentforce agents",
       "totals": {
-        "commands": 42,
-        "wrapped": 42,
+        "commands": 49,
+        "wrapped": 49,
         "partiallyWrapped": 0,
         "missing": 0,
         "excluded": 0,
         "notApplicable": 0,
-        "inScope": 42,
+        "inScope": 49,
         "coveredPercent": "100.0"
       },
       "commands": [
@@ -622,6 +622,195 @@
             "total": 2,
             "passed": 2,
             "required": 1
+          },
+          "uncoveredFlags": [],
+          "requiredFlagsNotPassed": [],
+          "valuesNotReachable": [],
+          "values": {
+            "flagsWithAList": 0,
+            "total": 0,
+            "reachable": 0
+          }
+        },
+        {
+          "id": "agent express-context create",
+          "topic": "agent",
+          "plugin": "@salesforce/plugin-agent",
+          "pluginType": "core",
+          "state": "ga",
+          "summary": "Create an Agentforce Express Context library from files and add its retriever action to a subagent of a local authoring bundle.",
+          "status": "wrapped",
+          "reason": null,
+          "issue": null,
+          "psfdx": [
+            "New-SalesforceAgentExpressContext"
+          ],
+          "flags": {
+            "total": 6,
+            "passed": 6,
+            "required": 2
+          },
+          "uncoveredFlags": [],
+          "requiredFlagsNotPassed": [],
+          "valuesNotReachable": [],
+          "values": {
+            "flagsWithAList": 0,
+            "total": 0,
+            "reachable": 0
+          }
+        },
+        {
+          "id": "agent express-context delete",
+          "topic": "agent",
+          "plugin": "@salesforce/plugin-agent",
+          "pluginType": "core",
+          "state": "ga",
+          "summary": "Delete an Agentforce Express Context library.",
+          "status": "wrapped",
+          "reason": null,
+          "issue": null,
+          "psfdx": [
+            "Remove-SalesforceAgentExpressContext"
+          ],
+          "flags": {
+            "total": 3,
+            "passed": 3,
+            "required": 2
+          },
+          "uncoveredFlags": [],
+          "requiredFlagsNotPassed": [],
+          "valuesNotReachable": [],
+          "values": {
+            "flagsWithAList": 0,
+            "total": 0,
+            "reachable": 0
+          }
+        },
+        {
+          "id": "agent express-context files",
+          "topic": "agent",
+          "plugin": "@salesforce/plugin-agent",
+          "pluginType": "core",
+          "state": "ga",
+          "summary": "List the files indexed into an Agentforce Express Context library.",
+          "status": "wrapped",
+          "reason": null,
+          "issue": null,
+          "psfdx": [
+            "Get-SalesforceAgentExpressContextFiles"
+          ],
+          "flags": {
+            "total": 4,
+            "passed": 4,
+            "required": 2
+          },
+          "uncoveredFlags": [],
+          "requiredFlagsNotPassed": [],
+          "valuesNotReachable": [],
+          "values": {
+            "flagsWithAList": 0,
+            "total": 0,
+            "reachable": 0
+          }
+        },
+        {
+          "id": "agent express-context get",
+          "topic": "agent",
+          "plugin": "@salesforce/plugin-agent",
+          "pluginType": "core",
+          "state": "ga",
+          "summary": "Get details for a single Agentforce Express Context library.",
+          "status": "wrapped",
+          "reason": null,
+          "issue": null,
+          "psfdx": [
+            "Get-SalesforceAgentExpressContext"
+          ],
+          "flags": {
+            "total": 2,
+            "passed": 2,
+            "required": 2
+          },
+          "uncoveredFlags": [],
+          "requiredFlagsNotPassed": [],
+          "valuesNotReachable": [],
+          "values": {
+            "flagsWithAList": 0,
+            "total": 0,
+            "reachable": 0
+          }
+        },
+        {
+          "id": "agent express-context list",
+          "topic": "agent",
+          "plugin": "@salesforce/plugin-agent",
+          "pluginType": "core",
+          "state": "ga",
+          "summary": "List the Agentforce Express Context libraries in an org.",
+          "status": "wrapped",
+          "reason": null,
+          "issue": null,
+          "psfdx": [
+            "Get-SalesforceAgentExpressContexts"
+          ],
+          "flags": {
+            "total": 1,
+            "passed": 1,
+            "required": 1
+          },
+          "uncoveredFlags": [],
+          "requiredFlagsNotPassed": [],
+          "valuesNotReachable": [],
+          "values": {
+            "flagsWithAList": 0,
+            "total": 0,
+            "reachable": 0
+          }
+        },
+        {
+          "id": "agent express-context status",
+          "topic": "agent",
+          "plugin": "@salesforce/plugin-agent",
+          "pluginType": "core",
+          "state": "ga",
+          "summary": "Show the indexing status of an Agentforce Express Context library.",
+          "status": "wrapped",
+          "reason": null,
+          "issue": null,
+          "psfdx": [
+            "Get-SalesforceAgentExpressContextStatus"
+          ],
+          "flags": {
+            "total": 2,
+            "passed": 2,
+            "required": 2
+          },
+          "uncoveredFlags": [],
+          "requiredFlagsNotPassed": [],
+          "valuesNotReachable": [],
+          "values": {
+            "flagsWithAList": 0,
+            "total": 0,
+            "reachable": 0
+          }
+        },
+        {
+          "id": "agent express-context upload",
+          "topic": "agent",
+          "plugin": "@salesforce/plugin-agent",
+          "pluginType": "core",
+          "state": "ga",
+          "summary": "Upload one or more files to an existing Agentforce Express Context library and wait for them to be indexed.",
+          "status": "wrapped",
+          "reason": null,
+          "issue": null,
+          "psfdx": [
+            "Send-SalesforceAgentExpressContextFile"
+          ],
+          "flags": {
+            "total": 3,
+            "passed": 3,
+            "required": 3
           },
           "uncoveredFlags": [],
           "requiredFlagsNotPassed": [],
@@ -8111,8 +8300,8 @@
           "valuesNotReachable": [],
           "values": {
             "flagsWithAList": 2,
-            "total": 11,
-            "reachable": 11
+            "total": 12,
+            "reachable": 12
           }
         },
         {
@@ -8475,18 +8664,18 @@
     "flags": [
       {
         "flag": "json",
-        "psfdxFunctionsPassingIt": 232,
-        "commandsPsfdxRunsThatHaveIt": 237
+        "psfdxFunctionsPassingIt": 239,
+        "commandsPsfdxRunsThatHaveIt": 244
       },
       {
         "flag": "flags-dir",
         "psfdxFunctionsPassingIt": 0,
-        "commandsPsfdxRunsThatHaveIt": 245
+        "commandsPsfdxRunsThatHaveIt": 252
       },
       {
         "flag": "api-version",
         "psfdxFunctionsPassingIt": 1,
-        "commandsPsfdxRunsThatHaveIt": 181
+        "commandsPsfdxRunsThatHaveIt": 188
       }
     ]
   },

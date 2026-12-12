@@ -145,7 +145,7 @@ function New-SalesforceProject {
     Name of the generated project. Passed to sf as --name. Required.
 
     .PARAMETER Template
-    Template to use for project creation. Passed to sf as --template. Default: standard. Valid values: standard, empty, analytics, reactinternalapp, reactexternalapp, angularinternalapp, angularexternalapp, vueinternalapp, agent.
+    Template to use for project creation. Passed to sf as --template. Default: standard. Valid values: standard, empty, analytics, reactinternalapp, reactexternalapp, angularinternalapp, angularexternalapp, vueinternalapp, vueexternalapp, agent.
 
     .PARAMETER DefaultUserName
     A user name or alias to set as the default target org (target-org) after the project is created. psfdx does this with Set-SalesforceTargetOrg; it is not a flag of the CLI command.
@@ -191,7 +191,7 @@ function New-SalesforceProject {
     [CmdletBinding()]
     Param(
         [Parameter(Mandatory = $true)][string] $Name,
-        [Parameter(Mandatory = $false)][string][ValidateSet('standard', 'empty', 'analytics', 'reactinternalapp', 'reactexternalapp', 'angularinternalapp', 'angularexternalapp', 'vueinternalapp', 'agent')] $Template = 'standard',
+        [Parameter(Mandatory = $false)][string][ValidateSet('standard', 'empty', 'analytics', 'reactinternalapp', 'reactexternalapp', 'angularinternalapp', 'angularexternalapp', 'vueinternalapp', 'vueexternalapp', 'agent')] $Template = 'standard',
         [Parameter(Mandatory = $false)][string] $DefaultUserName = $null,
 
         [Parameter(Mandatory = $false)][string] $OutputDirectory,
