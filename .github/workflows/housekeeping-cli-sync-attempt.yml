@@ -11,6 +11,10 @@ on:
       attempt:
         required: true
         type: string
+      previous_attempt:
+        required: false
+        type: string
+        default: '1'
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN:
         required: true
@@ -46,7 +50,7 @@ jobs:
         if: inputs.attempt != '1'
         uses: actions/download-artifact@v4
         with:
-          name: cli-sync-failure-1
+          name: cli-sync-failure-${{ inputs.previous_attempt }}
           path: ${{ runner.temp }}/previous
 
       - name: Prepare the task

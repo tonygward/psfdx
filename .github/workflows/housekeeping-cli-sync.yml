@@ -3,7 +3,7 @@ name: Housekeeping - Weekly Salesforce CLI sync
 # Compares the command list of the LATEST STABLE Salesforce CLI (the npm `latest` tag; never a release candidate or nightly) with the
 # committed inventory (docs/cli-parity-inventory.json) and keeps one tracking issue for material changes. A release that adds, removes or
 # changes no command, flag, value, default, alias or state raises nothing. No org is used. It then has Claude write the change
-# (housekeeping-cli-sync-attempt.yml, with an independent review and one repair) and opens a pull request, which the merge gate merges
+# (housekeeping-cli-sync-attempt.yml, with an independent review and up to two repairs) and opens a pull request, which the merge gate merges
 # once every check passes (gate-auto-merge.yml, lane 'sync'). No person is involved. See docs/cli-compatibility.md.
 #
 # Switches (repository variables): CLI_SYNC_ENABLED=false stops the scheduled run; CLI_SYNC_ISSUE=false keeps the report as a run
@@ -221,11 +221,22 @@ jobs:
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
+  attempt3:
+    name: Second repair
+    needs: [plan, attempt2]
+    if: ${{ !cancelled() && needs.plan.outputs.author == 'true' && needs.attempt2.outputs.passed == 'false' }}
+    uses: ./.github/workflows/housekeeping-cli-sync-attempt.yml
+    with:
+      attempt: '3'
+      previous_attempt: '2'
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
   # Runs no code from the change: it checks the patch's paths and calls, applies it and opens the pull request.
   open:
     name: Open the pull request
-    needs: [detect, issue, plan, attempt1, attempt2]
-    if: ${{ !cancelled() && (needs.attempt1.outputs.passed == 'true' || needs.attempt2.outputs.passed == 'true') }}
+    needs: [detect, issue, plan, attempt1, attempt2, attempt3]
+    if: ${{ !cancelled() && (needs.attempt1.outputs.passed == 'true' || needs.attempt2.outputs.passed == 'true' || needs.attempt3.outputs.passed == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -244,7 +255,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: cli-sync-final-${{ needs.attempt1.outputs.passed == 'true' && '1' || '2' }}
+          name: cli-sync-final-${{ needs.attempt1.outputs.passed == 'true' && '1' || needs.attempt2.outputs.passed == 'true' && '2' || '3' }}
           path: ${{ runner.temp }}/final
 
       - name: Commit, push and open the pull request
@@ -310,7 +321,7 @@ jobs:
 
   failed:
     name: Say that the change could not be written
-    needs: [issue, plan, attempt1, attempt2, open]
+    needs: [issue, plan, attempt1, attempt2, attempt3, open]
     if: >-
       !cancelled() && needs.plan.outputs.author == 'true' && needs.open.result != 'success'
     runs-on: ubuntu-latest
