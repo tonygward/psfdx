@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "cliVersion": "2.161.16",
+  "cliVersion": "2.162.7",
   "plugins": [
     {
       "name": "@oclif/plugin-autocomplete",
@@ -45,7 +45,7 @@
     {
       "name": "@salesforce/plugin-agent",
       "type": "core",
-      "commands": 49
+      "commands": 50
     },
     {
       "name": "@salesforce/plugin-apex",
@@ -155,7 +155,7 @@
     {
       "name": "@salesforce/plugin-templates",
       "type": "core",
-      "commands": 17
+      "commands": 18
     },
     {
       "name": "@salesforce/plugin-trust",
@@ -2473,6 +2473,69 @@
           "name": "verbose",
           "type": "boolean",
           "required": false,
+          "multiple": false
+        }
+      ]
+    },
+    {
+      "id": "agent test conversation ephemeral",
+      "plugin": "@salesforce/plugin-agent",
+      "pluginType": "core",
+      "state": "ga",
+      "hidden": false,
+      "aliases": [],
+      "deprecatedAliases": false,
+      "summary": "Run conversation-level agent tests from a local test spec without saving a test suite in your org.",
+      "flags": [
+        {
+          "name": "api-version",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "flags-dir",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "json",
+          "type": "boolean",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "output-dir",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "result-format",
+          "type": "option",
+          "required": false,
+          "multiple": false,
+          "options": [
+            "json",
+            "human",
+            "junit",
+            "tap"
+          ],
+          "default": [
+            "human"
+          ]
+        },
+        {
+          "name": "spec",
+          "type": "option",
+          "required": true,
+          "multiple": false
+        },
+        {
+          "name": "target-org",
+          "type": "option",
+          "required": true,
           "multiple": false
         }
       ]
@@ -9894,6 +9957,12 @@
           "multiple": false
         },
         {
+          "name": "no-prompt",
+          "type": "boolean",
+          "required": false,
+          "multiple": false
+        },
+        {
           "name": "on-behalf-of",
           "type": "option",
           "required": false,
@@ -15436,6 +15505,58 @@
       ]
     },
     {
+      "id": "template generate compute",
+      "plugin": "@salesforce/plugin-templates",
+      "pluginType": "core",
+      "state": "ga",
+      "hidden": false,
+      "aliases": [],
+      "deprecatedAliases": false,
+      "summary": "Generate a compute app in an existing project.",
+      "flags": [
+        {
+          "name": "compute-contact-email",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "compute-language",
+          "type": "option",
+          "required": true,
+          "multiple": false,
+          "options": [
+            "node",
+            "python"
+          ]
+        },
+        {
+          "name": "flags-dir",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "json",
+          "type": "boolean",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "name",
+          "type": "option",
+          "required": true,
+          "multiple": false
+        },
+        {
+          "name": "output-dir",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        }
+      ]
+    },
+    {
       "id": "template generate digital-experience site",
       "plugin": "@salesforce/plugin-templates",
       "pluginType": "core",
@@ -16006,6 +16127,22 @@
           "multiple": false
         },
         {
+          "name": "compute-contact-email",
+          "type": "option",
+          "required": false,
+          "multiple": false
+        },
+        {
+          "name": "compute-language",
+          "type": "option",
+          "required": false,
+          "multiple": false,
+          "options": [
+            "node",
+            "python"
+          ]
+        },
+        {
           "name": "default-package-dir",
           "type": "option",
           "required": false,
@@ -16072,7 +16209,8 @@
             "angularexternalapp",
             "vueinternalapp",
             "vueexternalapp",
-            "agent"
+            "agent",
+            "compute"
           ],
           "default": [
             "standard"

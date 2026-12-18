@@ -1859,18 +1859,19 @@ Generates a new password for a user and returns it as a SecureString (sf org gen
 #### Syntax
 
 ```powershell
-New-SalesforceUserPassword [[-OnBehalfOf] <String>] [[-Length] <Int32>] [[-Complexity] <Int32>] [[-TargetOrg] <String>] [-WhatIf] [-Confirm] [<CommonParameters>]
+New-SalesforceUserPassword [[-OnBehalfOf] <String[]>] [[-Length] <Int32>] [[-Complexity] <Int32>] [-NoPrompt] [[-TargetOrg] <String>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 #### Description
 
-This changes the user's password, so it asks for confirmation by default; -WhatIf makes no CLI call. The password is returned only as a SecureString in Password, and is never written to -Verbose, -Debug or error output by this cmdlet. Length is 20 to 1000 and complexity 3 to 5 (higher is stronger), as the CLI allows. One user at a time (-OnBehalfOf takes a single username or alias). Needs the Manage Users and Reset User Passwords and Unlock Users permissions.
+This changes the user's password, so it asks for confirmation by default; -WhatIf makes no CLI call. The password is returned only as a SecureString in Password, and is never written to -Verbose, -Debug or error output by this cmdlet. Length is 20 to 1000 and complexity 3 to 5 (higher is stronger), as the CLI allows. -OnBehalfOf takes one or more usernames or aliases (a comma-separated string is split), and each is passed as its own --on-behalf-of. Needs the Manage Users and Reset User Passwords and Unlock Users permissions.
 
 #### Parameters
 
-- `-OnBehalfOf` (String): Comma-separated list of usernames or aliases to assign the password to; must have been created locally with the "org create user" command. Passed to sf as --on-behalf-of.
+- `-OnBehalfOf` (String[]): One or more usernames or aliases to assign the password to; they must have been created locally with the "org create user" command. A comma-separated string is split. Each user is passed to sf as its own --on-behalf-of.
 - `-Length` (Int32): Number of characters in the generated password; valid values are between 20 and 1000. Default value is 20. Passed to sf as --length. Default: 20. Range: 20 to 1000.
 - `-Complexity` (Int32): Level of password complexity or strength; the higher the value, the stronger the password. Passed to sf as --complexity. Default: 5. Range: 3 to 5.
+- `-NoPrompt` (switch): Suppress the warning about future confirmation before displaying passwords in plaintext. Adds --no-prompt. It only suppresses the CLI's own warning about plaintext passwords; it does not skip this cmdlet's confirmation prompt. Unattended scripts pass -Confirm:$false for that.
 - `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 - `-WhatIf` (switch): 
 - `-Confirm` (switch): 

@@ -2,7 +2,7 @@
 
 Generated from the commands' own help by `site/Update-ModuleReference.ps1`: do not edit it by hand. The same reference is on the website: <https://psfdx.com/modules/psfdx-development/>. It is part of the `psfdx` package; see the [installation guide](https://github.com/tonygward/psfdx/blob/main/docs/install.md).
 
-58 commands. Every command also takes the common parameters, such as `-Verbose`.
+59 commands. Every command also takes the common parameters, such as `-Verbose`.
 
 ## Commands
 
@@ -20,7 +20,7 @@ Generated from the commands' own help by `site/Update-ModuleReference.ps1`: do n
 
 **Local development servers**: [Install-SalesforceLwcDevServer](#install-salesforcelwcdevserver), [Start-SalesforceLwcDevServer](#start-salesforcelwcdevserver), [Start-SalesforceUiBundleDevServer](#start-salesforceuibundledevserver)
 
-**Component and template generation**: [New-SalesforceAnalyticsTemplate](#new-salesforceanalyticstemplate), [New-SalesforceExperienceSite](#new-salesforceexperiencesite), [New-SalesforceFlexiPage](#new-salesforceflexipage), [New-SalesforceLightningApp](#new-salesforcelightningapp), [New-SalesforceLightningComponent](#new-salesforcelightningcomponent), [New-SalesforceLightningEvent](#new-salesforcelightningevent), [New-SalesforceLightningInterface](#new-salesforcelightninginterface), [New-SalesforceLightningOutApp](#new-salesforcelightningoutapp), [New-SalesforceLightningTest](#new-salesforcelightningtest), [New-SalesforceStaticResource](#new-salesforcestaticresource), [New-SalesforceUiBundle](#new-salesforceuibundle), [New-SalesforceUiEmbedding](#new-salesforceuiembedding), [New-SalesforceVisualforceComponent](#new-salesforcevisualforcecomponent), [New-SalesforceVisualforcePage](#new-salesforcevisualforcepage)
+**Component and template generation**: [New-SalesforceAnalyticsTemplate](#new-salesforceanalyticstemplate), [New-SalesforceComputeApp](#new-salesforcecomputeapp), [New-SalesforceExperienceSite](#new-salesforceexperiencesite), [New-SalesforceFlexiPage](#new-salesforceflexipage), [New-SalesforceLightningApp](#new-salesforcelightningapp), [New-SalesforceLightningComponent](#new-salesforcelightningcomponent), [New-SalesforceLightningEvent](#new-salesforcelightningevent), [New-SalesforceLightningInterface](#new-salesforcelightninginterface), [New-SalesforceLightningOutApp](#new-salesforcelightningoutapp), [New-SalesforceLightningTest](#new-salesforcelightningtest), [New-SalesforceStaticResource](#new-salesforcestaticresource), [New-SalesforceUiBundle](#new-salesforceuibundle), [New-SalesforceUiEmbedding](#new-salesforceuiembedding), [New-SalesforceVisualforceComponent](#new-salesforcevisualforcecomponent), [New-SalesforceVisualforcePage](#new-salesforcevisualforcepage)
 
 ## Jest tests
 
@@ -477,7 +477,7 @@ Generates a new Salesforce DX project.
 #### Syntax
 
 ```powershell
-New-SalesforceProject [-Name] <String> [[-Template] <String>] [[-DefaultUserName] <String>] [[-OutputDirectory] <String>] [[-DefaultPackageDirectory] <String>] [[-Namespace] <String>] [-GenerateManifest] [[-LwcLanguage] <String>] [<CommonParameters>]
+New-SalesforceProject [-Name] <String> [[-Template] <String>] [[-DefaultUserName] <String>] [[-OutputDirectory] <String>] [[-DefaultPackageDirectory] <String>] [[-Namespace] <String>] [-GenerateManifest] [[-LwcLanguage] <String>] [[-ComputeLanguage] <String>] [[-ComputeContactEmail] <String>] [<CommonParameters>]
 ```
 
 #### Description
@@ -487,13 +487,15 @@ Runs sf template generate project and creates the project folder with sfdx-proje
 #### Parameters
 
 - `-Name` (String, required): Name of the generated project. Passed to sf as --name. Required.
-- `-Template` (String): Template to use for project creation. Passed to sf as --template. Default: standard. Valid values: standard, empty, analytics, reactinternalapp, reactexternalapp, angularinternalapp, angularexternalapp, vueinternalapp, vueexternalapp, agent.
+- `-Template` (String): Template to use for project creation. Passed to sf as --template. Default: standard. Valid values: standard, empty, analytics, reactinternalapp, reactexternalapp, angularinternalapp, angularexternalapp, vueinternalapp, vueexternalapp, agent, compute. The compute template creates a project that contains a starter compute app (it runs on Elastic Compute), named after the project, and needs -ComputeLanguage.
 - `-DefaultUserName` (String): A user name or alias to set as the default target org (target-org) after the project is created. psfdx does this with Set-SalesforceTargetOrg; it is not a flag of the CLI command.
 - `-OutputDirectory` (String): Directory for saving the created files. Passed to sf as --output-dir.
 - `-DefaultPackageDirectory` (String): Default package directory name. Passed to sf as --default-package-dir.
 - `-Namespace` (String): Namespace associated with this project and any connected scratch orgs. Passed to sf as --namespace.
 - `-GenerateManifest` (switch): Generate a manifest (package.xml) for change-set based development. Adds --manifest.
 - `-LwcLanguage` (String): Language of the Lightning web components the project is set up for. Passed to sf as --lwc-language. Valid values: javascript, typescript. The CLI default is javascript.
+- `-ComputeLanguage` (String): Language of the compute app. Passed to sf as --compute-language. Valid values: node, python. Required with -Template compute, and valid only with it; the CLI has no default.
+- `-ComputeContactEmail` (String): Contact email for the External Client App of the compute app. Passed to sf as --compute-contact-email. Valid only with -Template compute. When given, the project also contains the External Client App metadata files that the compute app needs to call back into your org; without it those files are not generated.
 
 #### Salesforce CLI
 
@@ -2210,6 +2212,59 @@ Generate the Analytics template.
 - For more information, type: "Get-Help New-SalesforceAnalyticsTemplate -Detailed"
 - For technical information, type: "Get-Help New-SalesforceAnalyticsTemplate -Full"
 - For online help, type: "Get-Help New-SalesforceAnalyticsTemplate -Online"
+
+#### Related Links
+
+- <https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html>
+- <https://github.com/salesforcecli/plugin-templates>
+- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
+- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
+
+### New-SalesforceComputeApp
+
+#### Synopsis
+
+Generates a compute app in an existing Salesforce DX project.
+
+#### Syntax
+
+```powershell
+New-SalesforceComputeApp [-Name] <String> [-ComputeLanguage] <String> [[-ComputeContactEmail] <String>] [[-OutputDirectory] <String>] [-Force] [-WhatIf] [-Confirm] [<CommonParameters>]
+```
+
+#### Description
+
+Runs sf template generate compute and creates a starter compute app, which runs on Elastic Compute. Compute apps must be in a parent folder called computeApps in your package directory. By default the app is created in the computeApps folder of your default package directory, for example force-app/main/default/computeApps. If you run this from a folder named computeApps, the app is created there; outside a project the default is the current folder. Use -OutputDirectory to choose a different computeApps folder. The cmdlet supports -WhatIf (no CLI call is made) and -Confirm, and does not ask by default. It stops if the app folder already exists, unless you pass -Force, because the CLI replaces any file that differs from the template without asking.
+
+The CLI also adds the build and dependency folders of compute apps to the .forceignore file at the root of your project. Give -ComputeContactEmail to also generate the External Client App metadata that the app needs to call back into your org. To create a new project that already contains a compute app, use New-SalesforceProject -Template compute instead.
+
+#### Parameters
+
+- `-Name` (String, required): Name of the generated compute app. Passed to sf as --name. Required. It can contain only underscores and alphanumeric characters, must be unique in your project, must begin with a letter, must not include spaces, must not end with an underscore and must not contain two consecutive underscores.
+- `-ComputeLanguage` (String, required): Language of the compute app. Passed to sf as --compute-language. Required. Valid values: node, python.
+- `-ComputeContactEmail` (String): Contact email for the External Client App of the compute app. Passed to sf as --compute-contact-email. When given, the External Client App metadata files are also generated, with this email as the contact; without it they are not. If you also give -OutputDirectory, that folder must be named computeApps.
+- `-OutputDirectory` (String): Directory for saving the created app, as an absolute path or relative to the current folder. Passed to sf as --output-dir. The CLI decides whether the folder is acceptable and creates it if needed. Without it the CLI uses the computeApps folder of your default package directory, or the current folder outside a project.
+- `-Force` (switch): Generate the app even when a folder with its name already exists in the output folder. Without it the cmdlet stops, because the CLI replaces any file that differs from the template without asking. Not passed to sf.
+- `-WhatIf` (switch): 
+- `-Confirm` (switch): 
+
+#### Salesforce CLI
+
+- `sf template generate compute`
+
+#### Examples
+
+```powershell
+PS> New-SalesforceComputeApp -Name mycompute -ComputeLanguage node
+PS> A Node.js compute app called mycompute in the computeApps folder of the default package directory.
+```
+
+#### Remarks
+
+- To see the examples, type: "Get-Help New-SalesforceComputeApp -Examples"
+- For more information, type: "Get-Help New-SalesforceComputeApp -Detailed"
+- For technical information, type: "Get-Help New-SalesforceComputeApp -Full"
+- For online help, type: "Get-Help New-SalesforceComputeApp -Online"
 
 #### Related Links
 

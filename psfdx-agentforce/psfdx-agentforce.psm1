@@ -393,6 +393,81 @@ function Start-SalesforceAgentTest {
     return Show-SalesforceResult -Result $result
 }
 
+function Start-SalesforceAgentConversationTest {
+    <#
+    .SYNOPSIS
+    Runs conversation-level agent tests from a local test spec without saving a test suite in the org.
+
+    .DESCRIPTION
+    Runs sf agent test conversation ephemeral. The spec is a YAML file with testScope CONVERSATION_LEVEL. Each test case has a conversationGoal, which describes what a simulated user tries to do in a multi-turn conversation with the agent, and the scorers that grade it. The CLI checks the spec locally, runs the test cases against the agent in your org and waits for the results. Nothing is saved in the org, so you can try new test cases or agent changes quickly. The spec names the agent with subjectName (a published agent; the latest version is used unless subjectVersion is given) or with project (the projectId and projectVersionId of an agent you are still building in Agentforce Builder). A run can have up to 10 test cases, or more if the org has a higher limit, and up to 30 turns per conversation (maxTurns). Failed scorers are test results, not errors. Needs the @salesforce/plugin-agent plugin.
+
+    Without -ResultFormat, or with json, the result is returned as an object. With human, junit or tap the CLI text is returned as it is, and a failed run throws.
+
+    SALESFORCE CLI
+        Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
+        Command run: sf agent test conversation ephemeral (plugin @salesforce/plugin-agent)
+          Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
+        Parameter to flag: -Spec = --spec; -OutputDirectory = --output-dir; -ResultFormat = --result-format; -TargetOrg = --target-org.
+        psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
+
+    .PARAMETER Spec
+    Path to a conversation-level test spec YAML file. It must exist. Passed to sf as --spec. Required.
+
+    .PARAMETER OutputDirectory
+    Folder to write the agent test results into. The results are written only if the run completes. Passed to sf as --output-dir.
+
+    .PARAMETER ResultFormat
+    Format of the agent test run results. Passed to sf as --result-format. Valid values: json, human, junit, tap. The CLI default is human. Without it the cmdlet returns the result as an object. With json it does too; with human, junit or tap the CLI text is returned as it is.
+
+    .PARAMETER TargetOrg
+    Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+
+    .EXAMPLE
+    Start-SalesforceAgentConversationTest -Spec specs/orderAgent-conversation.yaml -TargetOrg my-org
+    Runs the tests in the spec against the agent in the org with alias my-org.
+
+    .EXAMPLE
+    Start-SalesforceAgentConversationTest -Spec specs/orderAgent-conversation.yaml -TargetOrg my-org -ResultFormat junit -OutputDirectory test-results
+    Runs the tests and writes JUnit results into the test-results folder, for continuous integration.
+
+    .NOTES
+    Runs the test cases against the agent in the org, but saves nothing in the org. With -OutputDirectory it writes result files on this computer. This cmdlet has no -WhatIf.
+
+    .LINK
+    https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html
+
+    .LINK
+    https://github.com/salesforcecli/plugin-agent
+
+    .LINK
+    https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md
+
+    .LINK
+    https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters
+    #>
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory = $true)][string] $Spec,
+        [Parameter(Mandatory = $false)][string] $OutputDirectory,
+        [Parameter(Mandatory = $false)][ValidateSet('json', 'human', 'junit', 'tap')][string] $ResultFormat,
+        [Parameter(Mandatory = $false)][string] $TargetOrg
+    )
+
+    if (-not (Test-Path -LiteralPath $Spec -PathType Leaf)) { throw "Test spec '$Spec' does not exist." }
+    $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+    Assert-SalesforceAgentPlugin -CommonParams $commonParams
+
+    $arguments = @('agent', 'test', 'conversation', 'ephemeral', '--spec', $Spec)
+    if ($OutputDirectory) { $arguments += @('--output-dir', $OutputDirectory) }
+    if ($ResultFormat) { $arguments += @('--result-format', $ResultFormat) }
+    if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
+    # human, junit and tap are text, so the CLI's output is handed back as it is.
+    if ($ResultFormat -and $ResultFormat -ne 'json') { return Invoke-SalesforceAgentText -Arguments $arguments -CommonParams $commonParams }
+    $arguments += '--json'
+    $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
+    return Show-SalesforceResult -Result $result
+}
+
 function Get-SalesforceAgentTestResult {
     <#
     .SYNOPSIS
