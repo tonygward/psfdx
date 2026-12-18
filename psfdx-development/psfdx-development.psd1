@@ -54,6 +54,7 @@
         'Get-SalesforceCodeAnalyzerSyntaxTree',
         'Get-SalesforceApexCompileStatus',
         'New-SalesforceExperienceSite',
+        'New-SalesforceComputeApp',
         'New-SalesforceLightningOutApp',
         'New-SalesforceFlexiPage',
         'New-SalesforceUiEmbedding',

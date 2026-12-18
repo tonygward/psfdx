@@ -37,7 +37,8 @@ Describe 'psfdx-agentforce module' {
                     'Get-SalesforceAgentExpressContextStatus', 'Get-SalesforceAgentExpressContextFiles',
                     'Send-SalesforceAgentExpressContextFile', 'Remove-SalesforceAgentExpressContext',
                     'Remove-SalesforceMcpServer', 'Get-SalesforceMcpServer', 'Get-SalesforceMcpServers', 'Get-SalesforceMcpAssets',
-                    'Get-SalesforceMcpServerLiveAssets', 'Set-SalesforceMcpAssets', 'Get-SalesforceMcpAssetAgentScript'
+                    'Get-SalesforceMcpServerLiveAssets', 'Set-SalesforceMcpAssets', 'Get-SalesforceMcpAssetAgentScript',
+                    'Start-SalesforceAgentConversationTest'
                 )
                 $exported | Should -Be @($expected | Sort-Object)
                 $exported | Should -Not -Contain 'Assert-SalesforceAgentInteractiveSession'
@@ -88,6 +89,38 @@ Describe 'psfdx-agentforce module' {
                     return '{"status":1,"message":"No default org found"}'
                 }
                 { Get-SalesforceAgentTests } | Should -Throw -ExpectedMessage 'No default org found'
+            }
+        }
+
+        Context 'Start-SalesforceAgentConversationTest' {
+            It 'builds the first help example' {
+                $spec = Join-Path $TestDrive 'orderAgent-conversation.yaml'
+                Set-Content -LiteralPath $spec -Value 'testScope: CONVERSATION_LEVEL'
+                $out = Start-SalesforceAgentConversationTest -Spec $spec -TargetOrg 'my-org'
+                $out.ok | Should -BeTrue
+                Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq "agent|test|conversation|ephemeral|--spec|$spec|--target-org|my-org|--json" }
+            }
+
+            It 'builds the junit example as text, without --json' {
+                $spec = Join-Path $TestDrive 'orderAgent-conversation.yaml'
+                Set-Content -LiteralPath $spec -Value 'testScope: CONVERSATION_LEVEL'
+                Start-SalesforceAgentConversationTest -Spec $spec -TargetOrg 'my-org' -ResultFormat junit -OutputDirectory 'test-results' | Out-Null
+                Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq "agent|test|conversation|ephemeral|--spec|$spec|--output-dir|test-results|--result-format|junit|--target-org|my-org" }
+            }
+
+            It 'passes json format and keeps --json' {
+                $spec = Join-Path $TestDrive 'a.yaml'
+                Set-Content -LiteralPath $spec -Value 'x'
+                Start-SalesforceAgentConversationTest -Spec $spec -ResultFormat json | Out-Null
+                Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq "agent|test|conversation|ephemeral|--spec|$spec|--result-format|json|--json" }
+            }
+
+            It 'rejects a missing spec and an unknown result format' {
+                { Start-SalesforceAgentConversationTest -Spec (Join-Path $TestDrive 'missing.yaml') } | Should -Throw -ExpectedMessage '*does not exist*'
+                $spec = Join-Path $TestDrive 'b.yaml'
+                Set-Content -LiteralPath $spec -Value 'x'
+                { Start-SalesforceAgentConversationTest -Spec $spec -ResultFormat xml } | Should -Throw
+                Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly -ParameterFilter { $Arguments -contains 'ephemeral' }
             }
         }
 
