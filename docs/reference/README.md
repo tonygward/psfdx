@@ -8,11 +8,11 @@ The commands that do more than run a single Salesforce CLI command are also coll
 | :--- | ---: | :--- |
 | [psfdx](psfdx.md) | 39 | Connection, users, permissions and APIs |
 | [psfdx-logs](psfdx-logs.md) | 16 | Debug logs, flow interviews, login history and event monitoring |
-| [psfdx-development](psfdx-development.md) | 58 | Projects, tests and deploys |
+| [psfdx-development](psfdx-development.md) | 59 | Projects, tests and deploys |
 | [psfdx-org](psfdx-org.md) | 12 | Sandboxes and scratch orgs |
 | [psfdx-metadata](psfdx-metadata.md) | 45 | Retrieve, deploy and describe metadata |
 | [psfdx-devops](psfdx-devops.md) | 31 | DevOps Center projects, work items, pipelines and promotion |
 | [psfdx-data](psfdx-data.md) | 20 | SOQL, records, files, tree data and Bulk API 2.0 |
 | [psfdx-plugins](psfdx-plugins.md) | 11 | Install, inspect and manage Salesforce CLI plugins |
 | [psfdx-packages](psfdx-packages.md) | 30 | Create, version, promote and install packages |
-| [psfdx-agentforce](psfdx-agentforce.md) | 52 | Agents, Agentforce tests, Data Libraries and MCP |
+| [psfdx-agentforce](psfdx-agentforce.md) | 53 | Agents, Agentforce tests, Data Libraries and MCP |

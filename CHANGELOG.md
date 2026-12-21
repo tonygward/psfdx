@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- psfdx-agentforce: new `Start-SalesforceAgentConversationTest` runs conversation-level agent tests from a local spec file without saving a test suite in the org (`sf agent test conversation ephemeral`), with `-OutputDirectory` and `-ResultFormat`.
+- psfdx-development: new `New-SalesforceComputeApp` generates a compute app in an existing project (`sf template generate compute`), with `-ComputeLanguage`, `-ComputeContactEmail` and `-OutputDirectory`. `-WhatIf` and `-Confirm` work (it does not ask by default), and it stops if the app folder already exists, unless you pass `-Force`.
+- psfdx-development: `New-SalesforceProject -Template` accepts the new `compute` template, with the new `-ComputeLanguage` (required for it) and `-ComputeContactEmail` parameters.
+- psfdx: `New-SalesforceUserPassword` has a new `-NoPrompt` switch that passes `--no-prompt` to the CLI to suppress its plaintext-password warning; it does not skip the cmdlet's own confirmation (use `-Confirm:$false`). `-OnBehalfOf` now takes several users, passing `--on-behalf-of` once for each.
+
 ## 1.0.2 - 2026-12-12
 
 - psfdx-agentforce: seven new commands for Agentforce Express Context libraries (`sf agent express-context`): `New-SalesforceAgentExpressContext` (create a library from files and add its retriever action to a local authoring bundle), `Get-SalesforceAgentExpressContexts` (list), `Get-SalesforceAgentExpressContext` (get), `Get-SalesforceAgentExpressContextStatus` (indexing status), `Get-SalesforceAgentExpressContextFiles` (files, with `-Offset` and `-PageSize`), `Send-SalesforceAgentExpressContextFile` (upload more files) and `Remove-SalesforceAgentExpressContext` (delete, supports `-WhatIf`). `New-SalesforceAgentExpressContext` needs only `-File`: leave out the authoring bundle, subagent or action details and the Salesforce CLI asks for them in your terminal. `Remove-SalesforceAgentExpressContext` lets the CLI ask for confirmation unless you pass `-NoPrompt`.

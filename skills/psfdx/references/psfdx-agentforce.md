@@ -2,13 +2,13 @@
 
 Generated from the commands' own help by `site/Update-ModuleReference.ps1`: do not edit it by hand. The same reference is on the website: <https://psfdx.com/modules/psfdx-agentforce/>. It is part of the `psfdx` package; see the [installation guide](https://github.com/tonygward/psfdx/blob/main/docs/install.md).
 
-52 commands. Every command also takes the common parameters, such as `-Verbose`.
+53 commands. Every command also takes the common parameters, such as `-Verbose`.
 
 ## Commands
 
 **Data libraries**: [Add-SalesforceAgentDataLibraryFile](#add-salesforceagentdatalibraryfile), [Get-SalesforceAgentDataLibraries](#get-salesforceagentdatalibraries), [Get-SalesforceAgentDataLibrary](#get-salesforceagentdatalibrary), [Get-SalesforceAgentDataLibraryFiles](#get-salesforceagentdatalibraryfiles), [Get-SalesforceAgentDataLibraryStatus](#get-salesforceagentdatalibrarystatus), [New-SalesforceAgentDataLibrary](#new-salesforceagentdatalibrary), [Remove-SalesforceAgentDataLibrary](#remove-salesforceagentdatalibrary), [Remove-SalesforceAgentDataLibraryFile](#remove-salesforceagentdatalibraryfile), [Send-SalesforceAgentDataLibraryFile](#send-salesforceagentdatalibraryfile), [Update-SalesforceAgentDataLibrary](#update-salesforceagentdatalibrary)
 
-**Agent setup and authoring**: [Disable-SalesforceAgent](#disable-salesforceagent), [Enable-SalesforceAgent](#enable-salesforceagent), [Get-SalesforceAgentExpressContext](#get-salesforceagentexpresscontext), [Get-SalesforceAgentExpressContextFiles](#get-salesforceagentexpresscontextfiles), [Get-SalesforceAgentExpressContexts](#get-salesforceagentexpresscontexts), [Get-SalesforceAgentExpressContextStatus](#get-salesforceagentexpresscontextstatus), [New-SalesforceAgent](#new-salesforceagent), [New-SalesforceAgentAuthoringBundle](#new-salesforceagentauthoringbundle), [New-SalesforceAgentExpressContext](#new-salesforceagentexpresscontext), [New-SalesforceAgentSpecification](#new-salesforceagentspecification), [New-SalesforceAgentTemplate](#new-salesforceagenttemplate), [New-SalesforceAgentUser](#new-salesforceagentuser), [Open-SalesforceAgent](#open-salesforceagent), [Publish-SalesforceAgentAuthoringBundle](#publish-salesforceagentauthoringbundle), [Remove-SalesforceAgentExpressContext](#remove-salesforceagentexpresscontext), [Send-SalesforceAgentExpressContextFile](#send-salesforceagentexpresscontextfile), [Test-SalesforceAgentAuthoringBundle](#test-salesforceagentauthoringbundle), [Test-SalesforceAgentPlugin](#test-salesforceagentplugin)
+**Agent setup and authoring**: [Disable-SalesforceAgent](#disable-salesforceagent), [Enable-SalesforceAgent](#enable-salesforceagent), [Get-SalesforceAgentExpressContext](#get-salesforceagentexpresscontext), [Get-SalesforceAgentExpressContextFiles](#get-salesforceagentexpresscontextfiles), [Get-SalesforceAgentExpressContexts](#get-salesforceagentexpresscontexts), [Get-SalesforceAgentExpressContextStatus](#get-salesforceagentexpresscontextstatus), [New-SalesforceAgent](#new-salesforceagent), [New-SalesforceAgentAuthoringBundle](#new-salesforceagentauthoringbundle), [New-SalesforceAgentExpressContext](#new-salesforceagentexpresscontext), [New-SalesforceAgentSpecification](#new-salesforceagentspecification), [New-SalesforceAgentTemplate](#new-salesforceagenttemplate), [New-SalesforceAgentUser](#new-salesforceagentuser), [Open-SalesforceAgent](#open-salesforceagent), [Publish-SalesforceAgentAuthoringBundle](#publish-salesforceagentauthoringbundle), [Remove-SalesforceAgentExpressContext](#remove-salesforceagentexpresscontext), [Send-SalesforceAgentExpressContextFile](#send-salesforceagentexpresscontextfile), [Start-SalesforceAgentConversationTest](#start-salesforceagentconversationtest), [Test-SalesforceAgentAuthoringBundle](#test-salesforceagentauthoringbundle), [Test-SalesforceAgentPlugin](#test-salesforceagentplugin)
 
 **Preview and traces**: [Get-SalesforceAgentPreviewSessions](#get-salesforceagentpreviewsessions), [Get-SalesforceAgentTraces](#get-salesforceagenttraces), [Invoke-SalesforceAgentPreview](#invoke-salesforceagentpreview), [Read-SalesforceAgentTrace](#read-salesforceagenttrace), [Remove-SalesforceAgentTrace](#remove-salesforceagenttrace), [Send-SalesforceAgentPreviewMessage](#send-salesforceagentpreviewmessage), [Start-SalesforceAgentPreview](#start-salesforceagentpreview), [Stop-SalesforceAgentPreview](#stop-salesforceagentpreview)
 
@@ -1341,6 +1341,57 @@ Upload a single file.
 - For more information, type: "Get-Help Send-SalesforceAgentExpressContextFile -Detailed"
 - For technical information, type: "Get-Help Send-SalesforceAgentExpressContextFile -Full"
 - For online help, type: "Get-Help Send-SalesforceAgentExpressContextFile -Online"
+
+#### Related Links
+
+- <https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html>
+- <https://github.com/salesforcecli/plugin-agent>
+- <https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md>
+- <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters>
+
+### Start-SalesforceAgentConversationTest
+
+#### Synopsis
+
+Runs conversation-level agent tests from a local test spec without saving a test suite in the org.
+
+#### Syntax
+
+```powershell
+Start-SalesforceAgentConversationTest [-Spec] <String> [[-OutputDirectory] <String>] [[-ResultFormat] <String>] [[-TargetOrg] <String>] [<CommonParameters>]
+```
+
+#### Description
+
+Runs sf agent test conversation ephemeral. The spec is a YAML file with testScope CONVERSATION_LEVEL. Each test case has a conversationGoal, which describes what a simulated user tries to do in a multi-turn conversation with the agent, and the scorers that grade it. The CLI checks the spec locally, runs the test cases against the agent in your org and waits for the results. Nothing is saved in the org, so you can try new test cases or agent changes quickly. The spec names the agent with subjectName (a published agent; the latest version is used unless subjectVersion is given) or with project (the projectId and projectVersionId of an agent you are still building in Agentforce Builder). A run can have up to 10 test cases, or more if the org has a higher limit, and up to 30 turns per conversation (maxTurns). Failed scorers are test results, not errors. Needs the @salesforce/plugin-agent plugin.
+
+Without -ResultFormat, or with json, the result is returned as an object. With human, junit or tap the CLI text is returned as it is, and a failed run throws.
+
+#### Parameters
+
+- `-Spec` (String, required): Path to a conversation-level test spec YAML file. It must exist. Passed to sf as --spec. Required.
+- `-OutputDirectory` (String): Folder to write the agent test results into. The results are written only if the run completes. Passed to sf as --output-dir.
+- `-ResultFormat` (String): Format of the agent test run results. Passed to sf as --result-format. Valid values: json, human, junit, tap. The CLI default is human. Without it the cmdlet returns the result as an object. With json it does too; with human, junit or tap the CLI text is returned as it is.
+- `-TargetOrg` (String): Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
+
+#### Salesforce CLI
+
+- `sf agent test conversation ephemeral`
+
+#### Examples
+
+```powershell
+PS> Start-SalesforceAgentConversationTest -Spec specs/orderAgent-conversation.yaml -TargetOrg my-org
+```
+
+Runs the tests in the spec against the agent in the org with alias my-org.
+
+#### Remarks
+
+- To see the examples, type: "Get-Help Start-SalesforceAgentConversationTest -Examples"
+- For more information, type: "Get-Help Start-SalesforceAgentConversationTest -Detailed"
+- For technical information, type: "Get-Help Start-SalesforceAgentConversationTest -Full"
+- For online help, type: "Get-Help Start-SalesforceAgentConversationTest -Online"
 
 #### Related Links
 

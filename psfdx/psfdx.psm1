@@ -1741,18 +1741,18 @@ function New-SalesforceUserPassword {
     .DESCRIPTION
     This changes the user's password, so it asks for confirmation by default; -WhatIf makes no CLI call. The password is returned only as a
     SecureString in Password, and is never written to -Verbose, -Debug or error output by this cmdlet. Length is 20 to 1000 and complexity 3 to
-    5 (higher is stronger), as the CLI allows. One user at a time (-OnBehalfOf takes a single username or alias). Needs the Manage Users and
+    5 (higher is stronger), as the CLI allows. -OnBehalfOf takes one or more usernames or aliases (a comma-separated string is split), and each is passed as its own --on-behalf-of. Needs the Manage Users and
     Reset User Passwords and Unlock Users permissions.
 
     SALESFORCE CLI
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf org generate password (plugin @salesforce/plugin-user)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -OnBehalfOf = --on-behalf-of; -Length = --length; -Complexity = --complexity; -TargetOrg = --target-org.
+        Parameter to flag: -OnBehalfOf = --on-behalf-of; -Length = --length; -Complexity = --complexity; -NoPrompt = --no-prompt; -TargetOrg = --target-org.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
 
     .PARAMETER OnBehalfOf
-    Comma-separated list of usernames or aliases to assign the password to; must have been created locally with the "org create user" command. Passed to sf as --on-behalf-of.
+    One or more usernames or aliases to assign the password to; they must have been created locally with the "org create user" command. A comma-separated string is split. Each user is passed to sf as its own --on-behalf-of.
 
     .PARAMETER Length
     Number of characters in the generated password; valid values are between 20 and 1000. Default value is 20. Passed to sf as --length. Default: 20. Range: 20 to 1000.
@@ -1760,11 +1760,22 @@ function New-SalesforceUserPassword {
     .PARAMETER Complexity
     Level of password complexity or strength; the higher the value, the stronger the password. Passed to sf as --complexity. Default: 5. Range: 3 to 5.
 
+    .PARAMETER NoPrompt
+    Suppress the warning about future confirmation before displaying passwords in plaintext. Adds --no-prompt. It only suppresses the CLI's own warning about plaintext passwords; it does not skip this cmdlet's confirmation prompt. Unattended scripts pass -Confirm:$false for that.
+
     .PARAMETER TargetOrg
     Username or alias of the target org. Not required if the `target-org` configuration variable is already set. Passed to sf as --target-org.
 
     .EXAMPLE
     $p = New-SalesforceUserPassword -OnBehalfOf qa1 -TargetOrg myscratch -Confirm:$false; $p.Username
+
+    .EXAMPLE
+    $p = New-SalesforceUserPassword -TargetOrg myscratch -NoPrompt -Confirm:$false
+    Generates a password for the admin user of the scratch org and runs sf with --no-prompt; -Confirm:$false skips this cmdlet's own question.
+
+    .EXAMPLE
+    $p = New-SalesforceUserPassword -OnBehalfOf user1@my.org, user2@my.org, user3@my.org -Confirm:$false
+    Generates a password for each of the users; sf is run with --on-behalf-of once per user.
 
     .LINK
     https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html
@@ -1780,20 +1791,28 @@ function New-SalesforceUserPassword {
     #>
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     Param(
-        [Parameter(Mandatory = $false)][string] $OnBehalfOf,
+        [Parameter(Mandatory = $false)][string[]] $OnBehalfOf,
         [Parameter(Mandatory = $false)][ValidateRange(20, 1000)][int] $Length = 20,
         [Parameter(Mandatory = $false)][ValidateRange(3, 5)][int] $Complexity = 5,
+        [Parameter(Mandatory = $false)][switch] $NoPrompt,
         [Parameter(Mandatory = $false)][string] $TargetOrg
     )
-    if ($OnBehalfOf -and $OnBehalfOf.Contains(',')) { throw '-OnBehalfOf takes one username or alias, not a list.' }
+    $users = @()
+    foreach ($entry in @($OnBehalfOf)) {
+        if ($null -eq $entry) { continue }
+        foreach ($part in ([string] $entry).Split(',')) {
+            if (-not [string]::IsNullOrWhiteSpace($part)) { $users += $part.Trim() }
+        }
+    }
     $arguments = @('org', 'generate', 'password')
-    if ($OnBehalfOf) { $arguments += @('--on-behalf-of', $OnBehalfOf) }
+    foreach ($user in $users) { $arguments += @('--on-behalf-of', $user) }
     $arguments += @('--length', $Length, '--complexity', $Complexity)
+    if ($NoPrompt) { $arguments += '--no-prompt' }
     if ($PSBoundParameters.ContainsKey('TargetOrg') -and -not [string]::IsNullOrWhiteSpace($TargetOrg)) { $arguments += @('--target-org', $TargetOrg) }
     $arguments += '--json'
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
     $commonParams.Remove('WhatIf'); $commonParams.Remove('Confirm')
-    $who = $OnBehalfOf
+    $who = $users -join ', '
     if (-not $who) { $who = 'the target org user' }
     if (-not $PSCmdlet.ShouldProcess($who, 'Generate a new password')) { return }
     $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams

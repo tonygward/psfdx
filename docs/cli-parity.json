@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "cli": {
-    "version": "2.161.16",
-    "commandCount": 287,
+    "version": "2.162.7",
+    "commandCount": 289,
     "plugins": [
       {
         "name": "@oclif/plugin-autocomplete",
@@ -47,7 +47,7 @@
       {
         "name": "@salesforce/plugin-agent",
         "type": "core",
-        "commands": 49
+        "commands": 50
       },
       {
         "name": "@salesforce/plugin-apex",
@@ -157,7 +157,7 @@
       {
         "name": "@salesforce/plugin-templates",
         "type": "core",
-        "commands": 17
+        "commands": 18
       },
       {
         "name": "@salesforce/plugin-trust",
@@ -183,37 +183,37 @@
   },
   "scope": "The plugin set that `sf commands` lists for the CLI version above: the core plugins that ship with it and the just-in-time plugins it installs on first use. Plugins you install yourself are not in scope.",
   "flagCoverage": {
-    "commandsPsfdxRuns": 258,
+    "commandsPsfdxRuns": 260,
     "flags": {
-      "total": 1177,
-      "passed": 1177
+      "total": 1188,
+      "passed": 1188
     },
     "requiredFlagsNotPassed": 0,
-    "flagsWithAListOfValues": 106,
+    "flagsWithAListOfValues": 109,
     "values": {
-      "total": 390,
-      "reachable": 390
+      "total": 399,
+      "reachable": 399
     }
   },
   "totals": {
     "all": {
-      "commands": 287,
-      "wrapped": 258,
+      "commands": 289,
+      "wrapped": 260,
       "partiallyWrapped": 0,
       "missing": 0,
       "excluded": 3,
       "notApplicable": 26,
-      "inScope": 258,
+      "inScope": 260,
       "coveredPercent": "100.0"
     },
     "core": {
-      "commands": 222,
-      "wrapped": 202,
+      "commands": 224,
+      "wrapped": 204,
       "partiallyWrapped": 0,
       "missing": 0,
       "excluded": 3,
       "notApplicable": 17,
-      "inScope": 202,
+      "inScope": 204,
       "coveredPercent": "100.0"
     },
     "jit": {
@@ -228,8 +228,8 @@
     }
   },
   "psfdx": {
-    "exportedFunctions": 311,
-    "runningTheCli": 278,
+    "exportedFunctions": 313,
+    "runningTheCli": 280,
     "withoutADirectCliCommand": [
       "Build-SalesforceQuery",
       "Clear-SalesforceMetadataTypeCache",
@@ -271,13 +271,13 @@
       "topic": "agent",
       "label": "Agentforce agents",
       "totals": {
-        "commands": 49,
-        "wrapped": 49,
+        "commands": 50,
+        "wrapped": 50,
         "partiallyWrapped": 0,
         "missing": 0,
         "excluded": 0,
         "notApplicable": 0,
-        "inScope": 49,
+        "inScope": 50,
         "coveredPercent": "100.0"
       },
       "commands": [
@@ -1332,6 +1332,33 @@
             "flagsWithAList": 1,
             "total": 1,
             "reachable": 1
+          }
+        },
+        {
+          "id": "agent test conversation ephemeral",
+          "topic": "agent",
+          "plugin": "@salesforce/plugin-agent",
+          "pluginType": "core",
+          "state": "ga",
+          "summary": "Run conversation-level agent tests from a local test spec without saving a test suite in your org.",
+          "status": "wrapped",
+          "reason": null,
+          "issue": null,
+          "psfdx": [
+            "Start-SalesforceAgentConversationTest"
+          ],
+          "flags": {
+            "total": 4,
+            "passed": 4,
+            "required": 2
+          },
+          "uncoveredFlags": [],
+          "requiredFlagsNotPassed": [],
+          "valuesNotReachable": [],
+          "values": {
+            "flagsWithAList": 1,
+            "total": 4,
+            "reachable": 4
           }
         },
         {
@@ -5309,8 +5336,8 @@
             "New-SalesforceUserPassword"
           ],
           "flags": {
-            "total": 4,
-            "passed": 4,
+            "total": 5,
+            "passed": 5,
             "required": 1
           },
           "uncoveredFlags": [],
@@ -7970,13 +7997,13 @@
       "topic": "template",
       "label": "Templates and generators",
       "totals": {
-        "commands": 17,
-        "wrapped": 17,
+        "commands": 18,
+        "wrapped": 18,
         "partiallyWrapped": 0,
         "missing": 0,
         "excluded": 0,
         "notApplicable": 0,
-        "inScope": 17,
+        "inScope": 18,
         "coveredPercent": "100.0"
       },
       "commands": [
@@ -8059,6 +8086,33 @@
             "flagsWithAList": 2,
             "total": 8,
             "reachable": 8
+          }
+        },
+        {
+          "id": "template generate compute",
+          "topic": "template",
+          "plugin": "@salesforce/plugin-templates",
+          "pluginType": "core",
+          "state": "ga",
+          "summary": "Generate a compute app in an existing project.",
+          "status": "wrapped",
+          "reason": null,
+          "issue": null,
+          "psfdx": [
+            "New-SalesforceComputeApp"
+          ],
+          "flags": {
+            "total": 4,
+            "passed": 4,
+            "required": 2
+          },
+          "uncoveredFlags": [],
+          "requiredFlagsNotPassed": [],
+          "valuesNotReachable": [],
+          "values": {
+            "flagsWithAList": 1,
+            "total": 2,
+            "reachable": 2
           }
         },
         {
@@ -8291,17 +8345,17 @@
             "New-SalesforceProject"
           ],
           "flags": {
-            "total": 7,
-            "passed": 7,
+            "total": 9,
+            "passed": 9,
             "required": 1
           },
           "uncoveredFlags": [],
           "requiredFlagsNotPassed": [],
           "valuesNotReachable": [],
           "values": {
-            "flagsWithAList": 2,
-            "total": 12,
-            "reachable": 12
+            "flagsWithAList": 3,
+            "total": 15,
+            "reachable": 15
           }
         },
         {
@@ -8664,18 +8718,18 @@
     "flags": [
       {
         "flag": "json",
-        "psfdxFunctionsPassingIt": 239,
-        "commandsPsfdxRunsThatHaveIt": 244
+        "psfdxFunctionsPassingIt": 241,
+        "commandsPsfdxRunsThatHaveIt": 246
       },
       {
         "flag": "flags-dir",
         "psfdxFunctionsPassingIt": 0,
-        "commandsPsfdxRunsThatHaveIt": 252
+        "commandsPsfdxRunsThatHaveIt": 254
       },
       {
         "flag": "api-version",
         "psfdxFunctionsPassingIt": 1,
-        "commandsPsfdxRunsThatHaveIt": 188
+        "commandsPsfdxRunsThatHaveIt": 189
       }
     ]
   },

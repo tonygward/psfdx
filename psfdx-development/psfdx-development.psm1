@@ -137,7 +137,7 @@ function New-SalesforceProject {
         Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
         Command run: sf template generate project (plugin @salesforce/plugin-templates)
           Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
-        Parameter to flag: -Name = --name; -Template = --template; -OutputDirectory = --output-dir; -DefaultPackageDirectory = --default-package-dir; -Namespace = --namespace; -GenerateManifest = --manifest; -LwcLanguage = --lwc-language.
+        Parameter to flag: -Name = --name; -Template = --template; -OutputDirectory = --output-dir; -DefaultPackageDirectory = --default-package-dir; -Namespace = --namespace; -GenerateManifest = --manifest; -LwcLanguage = --lwc-language; -ComputeLanguage = --compute-language; -ComputeContactEmail = --compute-contact-email.
         psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
         Also calls these psfdx cmdlets: Set-SalesforceTargetOrg.
 
@@ -145,7 +145,7 @@ function New-SalesforceProject {
     Name of the generated project. Passed to sf as --name. Required.
 
     .PARAMETER Template
-    Template to use for project creation. Passed to sf as --template. Default: standard. Valid values: standard, empty, analytics, reactinternalapp, reactexternalapp, angularinternalapp, angularexternalapp, vueinternalapp, vueexternalapp, agent.
+    Template to use for project creation. Passed to sf as --template. Default: standard. Valid values: standard, empty, analytics, reactinternalapp, reactexternalapp, angularinternalapp, angularexternalapp, vueinternalapp, vueexternalapp, agent, compute. The compute template creates a project that contains a starter compute app (it runs on Elastic Compute), named after the project, and needs -ComputeLanguage.
 
     .PARAMETER DefaultUserName
     A user name or alias to set as the default target org (target-org) after the project is created. psfdx does this with Set-SalesforceTargetOrg; it is not a flag of the CLI command.
@@ -165,9 +165,23 @@ function New-SalesforceProject {
     .PARAMETER LwcLanguage
     Language of the Lightning web components the project is set up for. Passed to sf as --lwc-language. Valid values: javascript, typescript. The CLI default is javascript.
 
+    .PARAMETER ComputeLanguage
+    Language of the compute app. Passed to sf as --compute-language. Valid values: node, python. Required with -Template compute, and valid only with it; the CLI has no default.
+
+    .PARAMETER ComputeContactEmail
+    Contact email for the External Client App of the compute app. Passed to sf as --compute-contact-email. Valid only with -Template compute. When given, the project also contains the External Client App metadata files that the compute app needs to call back into your org; without it those files are not generated.
+
     .EXAMPLE
     New-SalesforceProject -Name my-project -Template standard
     A standard project in a new folder.
+
+    .EXAMPLE
+    New-SalesforceProject -Name mycompute -Template compute -ComputeLanguage node
+    A project that contains a Node.js compute app called mycompute.
+
+    .EXAMPLE
+    New-SalesforceProject -Name mycompute -Template compute -ComputeLanguage python -ComputeContactEmail dev@example.com
+    A project that contains a Python compute app and its External Client App metadata.
 
     .EXAMPLE
     New-SalesforceProject -Name my-ts-project -LwcLanguage typescript
@@ -191,15 +205,23 @@ function New-SalesforceProject {
     [CmdletBinding()]
     Param(
         [Parameter(Mandatory = $true)][string] $Name,
-        [Parameter(Mandatory = $false)][string][ValidateSet('standard', 'empty', 'analytics', 'reactinternalapp', 'reactexternalapp', 'angularinternalapp', 'angularexternalapp', 'vueinternalapp', 'vueexternalapp', 'agent')] $Template = 'standard',
+        [Parameter(Mandatory = $false)][string][ValidateSet('standard', 'empty', 'analytics', 'reactinternalapp', 'reactexternalapp', 'angularinternalapp', 'angularexternalapp', 'vueinternalapp', 'vueexternalapp', 'agent', 'compute')] $Template = 'standard',
         [Parameter(Mandatory = $false)][string] $DefaultUserName = $null,
 
         [Parameter(Mandatory = $false)][string] $OutputDirectory,
         [Parameter(Mandatory = $false)][string] $DefaultPackageDirectory,
         [Parameter(Mandatory = $false)][string] $Namespace,
         [Parameter(Mandatory = $false)][switch] $GenerateManifest,
-        [Parameter(Mandatory = $false)][ValidateSet('javascript', 'typescript')][string] $LwcLanguage
+        [Parameter(Mandatory = $false)][ValidateSet('javascript', 'typescript')][string] $LwcLanguage,
+        [Parameter(Mandatory = $false)][ValidateSet('node', 'python')][string] $ComputeLanguage,
+        [Parameter(Mandatory = $false)][string] $ComputeContactEmail
     )
+    if ($Template -eq 'compute') {
+        if (-not $ComputeLanguage) { throw "-ComputeLanguage is required with -Template compute. Use node or python." }
+    } else {
+        if ($ComputeLanguage) { throw "-ComputeLanguage is valid only with -Template compute." }
+        if ($ComputeContactEmail) { throw "-ComputeContactEmail is valid only with -Template compute." }
+    }
     $arguments = @('template', 'generate', 'project', '--name', $Name)
     if ($OutputDirectory) {
         if (-not (Test-Path -LiteralPath $OutputDirectory)) {
@@ -211,6 +233,8 @@ function New-SalesforceProject {
     if ($Namespace) { $arguments += @('--namespace', $Namespace) }
     if ($GenerateManifest) { $arguments += '--manifest' }
     if ($LwcLanguage) { $arguments += @('--lwc-language', $LwcLanguage) }
+    if ($ComputeLanguage) { $arguments += @('--compute-language', $ComputeLanguage) }
+    if ($ComputeContactEmail) { $arguments += @('--compute-contact-email', $ComputeContactEmail) }
     $arguments += @('--template', $Template)
     $arguments += '--json'
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
@@ -233,6 +257,113 @@ function New-SalesforceProject {
         }
     }
     return $result
+}
+
+function Get-SalesforceComputeAppsDirectory {
+    # Private: the folder sf template generate compute writes to without --output-dir, resolved as the CLI resolves it.
+    $current = (Get-Location).ProviderPath
+    if ((Split-Path -Path $current -Leaf) -ceq 'computeApps') { return $current }
+    $root = $current
+    while ($root) {
+        $projectFile = Join-Path $root 'sfdx-project.json'
+        if (Test-Path -LiteralPath $projectFile -PathType Leaf) {
+            # An unreadable project file makes the CLI fail or fall back to the current folder.
+            try { $project = Get-Content -LiteralPath $projectFile -Raw | ConvertFrom-Json } catch { return $current }
+            $packages = @($project.packageDirectories | Where-Object { $_.path })
+            $default = @(@($packages | Where-Object { $_.default }) + $packages)[0]
+            if (-not $default) { return $current }
+            return Join-Path $root (Join-Path $default.path (Join-Path 'main' (Join-Path 'default' 'computeApps')))
+        }
+        $root = Split-Path -Path $root -Parent
+    }
+    return $current
+}
+
+function New-SalesforceComputeApp {
+    <#
+    .SYNOPSIS
+    Generates a compute app in an existing Salesforce DX project.
+
+    .DESCRIPTION
+    Runs sf template generate compute and creates a starter compute app, which runs on Elastic Compute. Compute apps must be in a parent folder called computeApps in your package directory. By default the app is created in the computeApps folder of your default package directory, for example force-app/main/default/computeApps. If you run this from a folder named computeApps, the app is created there; outside a project the default is the current folder. Use -OutputDirectory to choose a different computeApps folder. The cmdlet supports -WhatIf (no CLI call is made) and -Confirm, and does not ask by default. It stops if the app folder already exists, unless you pass -Force, because the CLI replaces any file that differs from the template without asking.
+
+    The CLI also adds the build and dependency folders of compute apps to the .forceignore file at the root of your project. Give -ComputeContactEmail to also generate the External Client App metadata that the app needs to call back into your org. To create a new project that already contains a compute app, use New-SalesforceProject -Template compute instead.
+
+    SALESFORCE CLI
+        Executable: sf. PSFDX checks for Salesforce CLI v2 or newer and caches the executable path in the current session.
+        Command run: sf template generate compute (plugin @salesforce/plugin-templates)
+          Every flag of this command is passed by some psfdx cmdlet (apart from --flags-dir and --api-version).
+        Parameter to flag: -Name = --name; -ComputeLanguage = --compute-language; -ComputeContactEmail = --compute-contact-email; -OutputDirectory = --output-dir.
+        psfdx adds --json when it needs to read the result. It does not pass --api-version or --flags-dir.
+
+    .PARAMETER Name
+    Name of the generated compute app. Passed to sf as --name. Required. It can contain only underscores and alphanumeric characters, must be unique in your project, must begin with a letter, must not include spaces, must not end with an underscore and must not contain two consecutive underscores.
+
+    .PARAMETER ComputeLanguage
+    Language of the compute app. Passed to sf as --compute-language. Required. Valid values: node, python.
+
+    .PARAMETER ComputeContactEmail
+    Contact email for the External Client App of the compute app. Passed to sf as --compute-contact-email. When given, the External Client App metadata files are also generated, with this email as the contact; without it they are not. If you also give -OutputDirectory, that folder must be named computeApps.
+
+    .PARAMETER OutputDirectory
+    Directory for saving the created app, as an absolute path or relative to the current folder. Passed to sf as --output-dir. The CLI decides whether the folder is acceptable and creates it if needed. Without it the CLI uses the computeApps folder of your default package directory, or the current folder outside a project.
+
+    .PARAMETER Force
+    Generate the app even when a folder with its name already exists in the output folder. Without it the cmdlet stops, because the CLI replaces any file that differs from the template without asking. Not passed to sf.
+
+    .EXAMPLE
+    New-SalesforceComputeApp -Name mycompute -ComputeLanguage node
+    A Node.js compute app called mycompute in the computeApps folder of the default package directory.
+
+    .EXAMPLE
+    New-SalesforceComputeApp -Name mycompute -ComputeLanguage python -ComputeContactEmail dev@example.com
+    A Python compute app and its External Client App metadata.
+
+    .EXAMPLE
+    New-SalesforceComputeApp -Name mycompute -ComputeLanguage node -OutputDirectory force-app/main/default/computeApps -WhatIf
+    Shows what would be generated without running the CLI.
+
+    .NOTES
+    Changes local files or local Salesforce CLI configuration on this computer. Supports -WhatIf (makes no CLI call) and -Confirm; it does not ask for confirmation by default.
+
+    .LINK
+    https://developer.salesforce.com/docs/platform/salesforce-cli-reference/guide/cli_reference.html
+
+    .LINK
+    https://github.com/salesforcecli/plugin-templates
+
+    .LINK
+    https://github.com/tonygward/psfdx/blob/main/docs/cli-parity.md
+
+    .LINK
+    https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_commonparameters
+    #>
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
+    Param(
+        [Parameter(Mandatory = $true)][string] $Name,
+        [Parameter(Mandatory = $true)][ValidateSet('node', 'python')][string] $ComputeLanguage,
+        [Parameter(Mandatory = $false)][string] $ComputeContactEmail,
+        [Parameter(Mandatory = $false)][string] $OutputDirectory,
+        [Parameter(Mandatory = $false)][switch] $Force
+    )
+    $arguments = @('template', 'generate', 'compute', '--name', $Name, '--compute-language', $ComputeLanguage)
+    if ($ComputeContactEmail) { $arguments += @('--compute-contact-email', $ComputeContactEmail) }
+    $hasOutput = $PSBoundParameters.ContainsKey('OutputDirectory') -and -not [string]::IsNullOrWhiteSpace($OutputDirectory)
+    if ($hasOutput) { $arguments += @('--output-dir', $OutputDirectory) }
+    $arguments += '--json'
+    # The CLI replaces a file that differs from the template without asking, so stop when the app folder is already there.
+    if ($hasOutput) {
+        Assert-SalesforceGeneratedPathFree -Directory $OutputDirectory -RelativePath @($Name) -What "compute app '$Name'" -Force:$Force
+    } else {
+        Assert-SalesforceGeneratedPathFree -Directory (Get-SalesforceComputeAppsDirectory) -RelativePath @($Name) -What "compute app '$Name'" -Force:$Force
+    }
+    $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
+    $commonParams.Remove('WhatIf'); $commonParams.Remove('Confirm'); $commonParams.Remove('Force')
+    $target = $OutputDirectory
+    if (-not $hasOutput) { $target = 'the computeApps folder of the project' }
+    if (-not $PSCmdlet.ShouldProcess($target, "Generate compute app $Name")) { return }
+    $result = Invoke-Salesforce -FilePath 'sf' -Arguments $arguments @commonParams
+    return Show-SalesforceResult -Result $result
 }
 
 function Set-SalesforceTargetOrg {

@@ -545,8 +545,28 @@ Describe 'User administration commands' {
                 Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
                 (Get-Command New-SalesforceUserPassword).ScriptBlock.Attributes.ConfirmImpact | Should -Contain 'High'
             }
+            It 'passes --no-prompt and nothing else with -NoPrompt' {
+                $script:Reply = '{"status":0,"result":{"username":"qa1@x.org","password":"' + $script:Secret + '"}}'
+                $res = New-SalesforceUserPassword -TargetOrg me -NoPrompt -Confirm:$false
+                Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'org|generate|password|--length|20|--complexity|5|--no-prompt|--target-org|me|--json' }
+                $res.Username | Should -Be 'qa1@x.org'
+            }
+            It '-NoPrompt does not turn off the cmdlet confirmation' {
+                (Get-Command New-SalesforceUserPassword).ScriptBlock.Ast.Body.Extent.Text | Should -Not -BeLike '*ConfirmPreference*'
+            }
+            It 'makes no CLI call with -NoPrompt -WhatIf' {
+                New-SalesforceUserPassword -NoPrompt -WhatIf | Should -BeNullOrEmpty
+                Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
+            }
+            It 'passes each of several users as its own --on-behalf-of (array and comma-separated)' {
+                $script:Reply = '{"status":0,"result":[{"username":"user1@my.org","password":"' + $script:Secret + '"},{"username":"user2@my.org","password":"' + $script:Secret + '"}]}'
+                $res = @(New-SalesforceUserPassword -OnBehalfOf user1@my.org, user2@my.org -Confirm:$false)
+                Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'org|generate|password|--on-behalf-of|user1@my.org|--on-behalf-of|user2@my.org|--length|20|--complexity|5|--json' }
+                $res.Count | Should -Be 2
+                New-SalesforceUserPassword -OnBehalfOf 'user1@my.org,user2@my.org' -Confirm:$false | Out-Null
+                Assert-MockCalled Invoke-Salesforce -Times 2 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'org|generate|password|--on-behalf-of|user1@my.org|--on-behalf-of|user2@my.org|--length|20|--complexity|5|--json' }
+            }
             It 'rejects <Case> without calling the CLI' -ForEach @(
-                @{ Case = 'a list of users';       Run = { New-SalesforceUserPassword -OnBehalfOf 'a,b' -Confirm:$false } }
                 @{ Case = 'a length below 20';     Run = { New-SalesforceUserPassword -Length 19 -Confirm:$false } }
                 @{ Case = 'a complexity above 5';  Run = { New-SalesforceUserPassword -Complexity 6 -Confirm:$false } }
             ) {

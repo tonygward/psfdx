@@ -568,6 +568,88 @@ Describe 'New-SalesforceProject -DefaultUserName' {
     }
 }
 
+Describe 'New-SalesforceProject compute template' {
+    InModuleScope 'psfdx-development' {
+        BeforeEach { Mock Invoke-Salesforce { '{"status":0,"result":{"outputDir":"x"}}' } }
+        It 'passes the compute template, language and contact email' {
+            New-SalesforceProject -Name mycompute -Template compute -ComputeLanguage python -ComputeContactEmail dev@example.com | Out-Null
+            Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'template|generate|project|--name|mycompute|--compute-language|python|--compute-contact-email|dev@example.com|--template|compute|--json' }
+        }
+        It 'passes the compute template with a Node.js app and no email' {
+            New-SalesforceProject -Name mycompute -Template compute -ComputeLanguage node | Out-Null
+            Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'template|generate|project|--name|mycompute|--compute-language|node|--template|compute|--json' }
+        }
+        It 'requires -ComputeLanguage with the compute template' {
+            { New-SalesforceProject -Name mycompute -Template compute } | Should -Throw -ExpectedMessage '*-ComputeLanguage is required*'
+            Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
+        }
+        It 'rejects the compute flags with another template' {
+            { New-SalesforceProject -Name p -ComputeLanguage node } | Should -Throw -ExpectedMessage '*valid only with -Template compute*'
+            { New-SalesforceProject -Name p -ComputeContactEmail a@b.c } | Should -Throw -ExpectedMessage '*valid only with -Template compute*'
+            Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
+        }
+        It 'rejects an unknown compute language' {
+            { New-SalesforceProject -Name p -Template compute -ComputeLanguage java } | Should -Throw
+            Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
+        }
+    }
+}
+
+Describe 'New-SalesforceComputeApp' {
+    InModuleScope 'psfdx-development' {
+        BeforeEach { Mock Invoke-Salesforce { '{"status":0,"result":{"created":["a"]}}' } }
+        It 'builds the Node.js example' {
+            New-SalesforceComputeApp -Name mycompute -ComputeLanguage node -Confirm:$false | Out-Null
+            Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'template|generate|compute|--name|mycompute|--compute-language|node|--json' }
+        }
+        It 'builds the Python example with a contact email' {
+            New-SalesforceComputeApp -Name mycompute -ComputeLanguage python -ComputeContactEmail dev@example.com -Confirm:$false | Out-Null
+            Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq 'template|generate|compute|--name|mycompute|--compute-language|python|--compute-contact-email|dev@example.com|--json' }
+        }
+        It 'passes an existing output directory' {
+            $dir = Join-Path $TestDrive 'computeApps'
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            New-SalesforceComputeApp -Name mycompute -ComputeLanguage node -OutputDirectory $dir -Confirm:$false | Out-Null
+            Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq "template|generate|compute|--name|mycompute|--compute-language|node|--output-dir|$dir|--json" }
+        }
+        It 'leaves a missing output directory to the CLI' {
+            $dir = Join-Path $TestDrive 'not-yet/computeApps'
+            New-SalesforceComputeApp -Name mycompute -ComputeLanguage node -ComputeContactEmail dev@example.com -OutputDirectory $dir -Confirm:$false | Out-Null
+            Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq "template|generate|compute|--name|mycompute|--compute-language|node|--compute-contact-email|dev@example.com|--output-dir|$dir|--json" }
+        }
+        It 'stops when the app folder already exists, unless -Force' {
+            $dir = Join-Path $TestDrive 'existing/computeApps'
+            New-Item -ItemType Directory -Path (Join-Path $dir 'mycompute') -Force | Out-Null
+            { New-SalesforceComputeApp -Name mycompute -ComputeLanguage node -OutputDirectory $dir -Confirm:$false } | Should -Throw -ExpectedMessage '*already exists*'
+            Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
+            New-SalesforceComputeApp -Name mycompute -ComputeLanguage node -OutputDirectory $dir -Force -Confirm:$false | Out-Null
+            Assert-MockCalled Invoke-Salesforce -Times 1 -Exactly -ParameterFilter { ($Arguments -join '|') -eq "template|generate|compute|--name|mycompute|--compute-language|node|--output-dir|$dir|--json" }
+        }
+        It 'makes no CLI call with -WhatIf' {
+            New-SalesforceComputeApp -Name mycompute -ComputeLanguage node -WhatIf | Out-Null
+            Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
+        }
+        It 'rejects an unknown language' {
+            { New-SalesforceComputeApp -Name mycompute -ComputeLanguage java } | Should -Throw
+            Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
+        }
+        It 'checks the default package directory of the project, from a subfolder of it' {
+            $root = Join-Path $TestDrive 'custom-project'
+            $sub = Join-Path $root 'scripts'
+            New-Item -ItemType Directory -Path $sub, (Join-Path $root 'src/main/default/computeApps/mycompute') -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $root 'sfdx-project.json') -Value '{"packageDirectories":[{"path":"other"},{"path":"src","default":true}]}'
+            Push-Location -LiteralPath $sub
+            try {
+                { New-SalesforceComputeApp -Name mycompute -ComputeLanguage node -Confirm:$false } | Should -Throw -ExpectedMessage '*already exists*'
+            } finally { Pop-Location }
+            Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
+        }
+        It 'is exported' {
+            (Get-Module psfdx-development).ExportedFunctions.Keys | Should -Contain 'New-SalesforceComputeApp'
+        }
+    }
+}
+
 Describe 'Get-SalesforceApexClass' {
     InModuleScope 'psfdx-development' {
         BeforeEach {

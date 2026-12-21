@@ -10,6 +10,7 @@
         'Test-SalesforceAgentPlugin',
         'Get-SalesforceAgentTests',
         'Start-SalesforceAgentTest',
+        'Start-SalesforceAgentConversationTest',
         'Get-SalesforceAgentTestResult',
         'Enable-SalesforceAgent',
         'Disable-SalesforceAgent',
