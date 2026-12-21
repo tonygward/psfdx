@@ -633,6 +633,17 @@ Describe 'New-SalesforceComputeApp' {
             { New-SalesforceComputeApp -Name mycompute -ComputeLanguage java } | Should -Throw
             Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
         }
+        It 'checks the default package directory of the project, from a subfolder of it' {
+            $root = Join-Path $TestDrive 'custom-project'
+            $sub = Join-Path $root 'scripts'
+            New-Item -ItemType Directory -Path $sub, (Join-Path $root 'src/main/default/computeApps/mycompute') -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $root 'sfdx-project.json') -Value '{"packageDirectories":[{"path":"other"},{"path":"src","default":true}]}'
+            Push-Location -LiteralPath $sub
+            try {
+                { New-SalesforceComputeApp -Name mycompute -ComputeLanguage node -Confirm:$false } | Should -Throw -ExpectedMessage '*already exists*'
+            } finally { Pop-Location }
+            Assert-MockCalled Invoke-Salesforce -Times 0 -Exactly
+        }
         It 'is exported' {
             (Get-Module psfdx-development).ExportedFunctions.Keys | Should -Contain 'New-SalesforceComputeApp'
         }

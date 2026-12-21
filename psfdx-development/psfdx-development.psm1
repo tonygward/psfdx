@@ -259,6 +259,26 @@ function New-SalesforceProject {
     return $result
 }
 
+function Get-SalesforceComputeAppsDirectory {
+    # Private: the folder sf template generate compute writes to without --output-dir, resolved as the CLI resolves it.
+    $current = (Get-Location).ProviderPath
+    if ((Split-Path -Path $current -Leaf) -ceq 'computeApps') { return $current }
+    $root = $current
+    while ($root) {
+        $projectFile = Join-Path $root 'sfdx-project.json'
+        if (Test-Path -LiteralPath $projectFile -PathType Leaf) {
+            # An unreadable project file makes the CLI fail or fall back to the current folder.
+            try { $project = Get-Content -LiteralPath $projectFile -Raw | ConvertFrom-Json } catch { return $current }
+            $packages = @($project.packageDirectories | Where-Object { $_.path })
+            $default = @(@($packages | Where-Object { $_.default }) + $packages)[0]
+            if (-not $default) { return $current }
+            return Join-Path $root (Join-Path $default.path (Join-Path 'main' (Join-Path 'default' 'computeApps')))
+        }
+        $root = Split-Path -Path $root -Parent
+    }
+    return $current
+}
+
 function New-SalesforceComputeApp {
     <#
     .SYNOPSIS
@@ -335,7 +355,7 @@ function New-SalesforceComputeApp {
     if ($hasOutput) {
         Assert-SalesforceGeneratedPathFree -Directory $OutputDirectory -RelativePath @($Name) -What "compute app '$Name'" -Force:$Force
     } else {
-        Assert-SalesforceGeneratedPathFree -Directory '.' -RelativePath @((Join-Path 'force-app' (Join-Path 'main' (Join-Path 'default' (Join-Path 'computeApps' $Name)))), $Name) -What "compute app '$Name'" -Force:$Force
+        Assert-SalesforceGeneratedPathFree -Directory (Get-SalesforceComputeAppsDirectory) -RelativePath @($Name) -What "compute app '$Name'" -Force:$Force
     }
     $commonParams = Get-PsfdxCommonParameterSplat -BoundParameters $PSBoundParameters
     $commonParams.Remove('WhatIf'); $commonParams.Remove('Confirm'); $commonParams.Remove('Force')
