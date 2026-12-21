@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.3 - 2026-12-21
+
 - psfdx-agentforce: new `Start-SalesforceAgentConversationTest` runs conversation-level agent tests from a local spec file without saving a test suite in the org (`sf agent test conversation ephemeral`), with `-OutputDirectory` and `-ResultFormat`.
 - psfdx-development: new `New-SalesforceComputeApp` generates a compute app in an existing project (`sf template generate compute`), with `-ComputeLanguage`, `-ComputeContactEmail` and `-OutputDirectory`. `-WhatIf` and `-Confirm` work (it does not ask by default), and it stops if the app folder already exists, unless you pass `-Force`.
 - psfdx-development: `New-SalesforceProject -Template` accepts the new `compute` template, with the new `-ComputeLanguage` (required for it) and `-ComputeContactEmail` parameters.
