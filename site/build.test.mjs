@@ -85,6 +85,8 @@ test('the header links work: Docs, AI Skill and the GitHub pill', () => {
 });
 
 test('the hero: headline, tagline, copy command, docs link and release pill', () => {
+  assert.match(html, /<div class="hero-badges">[\s\S]*?<a class="awesome" href="https:\/\/github\.com\/markwragg\/awesome-powershell-modules#readme"><img src="\/awesome-mentioned\.svg" alt="Mentioned in Awesome PowerShell Modules"/);
+  assert.ok(fs.existsSync(path.join(dist, 'awesome-mentioned.svg')));
   const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   assert.equal(h1, 'Salesforce. Meet PowerShell.');
   assert.match(html, /<span class="y">Meet<\/span> <span class="b">PowerShell\.<\/span>/);
@@ -226,8 +228,6 @@ test('the closing panel and footer', () => {
   assert.match(html, /data-copy="Install-Module psfdx&#10;Import-Module psfdx&#10;Connect-Salesforce -Sandbox"/);
   assert.ok(html.includes('psfdx · <a href="https://github.com/tonygward/psfdx/blob/main/LICENSE">MIT licence</a>'));
   assert.ok(html.includes('psfdx is an independent open-source project and is not affiliated with or endorsed by Salesforce.'));
-  assert.match(html, /<a href="https:\/\/github\.com\/markwragg\/awesome-powershell-modules#readme"><img src="\/awesome-mentioned\.svg" alt="Mentioned in Awesome PowerShell Modules"/);
-  assert.ok(fs.existsSync(path.join(dist, 'awesome-mentioned.svg')));
   assert.match(html, /<title>psfdx/);
   assert.match(html, /<meta name="description"/);
 });
